@@ -31,7 +31,8 @@ public partial class WelcomeWindow : Window
         MaxHeight = Math.Max(620, SystemParameters.WorkArea.Height - 24);
 
         _selectedPlayer = AppSettings.Get("player.external");
-        if (string.IsNullOrWhiteSpace(_selectedPlayer)) _selectedPlayer = "lumina";
+        if (string.IsNullOrWhiteSpace(_selectedPlayer) || string.Equals(_selectedPlayer, "Nova Media", StringComparison.OrdinalIgnoreCase))
+            _selectedPlayer = "lumina";
 
         BuildTabs();
         ShowStep(0);

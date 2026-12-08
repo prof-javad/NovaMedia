@@ -2430,6 +2430,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }
         // another player: only for files (streams need Lumina's headers), and never from inside Lumina's own player (next episode, queue)
         var player = with ?? (Stage.Visibility == Visibility.Visible ? "lumina" : AppSettings.Get("player.external"));
+        if (string.IsNullOrWhiteSpace(player) || string.Equals(player, "Nova Media", StringComparison.OrdinalIgnoreCase)) player = "lumina";
         if (player != "lumina" && _streamAuth == null && _streamLoadUrl == null && File.Exists(path)) { PlayExternal(player, path, item); return; }
         if (!keepQueue) _queue.Clear();
         _upNextCancelled = null;
