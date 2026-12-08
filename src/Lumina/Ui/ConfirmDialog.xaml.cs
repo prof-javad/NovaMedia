@@ -243,24 +243,30 @@ internal static class DialogNav
         Point? lastMouse = null;
         dialog.Loaded += (_, _) =>
         {
+            lastMouse = Mouse.GetPosition(dialog);
             if (dialog.Owner != null && FocusMode.GetKeyboard(dialog.Owner))
                 FocusMode.SetKeyboard(dialog, true);
         };
         dialog.PreviewKeyDown += (_, e) =>
         {
             if (e.Key is Key.Tab or Key.Up or Key.Down or Key.Left or Key.Right or Key.Enter or Key.Space)
+            {
                 FocusMode.SetKeyboard(dialog, true);
+                lastMouse = Mouse.GetPosition(dialog);
+            }
         };
         dialog.PreviewMouseMove += (_, e) =>
         {
             var pt = e.GetPosition(dialog);
-            if (lastMouse is { } prev && Math.Abs(pt.X - prev.X) < 1 && Math.Abs(pt.Y - prev.Y) < 1) return;
+            if (lastMouse is not { } prev) { lastMouse = pt; return; }
+            if ((pt - prev).Length < 3.0) return;
             lastMouse = pt;
             FocusMode.SetKeyboard(dialog, false);
             Mouse.OverrideCursor = null;
         };
-        dialog.PreviewMouseDown += (_, _) =>
+        dialog.PreviewMouseDown += (_, e) =>
         {
+            lastMouse = e.GetPosition(dialog);
             FocusMode.SetKeyboard(dialog, false);
             Mouse.OverrideCursor = null;
         };
