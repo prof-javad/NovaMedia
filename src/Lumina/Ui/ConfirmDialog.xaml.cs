@@ -241,23 +241,27 @@ internal static class DialogNav
     public static void Attach(Window dialog)
     {
         Point? lastMouse = null;
-        dialog.Loaded += (_, _) =>
+        static Point? ScreenMouse(Window w, MouseEventArgs e) =>
+            PresentationSource.FromVisual(w) != null ? w.PointToScreen(e.GetPosition(w)) : null;
+        void InheritOwnerMode()
         {
-            lastMouse = Mouse.GetPosition(dialog);
             if (dialog.Owner != null && FocusMode.GetKeyboard(dialog.Owner))
                 FocusMode.SetKeyboard(dialog, true);
-        };
+        }
+
+        dialog.SourceInitialized += (_, _) => InheritOwnerMode();
+        dialog.Loaded += (_, _) => InheritOwnerMode();
         dialog.PreviewKeyDown += (_, e) =>
         {
             if (e.Key is Key.Tab or Key.Up or Key.Down or Key.Left or Key.Right or Key.Enter or Key.Space)
             {
                 FocusMode.SetKeyboard(dialog, true);
-                lastMouse = Mouse.GetPosition(dialog);
+                lastMouse = null;
             }
         };
         dialog.PreviewMouseMove += (_, e) =>
         {
-            var pt = e.GetPosition(dialog);
+            if (ScreenMouse(dialog, e) is not { } pt) return;
             if (lastMouse is not { } prev) { lastMouse = pt; return; }
             if ((pt - prev).Length < 3.0) return;
             lastMouse = pt;
@@ -266,7 +270,7 @@ internal static class DialogNav
         };
         dialog.PreviewMouseDown += (_, e) =>
         {
-            lastMouse = e.GetPosition(dialog);
+            lastMouse = ScreenMouse(dialog, e);
             FocusMode.SetKeyboard(dialog, false);
             Mouse.OverrideCursor = null;
         };
