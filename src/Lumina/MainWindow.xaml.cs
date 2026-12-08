@@ -615,6 +615,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         // Focus rings and cursor hiding are for keyboard/D-Pad users: hide cursor on key nav, restore on real mouse movement or click.
         Point lastMousePos = new(-1, -1);
+        bool mouseMoved = false;
         AddHandler(PreviewKeyDownEvent, new KeyEventHandler((_, e) =>
         {
             if (Stage.Visibility == Visibility.Visible) return;
@@ -622,12 +623,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             {
                 FocusMode.SetKeyboard(this, true);
                 lastMousePos = Mouse.GetPosition(this);
+                mouseMoved = false;
                 Mouse.OverrideCursor = Cursors.None;
             }
         }), handledEventsToo: true);
         PreviewMouseDown += (_, e) =>
         {
             lastMousePos = e.GetPosition(this);
+            mouseMoved = true;
             Mouse.OverrideCursor = null;
             FocusMode.SetKeyboard(this, false);
         };
@@ -637,6 +640,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (lastMousePos.X < 0) { lastMousePos = pos; return; }
             if ((pos - lastMousePos).Length < 3.0) return;
             lastMousePos = pos;
+            mouseMoved = true;
             if (Mouse.OverrideCursor != null) Mouse.OverrideCursor = null;
         };
         Pages.AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, ev) =>
@@ -649,7 +653,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }));
         Pages.PreviewMouseMove += (_, e) =>
         {
-            if (!IsActive || Stage.Visibility == Visibility.Visible || Mouse.OverrideCursor == Cursors.None) return;
+            if (!IsActive || Stage.Visibility == Visibility.Visible || Mouse.OverrideCursor == Cursors.None || (FocusMode.GetKeyboard(this) && !mouseMoved)) return;
             if (e.OriginalSource is DependencyObject d && FindAncestor<ListBoxItem>(d) is { } lbi && !lbi.IsKeyboardFocused
                 && FindAncestor<ListBox>(lbi) is { } lb && (lb == LibGrid || lb == LibList || lb == DEpisodes || lb == DCast || FindAncestor<Shelf>(lb) != null))
             {
