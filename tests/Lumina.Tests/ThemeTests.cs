@@ -54,18 +54,22 @@ public class ThemeTests
     public void BothPalettesDefineEveryTokenAndTheLightOneIsReallyLight()
     {
         Assert.Equal(Palette.Dark.Keys.OrderBy(k => k), Palette.Light.Keys.OrderBy(k => k));
+        Assert.Equal(Palette.Dark.Keys.OrderBy(k => k), Palette.NeonAurora.Keys.OrderBy(k => k));
         Assert.True(Accent.Luminance(C(Palette.Light["bg"])) > 0.85);
         Assert.True(Accent.Luminance(C(Palette.Dark["bg"])) < 0.02);
+        Assert.True(Accent.Luminance(C(Palette.NeonAurora["bg"])) < 0.02);
         Assert.True(Accent.Luminance(C(Palette.Light["text"])) < 0.05);       // dark text on light, light text on dark
         Assert.True(Accent.Luminance(C(Palette.Dark["text"])) > 0.7);
+        Assert.True(Accent.Luminance(C(Palette.NeonAurora["text"])) > 0.7);
     }
 
     [Theory]
     [InlineData("Dark")]
     [InlineData("Light")]
+    [InlineData("NeonAurora")]
     public void EveryTextAndControlPairMeetsWcagAA(string name)
     {
-        var p = name == "Dark" ? Palette.Dark : Palette.Light;
+        var p = name switch { "Light" => Palette.Light, "NeonAurora" => Palette.NeonAurora, _ => Palette.Dark };
         var text = new[] { ("text", "bg"), ("text", "sidebar"), ("text", "surface"), ("text", "surface-raised"), ("text", "surface-hover"),
             ("text-muted", "bg"), ("text-muted", "sidebar"), ("text-muted", "surface"), ("text-muted", "surface-raised"),
             ("text-faint", "bg"), ("text-faint", "surface"), ("on-accent", "accent"), ("on-primary", "primary"),
@@ -122,5 +126,14 @@ public class ThemeTests
         Assert.Equal(21, Accent.Contrast(Colors.Black, Colors.White), 3);
         Assert.Equal(1, Accent.Contrast(Colors.White, Colors.White), 3);
         Assert.Equal(4.54, Accent.Contrast(C("767676"), Colors.White), 2);     // the standard "just passes AA" grey
+    }
+
+    [Fact]
+    public void NeonAuroraIsRegisteredAsThirdThemeOption()
+    {
+        var themeSetting = Catalog.Find("general.theme");
+        Assert.NotNull(themeSetting);
+        Assert.Contains(themeSetting!.Choices!, c => c.Value == "aurora" && c.Label == "Neon Aurora");
+        Assert.False(ThemeManager.Resolve("aurora", systemIsLight: true));
     }
 }

@@ -1,0 +1,372 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+using Lumina.Library;
+using Lumina.Metadata;
+using Lumina.Settings;
+using Microsoft.Data.Sqlite;
+using Xunit;
+
+namespace Lumina.Tests;
+
+[Collection("db")]
+public class KeyboardNavTests : IDisposable
+{
+    readonly string _dir = Path.Combine(Path.GetTempPath(), "lumina-knav-" + Guid.NewGuid().ToString("N"));
+    readonly Dictionary<string, string?> _old = new();
+
+    public KeyboardNavTests()
+    {
+        Directory.CreateDirectory(_dir);
+        var mediaDir = Path.Combine(_dir, "media");
+        Directory.CreateDirectory(mediaDir);
+        File.WriteAllBytes(Path.Combine(mediaDir, "Movie One (2024).mkv"), new byte[32]);
+        File.WriteAllBytes(Path.Combine(mediaDir, "Movie Two (2023).mkv"), new byte[32]);
+        File.WriteAllBytes(Path.Combine(mediaDir, "Show S01E01.mkv"), new byte[32]);
+        File.WriteAllBytes(Path.Combine(mediaDir, "Show S02E01.mkv"), new byte[32]);
+
+        foreach (var (k, v) in new Dictionary<string, string>
+        {
+            ["LUMINA_DB"] = Path.Combine(_dir, "lib.db"),
+            ["LUMINA_CONFIG"] = Path.Combine(_dir, "cfg.json"),
+            ["LUMINA_LOG"] = Path.Combine(_dir, "logs"),
+            ["LUMINA_ART"] = Path.Combine(_dir, "art"),
+        })
+        {
+            _old[k] = Environment.GetEnvironmentVariable(k);
+            Environment.SetEnvironmentVariable(k, v);
+        }
+
+        Config.Save(new Dictionary<string, string>
+        {
+            ["general.tour"] = "false",
+            ["general.scanOnStart"] = "true",
+            ["updates.onStart"] = "false",
+            ["privacy.fetchArtwork"] = "false",
+        });
+        Db.Init();
+        Db.AddRoot(mediaDir);
+        Scanner.ScanAll();
+        foreach (var (mTitle, mYear, mTmdb) in new[] { ("Movie One", 2024, 999L), ("Movie Two", 2023, 998L) })
+        {
+            Db.SetMatch("movie", mTitle, mYear, new Meta("movie", mTmdb, mTitle, "", null, null, 7, mYear));
+            Db.SetDetail("movie", mTmdb, Detail.Empty with
+            {
+                Cast = new[]
+                {
+                    new Credit("Actor One", "Lead", null, 101),
+                    new Credit("Actor Two", "Support", null, 102),
+                },
+            });
+        }
+        var all = Db.List();
+        // Mark one watched so Continue Watching / Unwatched / Recently Added shelves are populated
+        Db.SaveWatch(all[0].Id, 120, 600, watched: false);
+        Db.SaveWatch(all[1].Id, 600, 600, watched: true);
+    }
+
+    public void Dispose()
+    {
+        foreach (var (k, v) in _old) Environment.SetEnvironmentVariable(k, v);
+        SqliteConnection.ClearAllPools();
+        try { Directory.Delete(_dir, true); } catch { }
+    }
+
+    static void Pump(int ms = 150)
+    {
+        var frame = new DispatcherFrame();
+        var t = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(ms) };
+        t.Tick += (_, _) => { t.Stop(); frame.Continue = false; };
+        t.Start();
+        Dispatcher.PushFrame(frame);
+    }
+
+    static void Press(MainWindow win, Key key)
+    {
+        var target = Keyboard.FocusedElement ?? win;
+        var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(win)!, 0, key)
+        {
+            RoutedEvent = UIElement.PreviewKeyDownEvent,
+        };
+        target.RaiseEvent(args);
+        if (!args.Handled)
+        {
+            var kd = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(win)!, 0, key)
+            {
+                RoutedEvent = UIElement.KeyDownEvent,
+            };
+            target.RaiseEvent(kd);
+        }
+        Pump(80);
+    }
+
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void InitResources()
+    {
+        try { Application.ResourceAssembly = typeof(MainWindow).Assembly; } catch { }
+    }
+
+    [Fact]
+    public void StartupFocusAndDpadNavigationWorkWithoutMouseOrTab()
+    {
+        Exception? err = null;
+        var report = new List<string>();
+        var t = new Thread(() =>
+        {
+            try
+            {
+                if (Application.Current == null)
+                {
+                    var app = new Application();
+                    app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary { Theme = Wpf.Ui.Appearance.ApplicationTheme.Dark });
+                    app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ControlsDictionary());
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Lumina;component/Theme/Tokens.xaml") });
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Lumina;component/Theme/BrandMark.xaml") });
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Lumina;component/Theme/RatingLogos.xaml") });
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Lumina;component/Theme/Controls.xaml") });
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Lumina;component/Theme/Templates.xaml") });
+                }
+
+                var win = new MainWindow();
+                win.Show();
+                Pump(800); // allow scanOnStart Rescan() to complete
+
+                string Desc()
+                {
+                    var f = Keyboard.FocusedElement;
+                    if (f == null) return "<null>";
+                    var name = f is FrameworkElement fe ? $"{fe.GetType().Name}({fe.Name})" : f.GetType().Name;
+                    return name;
+                }
+
+                report.Add("Initial: " + Desc());
+                Assert.Equal(WindowStyle.None, win.WindowStyle);
+                Assert.True(win.Topmost);
+                Assert.True(FocusMode.GetKeyboard(win));
+                Assert.Equal("NavHome", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+
+                Press(win, Key.Right);
+                report.Add("After Right (into Home): " + Desc());
+                Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+                Assert.Equal(Cursors.None, Mouse.OverrideCursor);
+
+                // Hovering a card in another shelf should move keyboard focus there so D-Pad continues from it.
+                var shelves = (win.FindName("HomeRows") as StackPanel)?.Children.OfType<Shelf>().Where(s => s.Visibility == Visibility.Visible).ToList() ?? new List<Shelf>();
+                if (shelves.Count >= 2 && (shelves[1].FindName("List") as ListBox)?.ItemContainerGenerator.ContainerFromIndex(0) is ListBoxItem hoverTarget)
+                {
+                    hoverTarget.IsSelected = true;
+                    hoverTarget.Focus();
+                    Pump(50);
+                    Assert.Same(hoverTarget, Keyboard.FocusedElement);
+                }
+
+                var firstItem = Keyboard.FocusedElement;
+                Press(win, Key.Down);
+                report.Add("After Down1: " + Desc());
+                Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+                Assert.NotSame(firstItem, Keyboard.FocusedElement);
+
+                Press(win, Key.Up);
+                report.Add("After Up1: " + Desc());
+                Assert.Same(firstItem, Keyboard.FocusedElement);
+
+                // Up from top shelf -> Rescan folders; Up again stays on Rescan folders; Right moves across header buttons.
+                Press(win, Key.Up);
+                if (Keyboard.FocusedElement is ListBoxItem) Press(win, Key.Up); // if hoverTarget was on shelf 1, one more Up reaches top header
+                Assert.IsType<Button>(Keyboard.FocusedElement);
+                var rescanBtn = Keyboard.FocusedElement;
+                Press(win, Key.Up);
+                Assert.Same(rescanBtn, Keyboard.FocusedElement);
+                Press(win, Key.Right);
+                Assert.NotSame(rescanBtn, Keyboard.FocusedElement);
+                var openFileBtn = Keyboard.FocusedElement;
+                Press(win, Key.Right);
+                Assert.NotSame(openFileBtn, Keyboard.FocusedElement);
+                Press(win, Key.Down);
+                Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+
+                Press(win, Key.Left);
+                report.Add("After Left (to sidebar): " + Desc());
+                Assert.IsType<RadioButton>(Keyboard.FocusedElement);
+
+                Press(win, Key.Down);
+                report.Add("After Down in sidebar: " + Desc());
+                Assert.IsType<RadioButton>(Keyboard.FocusedElement);
+
+                Press(win, Key.Right);
+                report.Add("After Right (back to page): " + Desc());
+                Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+
+                Press(win, Key.Enter);
+                Pump(250);
+                report.Add("After Enter (Details): " + Desc());
+                Assert.Equal("DPlay", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+
+                Press(win, Key.Down);
+                report.Add("After Down from DPlay: " + Desc());
+                Assert.Equal("DWatched", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Right);
+                Assert.Equal("DFavourite", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Up);
+                Assert.Equal("DPlay", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+
+                Press(win, Key.Escape);
+                Pump(250);
+                report.Add("After Escape (Back to Home): " + Desc());
+                Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+
+                // Navigate to TV Show ("Show") via Sidebar -> TV shows -> Enter -> Down into Episodes
+                Press(win, Key.Left);
+                Press(win, Key.Down); // Movies
+                Press(win, Key.Down); // TV shows
+                Press(win, Key.Enter); // Activate TV shows
+                Pump(150);
+                Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+                Press(win, Key.Enter); // Details of TV show
+                Pump(250);
+                Assert.Equal("DPlay", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Down); // DWatched row
+                Assert.Equal("DWatched", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Down); // into DSeasons (Season 1)
+                Assert.IsType<RadioButton>(Keyboard.FocusedElement);
+                var s1 = Keyboard.FocusedElement;
+                Press(win, Key.Right); // Season 2
+                Assert.IsType<RadioButton>(Keyboard.FocusedElement);
+                Assert.NotSame(s1, Keyboard.FocusedElement);
+                Press(win, Key.Enter); // select Season 2
+                Press(win, Key.Down); // into DEpisodes
+                report.Add("After Down in Show Details: " + Desc());
+                Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+
+                // Navigate to a Movie with Cast -> verify Cast row D-Pad navigation and clamping
+                Press(win, Key.Escape); // back to TV shows library
+                Pump(150);
+                Press(win, Key.Left); // Sidebar
+                Press(win, Key.Up); // NavMovies
+                Press(win, Key.Enter); // Activate Movies
+                Pump(150);
+                Press(win, Key.Enter); // Details of Movie One
+                Pump(250);
+                Assert.Equal("DPlay", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+
+                var dCast = Assert.IsType<ListBox>(win.FindName("DCast"));
+
+                // Down from DPlay lands on DWatched, then Down lands directly on the first actor ListBoxItem
+                Press(win, Key.Down);
+                Assert.Equal("DWatched", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Down);
+                var firstActor = Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+                Assert.Equal(0, dCast.SelectedIndex);
+
+                // Right moves to the second actor
+                Press(win, Key.Right);
+                var secondActor = Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+                Assert.NotSame(firstActor, secondActor);
+                Assert.Equal(1, dCast.SelectedIndex);
+
+                // Down on the last section (Cast) must stay on the same actor
+                Press(win, Key.Down);
+                Assert.Same(secondActor, Keyboard.FocusedElement);
+                Assert.Equal(1, dCast.SelectedIndex);
+
+                // Left back to first actor, then Left again to Sidebar
+                Press(win, Key.Left);
+                Assert.Equal(0, dCast.SelectedIndex);
+                Press(win, Key.Left);
+                Assert.IsType<RadioButton>(Keyboard.FocusedElement);
+
+                // Back to Movies Library -> test Library header D-Pad traversal & top clamping
+                Assert.Equal("NavMovies", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Enter);
+                Pump(150);
+                Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+                Press(win, Key.Up); // into Library header (FilterAll)
+                Assert.Equal("FilterAll", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Up); // clamped at top of Library header
+                Assert.Equal("FilterAll", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Right);
+                Assert.Equal("FilterUnwatched", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Right);
+                Assert.Equal("FilterProgress", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Right);
+                Assert.Equal("SortBox", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Right);
+                Assert.Equal("ViewGrid", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Right);
+                Assert.Equal("ViewList", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Down); // back into LibGrid
+                Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+
+                // Folders page -> test CheckBox row, action buttons row, folder row, and Up/Down clamping
+                Press(win, Key.Left); // Sidebar
+                Press(win, Key.Down); // NavShows
+                Press(win, Key.Down); // NavUnwatched
+                Press(win, Key.Down); // NavPlaylists
+                Press(win, Key.Down); // NavFolders
+                Assert.Equal("NavFolders", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Enter);
+                Pump(150);
+                Assert.Equal("FolderShowMovies", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Up); // clamped at top of Folders
+                Assert.Equal("FolderShowMovies", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Right);
+                Assert.Equal("FolderShowShows", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Left);
+                Assert.Equal("FolderShowMovies", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Down); // Add folder
+                Assert.IsType<Button>(Keyboard.FocusedElement);
+                var addBtn = Keyboard.FocusedElement;
+                Press(win, Key.Right); // Scan now
+                Assert.IsType<Button>(Keyboard.FocusedElement);
+                Assert.NotSame(addBtn, Keyboard.FocusedElement);
+                Press(win, Key.Down); // Folder row buttons
+                var rowBtn = Assert.IsType<Button>(Keyboard.FocusedElement);
+                Press(win, Key.Down); // clamped at bottom row
+                Assert.Same(rowBtn, Keyboard.FocusedElement);
+                Press(win, Key.Left); // column 0 (Subtitles)
+                Assert.IsType<Button>(Keyboard.FocusedElement);
+                Press(win, Key.Left); // back to Sidebar
+                Assert.IsType<RadioButton>(Keyboard.FocusedElement);
+
+                // Modal ConfirmDialog: inherits keyboard focus ring and navigates Cancel <-> OK with Left/Right
+                win.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
+                {
+                    var dlg = win.OwnedWindows.OfType<ConfirmDialog>().FirstOrDefault();
+                    Assert.NotNull(dlg);
+                    Assert.True(FocusMode.GetKeyboard(dlg));
+                    var okBtn = Assert.IsType<Button>(dlg.FindName("OkBtn"));
+                    var cancelBtn = Assert.IsType<Button>(dlg.FindName("CancelBtn"));
+                    Assert.Same(okBtn, Keyboard.FocusedElement);
+
+                    okBtn.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(dlg)!, 0, Key.Left) { RoutedEvent = UIElement.PreviewKeyDownEvent });
+                    Assert.Same(cancelBtn, Keyboard.FocusedElement);
+
+                    cancelBtn.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(dlg)!, 0, Key.Right) { RoutedEvent = UIElement.PreviewKeyDownEvent });
+                    Assert.Same(okBtn, Keyboard.FocusedElement);
+
+                    dlg.DialogResult = false;
+                });
+                Assert.False(ConfirmDialog.Question(win, "Did you finish it?", "Body", "Mark as watched"));
+
+                // WelcomeWindow: verify all 5 wizard steps construct cleanly with valid resources
+                var welcome = new WelcomeWindow(win, () => null);
+                var nextBtn = Assert.IsType<Button>(welcome.FindName("NextBtn"));
+                for (int s = 0; s < 4; s++)
+                {
+                    nextBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    Pump(30);
+                }
+                welcome.Close();
+
+                win.Close();
+            }
+            catch (Exception ex) { err = ex; }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        t.Join();
+        if (err != null) throw new Exception(string.Join(" | ", report), err);
+    }
+}

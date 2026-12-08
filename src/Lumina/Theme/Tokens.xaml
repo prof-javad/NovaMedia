@@ -40,6 +40,9 @@
     <SolidColorBrush x:Key="Lumina.Brush.OnPrimary" Color="{StaticResource Lumina.Color.OnPrimary}" />
     <SolidColorBrush x:Key="Lumina.Brush.Danger" Color="{StaticResource Lumina.Color.Danger}" />
     <SolidColorBrush x:Key="Lumina.Brush.Scrim" Color="{StaticResource Lumina.Color.Scrim}" />
+    <SolidColorBrush x:Key="Lumina.Brush.AuroraBorder" Color="{StaticResource Lumina.Color.Border}" />
+    <SolidColorBrush x:Key="Lumina.Brush.AccentGradient" Color="{StaticResource Lumina.Color.Accent}" />
+    <SolidColorBrush x:Key="Lumina.Brush.NeonGlow" Color="Transparent" />
 
     <FontFamily x:Key="Lumina.Font.Display">pack://application:,,,/Assets/Fonts/#Garet, Segoe UI Variable Display, Segoe UI</FontFamily>
     <FontFamily x:Key="Lumina.Font.Text">pack://application:,,,/Assets/Fonts/#Garet, Segoe UI Variable Text, Segoe UI</FontFamily>

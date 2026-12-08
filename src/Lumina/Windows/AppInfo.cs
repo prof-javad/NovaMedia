@@ -39,7 +39,7 @@ public static class AppInfo
     /// <summary>Plain lines for the About dialog. The player part is filled by the caller because it needs a running mpv.</summary>
     public static List<(string Label, string Value)> Describe(string? player = null) => new()
     {
-        ("Lumina", VersionText),
+        ("Nova Media", VersionText),
         ("Mode", AppPaths.IsPortable ? "Portable (data next to the program)" : "Installed (data in your user profile)"),
         ("Data folder", AppPaths.Data),
         ("Player", player ?? "mpv"),

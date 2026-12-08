@@ -95,14 +95,20 @@ public sealed class Fullscreen(Window window, UIElement chrome)
         return (m.Left, m.Top, m.Right - m.Left, m.Bottom - m.Top);
     }
 
-    public void Toggle()
+    public void Toggle(bool keepChrome = false)
     {
-        if (On) Exit(); else Enter();
+        if (On) Exit(); else Enter(keepChrome);
     }
 
-    public void Enter()
+    public void SetChrome(bool visible) => chrome.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+
+    public void Enter(bool keepChrome = false)
     {
-        if (On) return;
+        if (On)
+        {
+            SetChrome(keepChrome);
+            return;
+        }
         _state = window.WindowState;
         _style = window.WindowStyle;
         _resize = window.ResizeMode;
@@ -118,7 +124,7 @@ public sealed class Fullscreen(Window window, UIElement chrome)
         window.Topmost = true;
         window.Deactivated += OnDeactivated;
         window.Activated += OnActivated;
-        chrome.Visibility = Visibility.Collapsed;
+        chrome.Visibility = keepChrome ? Visibility.Visible : Visibility.Collapsed;
 
         var hwnd = new WindowInteropHelper(window).Handle;
         var (x, y, w, h) = LeaveTaskbarEdge(MonitorBounds(hwnd));

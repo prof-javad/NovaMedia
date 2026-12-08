@@ -60,5 +60,6 @@ public static class BulkSubtitles
     public static bool IsFatal(string message) =>
         message.Contains("daily download limit", StringComparison.OrdinalIgnoreCase)
         || message.Contains("rejected the API key", StringComparison.OrdinalIgnoreCase)
-        || message.StartsWith("Add an OpenSubtitles key", StringComparison.Ordinal);
+        || message.StartsWith("Add an OpenSubtitles key", StringComparison.Ordinal)
+        || message.StartsWith("Add a Subsource key", StringComparison.Ordinal);
 }

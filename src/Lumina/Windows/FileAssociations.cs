@@ -39,13 +39,13 @@ public sealed class FileAssociations
 
     public void Register(bool notifyShell = false)
     {
-        using (var k = Create($@"{_classes}\{ProgId}")) { k.SetValue("", "Lumina video"); k.SetValue("FriendlyTypeName", "Lumina video"); }
+        using (var k = Create($@"{_classes}\{ProgId}")) { k.SetValue("", "Nova Media video"); k.SetValue("FriendlyTypeName", "Nova Media video"); }
         using (var k = Create($@"{_classes}\{ProgId}\DefaultIcon")) k.SetValue("", $"\"{_exe}\",0");
         using (var k = Create($@"{_classes}\{ProgId}\shell\open\command")) k.SetValue("", Command);
 
         // "Open with" lists apps registered here even before the user has chosen one.
         var exeName = System.IO.Path.GetFileName(_exe);
-        using (var k = Create($@"{_classes}\Applications\{exeName}")) k.SetValue("FriendlyAppName", "Lumina");
+        using (var k = Create($@"{_classes}\Applications\{exeName}")) k.SetValue("FriendlyAppName", "Nova Media");
         using (var k = Create($@"{_classes}\Applications\{exeName}\shell\open\command")) k.SetValue("", Command);
         using (var k = Create($@"{_classes}\Applications\{exeName}\SupportedTypes"))
             foreach (var e in Extensions) k.SetValue(e, "");
@@ -59,7 +59,7 @@ public sealed class FileAssociations
         // The entry Settings, Default apps reads.
         using (var k = Create($@"{_software}\{AppKey}\Capabilities"))
         {
-            k.SetValue("ApplicationName", "Lumina");
+            k.SetValue("ApplicationName", "Nova Media");
             k.SetValue("ApplicationDescription", "Plays almost any video file, with your library, subtitles and Trakt.");
         }
         using (var k = Create($@"{_software}\{AppKey}\Capabilities\FileAssociations"))

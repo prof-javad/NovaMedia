@@ -12,6 +12,7 @@ public partial class TraktConnectWindow : Window
     public TraktConnectWindow()
     {
         InitializeComponent();
+        DialogNav.Attach(this);
         Loaded += async (_, _) => await Run();
         Closed += (_, _) => _cts.Cancel();
     }
@@ -24,7 +25,7 @@ public partial class TraktConnectWindow : Window
             Prompt.Text = $"Enter this code at {d.Url}";
             Code.Text = d.UserCode;
             CodeBox.Visibility = Visibility.Visible;
-            Note.Text = "Your browser should open on that page. Lumina connects as soon as you approve.";
+            Note.Text = "Your browser should open on that page. Nova Media connects as soon as you approve.";
             // Only ever open Trakt itself, whatever the response said.
             if (Uri.TryCreate(d.Url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.Host is "trakt.tv" or "www.trakt.tv")
                 Process.Start(new ProcessStartInfo(u.ToString()) { UseShellExecute = true });

@@ -3,6 +3,7 @@ obj/
 .vs/
 scratch/
 third_party/libmpv/
+third_party/vosk-model/
 VLC Redesign (Community)/
 *.user
 artifacts/

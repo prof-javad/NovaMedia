@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:app="clr-namespace:Lumina"
-        Title="Lumina" Icon="pack://application:,,,/Assets/Brand/lumina.ico" Width="1366" Height="820" MinWidth="1000" MinHeight="640" AllowDrop="True"
+        Title="Nova Media" Icon="pack://application:,,,/Lumina;component/Assets/Brand/lumina.ico" Width="1366" Height="820" MinWidth="1000" MinHeight="640" AllowDrop="True"
         Background="{DynamicResource Lumina.Brush.Bg}" FontFamily="{StaticResource Lumina.Font.Text}" WindowBackdropType="None" ExtendsContentIntoTitleBar="True"
         WindowStartupLocation="CenterScreen" Drop="OnDrop">
 
@@ -65,7 +65,6 @@
         <LinearGradientBrush x:Key="Lumina.Gradient.Pink" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#E83A55" Offset="0" /><GradientStop Color="#C84FE0" Offset="1" /></LinearGradientBrush>
         <LinearGradientBrush x:Key="Lumina.Gradient.Green" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#2E9B2E" Offset="0" /><GradientStop Color="#9BE24F" Offset="1" /></LinearGradientBrush>
         <DataTemplate x:Key="CastTemplate">
-            <Button Style="{StaticResource Lumina.Btn.Person}" Margin="0,0,12,0" Click="OnCastClick" Tag="{Binding PersonId}" IsEnabled="{Binding HasPerson}" AutomationProperties.Name="{Binding Label}" ToolTip="{Binding PageHint}">
             <StackPanel Width="100">
                 <Border Width="88" Height="88" CornerRadius="16" HorizontalAlignment="Left" Background="{DynamicResource Lumina.Brush.SurfaceRaised}"
                         BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}">
@@ -77,7 +76,6 @@
                 <TextBlock Text="{Binding Name}" Style="{StaticResource Lumina.Text.Label}" FontSize="13" TextWrapping="Wrap" MaxHeight="36" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" />
                 <TextBlock Text="{Binding Role}" Style="{StaticResource Lumina.Text.Caption}" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
             </StackPanel>
-            </Button>
         </DataTemplate>
         <Style x:Key="SettingLabel" TargetType="TextBlock" BasedOn="{StaticResource Lumina.Text.Label}" />
         <Style x:Key="SettingHelp" TargetType="TextBlock" BasedOn="{StaticResource Lumina.Text.Caption}">
@@ -99,6 +97,40 @@
         <!-- the pages sit on a solid page colour; only the sidebar is allowed to be translucent -->
         <Border Grid.Column="1" Grid.RowSpan="2" Background="{DynamicResource Lumina.Brush.Bg}" />
 
+        <!-- Neon Aurora ambient animated gradient layer (visible only in Neon Aurora theme, paused during video playback) -->
+        <Grid x:Name="AuroraBg" Grid.ColumnSpan="2" Grid.RowSpan="2" IsHitTestVisible="False" Visibility="Collapsed" ClipToBounds="True">
+            <Ellipse Width="920" Height="640" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-180,-220,0,0" Opacity="0.22" CacheMode="BitmapCache">
+                <Ellipse.RenderTransform><TranslateTransform x:Name="AuroraOrb1" /></Ellipse.RenderTransform>
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#CC22D3EE" Offset="0" />
+                        <GradientStop Color="#663B82F6" Offset="0.45" />
+                        <GradientStop Color="#00060916" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+            <Ellipse Width="960" Height="680" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-160,-200,0" Opacity="0.24" CacheMode="BitmapCache">
+                <Ellipse.RenderTransform><TranslateTransform x:Name="AuroraOrb2" /></Ellipse.RenderTransform>
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#CCA855F7" Offset="0" />
+                        <GradientStop Color="#556366F1" Offset="0.48" />
+                        <GradientStop Color="#00060916" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+            <Ellipse Width="860" Height="560" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="80,0,0,-220" Opacity="0.18" CacheMode="BitmapCache">
+                <Ellipse.RenderTransform><TranslateTransform x:Name="AuroraOrb3" /></Ellipse.RenderTransform>
+                <Ellipse.Fill>
+                    <RadialGradientBrush>
+                        <GradientStop Color="#CCEC4899" Offset="0" />
+                        <GradientStop Color="#55A855F7" Offset="0.45" />
+                        <GradientStop Color="#00060916" Offset="1" />
+                    </RadialGradientBrush>
+                </Ellipse.Fill>
+            </Ellipse>
+        </Grid>
+
         <!-- Out of playback the title bar is only the window buttons at the right, so the page's own controls under the top edge stay clickable; the strip above moves the window. -->
         <ui:TitleBar x:Name="Bar" Grid.ColumnSpan="2" Grid.RowSpan="2" VerticalAlignment="Top" HorizontalAlignment="Right" Width="170" Height="32" Panel.ZIndex="5" Title="" Background="Transparent" />
         <!-- The file name during playback. Not the TitleBar's own Title: that one never shortens, so a long name pushed the window buttons out. -->
@@ -108,7 +140,7 @@
 
         <!-- ================= Sidebar ================= -->
         <Border x:Name="Sidebar" Grid.Row="0" Grid.RowSpan="2" Background="{DynamicResource Lumina.Brush.Sidebar}" BorderThickness="0,0,1,0"
-                BorderBrush="{DynamicResource Lumina.Brush.Border}">
+                BorderBrush="{DynamicResource Lumina.Brush.AuroraBorder}">
             <Grid x:Name="SidebarGrid" Margin="14,12,14,14">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -117,20 +149,18 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <Grid x:Name="BrandRow" Margin="12,6,0,18">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                    <StackPanel x:Name="Brand" Orientation="Horizontal" HorizontalAlignment="Left">
-                        <Image Source="{StaticResource Lumina.Brand.Mark}" Width="30" Height="30" VerticalAlignment="Center" AutomationProperties.Name="Lumina logo" />
-                        <TextBlock x:Name="Wordmark" Text="Lumina" Margin="10,0,0,0" FontFamily="{StaticResource Lumina.Font.Display}" FontSize="19"
-                                   FontWeight="SemiBold" Foreground="{DynamicResource Lumina.Brush.Text}" VerticalAlignment="Center" />
-                    </StackPanel>
-                    <Button x:Name="CompactToggle" Style="{StaticResource Lumina.Btn.Icon}" Width="30" Height="30" MinHeight="30" HorizontalAlignment="Right"
+                <Grid x:Name="BrandRow" Margin="6,4,0,16">
+                    <Button x:Name="BrandBtn" Style="{StaticResource Lumina.Btn.NavIcon}" Padding="6,6" HorizontalAlignment="Left"
                             Click="OnCompactToggle" AutomationProperties.Name="Collapse sidebar" ToolTip="Collapse sidebar">
-                        <ui:SymbolIcon x:Name="CompactGlyph" Symbol="PanelLeftContract20" FontSize="16" />
+                        <StackPanel x:Name="Brand" Orientation="Horizontal">
+                            <Image Source="{StaticResource Lumina.Brand.Mark}" Width="30" Height="30" RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" AutomationProperties.Name="Nova Media logo" />
+                            <TextBlock x:Name="Wordmark" Text="Nova Media" Margin="10,0,0,0" FontFamily="{StaticResource Lumina.Font.Display}" FontSize="19"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource Lumina.Brush.Text}" VerticalAlignment="Center" />
+                        </StackPanel>
                     </Button>
                 </Grid>
 
-                <Button x:Name="SearchCompact" Grid.Row="1" Style="{StaticResource Lumina.Btn.Icon}" Width="38" Height="38" HorizontalAlignment="Center" Margin="0,0,0,16"
+                <Button x:Name="SearchCompact" Grid.Row="1" Style="{StaticResource Lumina.Btn.NavIcon}" Width="38" Height="38" HorizontalAlignment="Center" Margin="0,0,0,16"
                         Visibility="Collapsed" Click="OnSearchCompact" AutomationProperties.Name="Search your library" ToolTip="Search">
                     <ui:SymbolIcon Symbol="Search20" FontSize="17" />
                 </Button>
@@ -199,17 +229,11 @@
                         </Border>
                     </Grid>
                     <TextBlock x:Name="Status" Style="{StaticResource Lumina.Text.Caption}" TextWrapping="Wrap" Margin="12,0,12,10" />
-                    <Button x:Name="TraktBtn" Style="{StaticResource Lumina.Btn.Link}" Click="OnTrakt" HorizontalAlignment="Left" Margin="4,0,0,0" AutomationProperties.Name="{Binding Text, ElementName=TraktText}">
+                    <Button x:Name="QuickSetupBtn" Style="{StaticResource Lumina.Btn.Link}" Click="OnQuickSetup" HorizontalAlignment="Left" Margin="4,0,0,0" AutomationProperties.Name="Quick Setup">
                         <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon x:Name="TraktIcon" Symbol="PlugDisconnected24" FontSize="17" Margin="0,0,8,0" />
-                            <TextBlock x:Name="TraktText" Text="Connect Trakt" Style="{StaticResource Lumina.Text}" />
+                            <ui:SymbolIcon x:Name="QuickSetupIcon" Symbol="Wand24" FontSize="17" Margin="0,0,8,0" Foreground="{DynamicResource Lumina.Brush.Accent}" />
+                            <TextBlock x:Name="QuickSetupText" Text="Quick Setup" Style="{StaticResource Lumina.Text}" />
                         </StackPanel>
-                        <Button.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Header="Sync now" Click="OnTraktSync" />
-                                <MenuItem Header="Disconnect" Click="OnTraktDisconnect" />
-                            </ContextMenu>
-                        </Button.ContextMenu>
                     </Button>
                 </StackPanel>
             </Grid>
@@ -219,12 +243,12 @@
         <Grid x:Name="Pages" Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Margin="0,12,0,0" Focusable="True" FocusVisualStyle="{x:Null}" MouseLeftButtonDown="OnPagesHeaderDrag">
 
             <!-- Home -->
-            <ScrollViewer x:Name="HomePage" VerticalScrollBarVisibility="Auto" Visibility="Visible">
+            <ScrollViewer x:Name="HomePage" VerticalScrollBarVisibility="Auto" Visibility="Visible" Focusable="False">
                 <StackPanel Margin="36,10,36,48">
                     <Grid Margin="0,0,170,22">
                         <TextBlock Text="Home" Style="{StaticResource Lumina.Text.Page}" VerticalAlignment="Center" />
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <Button Style="{StaticResource Lumina.Btn.Icon}" Click="OnRescan" ToolTip="Rescan folders" AutomationProperties.Name="Rescan folders">
+                        <StackPanel x:Name="HomeHeaderActions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button x:Name="HomeSyncBtn" Style="{StaticResource Lumina.Btn.Icon}" Click="OnHomeSyncMenu" ToolTip="Rescan folders &amp; subtitles" AutomationProperties.Name="Rescan folders and subtitles">
                                 <ui:SymbolIcon Symbol="ArrowSync24" FontSize="18" />
                             </Button>
                             <Button Content="Open file" Style="{StaticResource Lumina.Btn.Secondary}" Click="OnOpen" Margin="10,0,0,0" />
@@ -312,7 +336,7 @@
                             <ui:SymbolIcon Symbol="FolderAdd24" FontSize="38" Foreground="{DynamicResource Lumina.Brush.Accent}" />
                         </Border>
                         <TextBlock Text="Nothing here yet" Style="{StaticResource Lumina.Text.Page}" TextAlignment="Center" Margin="0,24,0,0" />
-                        <TextBlock Text="Point Lumina at a folder of movies and shows. It reads the file names and finds artwork and episode titles on its own."
+                        <TextBlock Text="Point Nova Media at a folder of movies and shows. It reads the file names and finds artwork and episode titles on its own."
                                    Style="{StaticResource Lumina.Text.Muted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0" LineHeight="21" />
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,26,0,0">
                             <Button Content="Add a folder" Style="{StaticResource Lumina.Btn.Primary}" Click="OnAddFolder" />
@@ -324,7 +348,7 @@
             </ScrollViewer>
 
             <!-- Library (movies, shows, unwatched, search results) -->
-            <ScrollViewer x:Name="LibraryPage" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <ScrollViewer x:Name="LibraryPage" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
                 <StackPanel Margin="36,10,36,48">
                     <Grid Margin="0,0,0,18">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -348,9 +372,10 @@
                             <RadioButton x:Name="ViewList" GroupName="view" Style="{StaticResource Lumina.Seg.Item}" Click="OnViewChanged" ToolTip="List" AutomationProperties.Name="List view">
                                 <ui:SymbolIcon Symbol="TextBulletListSquare24" FontSize="18" />
                             </RadioButton>
-                            <RadioButton x:Name="SizeS" GroupName="size" Content="S" Style="{StaticResource Lumina.Seg.Item}" Click="OnSizeChanged" AutomationProperties.Name="Small posters" Margin="10,0,0,0" />
-                            <RadioButton x:Name="SizeM" GroupName="size" Content="M" Style="{StaticResource Lumina.Seg.Item}" Click="OnSizeChanged" AutomationProperties.Name="Medium posters" />
-                            <RadioButton x:Name="SizeL" GroupName="size" Content="L" Style="{StaticResource Lumina.Seg.Item}" Click="OnSizeChanged" AutomationProperties.Name="Large posters" />
+                            <TextBox x:Name="SizeBox" Width="62" Margin="10,0,0,0" Style="{StaticResource Lumina.Input}" TextAlignment="Center"
+                                     ToolTip="Poster size (%, 50–200)" AutomationProperties.Name="Poster size (%)"
+                                     LostFocus="OnSizeBoxCommit" KeyDown="OnSizeBoxKey" />
+                            <TextBlock x:Name="SizeUnit" Text="%" Style="{StaticResource Lumina.Text.Muted}" VerticalAlignment="Center" Margin="4,0,0,0" />
                         </StackPanel>
                     </Grid>
                     <ListBox x:Name="LibGrid" Style="{StaticResource Lumina.Grid.List}" ItemTemplate="{StaticResource Lumina.PosterCard}"
@@ -365,7 +390,7 @@
             </ScrollViewer>
 
             <!-- Details (a movie or a show) -->
-            <ScrollViewer x:Name="DetailsPage" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <ScrollViewer x:Name="DetailsPage" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
                 <StackPanel>
                     <Grid x:Name="DHero" Height="580">
                         <Border x:Name="DBackdropBorder" Background="{DynamicResource Lumina.Brush.Surface}">
@@ -448,11 +473,13 @@
                     </StackPanel>
                     <StackPanel x:Name="DCastBlock" Margin="44,18,44,0" HorizontalAlignment="Stretch" Visibility="Collapsed">
                         <TextBlock Text="Cast and crew" Style="{StaticResource Lumina.Text.Section}" Margin="0,0,0,12" />
-                        <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Focusable="False" AutomationProperties.Name="Cast and crew" PreviewMouseWheel="OnRowWheel" app:SmoothScroll.OwnsWheel="True">
-                            <ItemsControl x:Name="DCast" ItemTemplate="{StaticResource CastTemplate}">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                        </ScrollViewer>
+                        <ListBox x:Name="DCast" ItemContainerStyle="{StaticResource Lumina.Card.Cast}" ItemTemplate="{StaticResource CastTemplate}"
+                                 Background="Transparent" BorderThickness="0" Padding="0" Margin="-4,-4,-4,0" SelectionMode="Single" FocusVisualStyle="{x:Null}"
+                                 AutomationProperties.Name="Cast and crew"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False"
+                                 PreviewMouseLeftButtonUp="OnCastClick" KeyDown="OnCastKey" PreviewMouseWheel="OnRowWheel" app:SmoothScroll.OwnsWheel="True">
+                            <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Margin="4,4,4,0" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                        </ListBox>
                     </StackPanel>
                     <StackPanel x:Name="DExtrasBlock" Margin="44,18,44,0" HorizontalAlignment="Stretch" Visibility="Collapsed">
                         <TextBlock Text="Extras" Style="{StaticResource Lumina.Text.Section}" Margin="0,0,0,12" />
@@ -473,10 +500,10 @@
             </ScrollViewer>
 
             <!-- Folders -->
-            <ScrollViewer x:Name="FoldersPage" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <ScrollViewer x:Name="FoldersPage" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
                 <StackPanel Margin="36,10,36,48">
                     <TextBlock Text="Folders" Style="{StaticResource Lumina.Text.Page}" Margin="0,0,0,8" />
-                    <TextBlock Text="Lumina scans these folders for video. Network paths work too, for example a share on your NAS."
+                    <TextBlock Text="Nova Media scans these folders for video. Network paths work too, for example a share on your NAS."
                                Style="{StaticResource Lumina.Text.Muted}" TextWrapping="Wrap" Margin="0,0,0,22" />
                     <TextBlock x:Name="FolderUpdated" Style="{StaticResource Lumina.Text.Caption}" Margin="0,0,0,10" />
                     <UniformGrid Columns="3" Margin="0,0,0,18" MaxWidth="640" HorizontalAlignment="Left">
@@ -490,11 +517,11 @@
                             <StackPanel><TextBlock x:Name="StatSize" Style="{StaticResource Lumina.Text.Page}" FontSize="26" Foreground="{DynamicResource Lumina.Brush.Accent}" /><TextBlock Text="On disk" Style="{StaticResource Lumina.Text.Muted}" /></StackPanel>
                         </Border>
                     </UniformGrid>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
+                    <StackPanel x:Name="FolderKindRow" Orientation="Horizontal" Margin="0,0,0,20">
                         <CheckBox x:Name="FolderShowMovies" Content="Show movies" Click="OnKindToggle" Margin="0,0,28,0" />
                         <CheckBox x:Name="FolderShowShows" Content="Show TV shows" Click="OnKindToggle" />
                     </StackPanel>
-                    <WrapPanel Margin="0,0,0,22">
+                    <WrapPanel x:Name="FolderActionRow" Margin="0,0,0,22">
                         <Button Content="Add folder" Style="{StaticResource Lumina.Btn.Primary}" Click="OnAddFolder" Margin="0,0,12,8" />
                         <Button Content="Scan now" Style="{StaticResource Lumina.Btn.Secondary}" Click="OnRescan" Margin="0,0,12,8" ToolTip="Look for new, changed and removed files" />
                         <Button x:Name="FolderUnlockBtn" Style="{StaticResource Lumina.Btn.Secondary}" Click="OnFolderUnlock" Margin="0,0,12,8" Visibility="Collapsed" />
@@ -512,7 +539,7 @@
             </ScrollViewer>
 
             <!-- Playlists -->
-            <ScrollViewer x:Name="PlaylistsPage" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+            <ScrollViewer x:Name="PlaylistsPage" VerticalScrollBarVisibility="Auto" Visibility="Collapsed" Focusable="False">
                 <StackPanel Margin="36,10,36,48" MaxWidth="820" HorizontalAlignment="Left">
                     <TextBlock Text="Playlists" Style="{StaticResource Lumina.Text.Page}" Margin="0,0,0,8" />
                     <TextBlock Text="Open several files or a folder, then choose Save in the player's queue to keep them here. A smart playlist fills itself from rules, such as unwatched films rated 7 or more."
@@ -530,6 +557,14 @@
             <!-- Settings: the view is built from Settings/Catalog.cs -->
             <Border x:Name="SettingsPage" Margin="36,10,36,0" Visibility="Collapsed" />
         </Grid>
+
+        <!-- Non-blocking status toast for browse actions (rescan, subtitle downloads) -->
+        <Border x:Name="AppToast" Grid.Row="1" Grid.Column="1" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                Margin="0,0,0,28" Padding="18,10" CornerRadius="10" Panel.ZIndex="1" IsHitTestVisible="False"
+                Background="{DynamicResource Lumina.Brush.SurfaceRaised}" BorderBrush="{DynamicResource Lumina.Brush.Accent}"
+                BorderThickness="1" Visibility="Collapsed">
+            <TextBlock x:Name="AppToastText" Style="{StaticResource Lumina.Text.Label}" />
+        </Border>
 
         <!-- mpv child HWND lives here while playing. It covers the sidebar too, and sits below the title bar so the caption buttons stay clickable. -->
         <Border x:Name="Stage" Grid.Row="1" Grid.ColumnSpan="2" Background="Black" Visibility="Collapsed" Panel.ZIndex="2" />

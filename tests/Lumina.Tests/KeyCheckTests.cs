@@ -20,10 +20,11 @@ public class KeyCheckTests : IDisposable
         Environment.SetEnvironmentVariable("LUMINA_TMDB_API", _web.Base + "3/");
         Environment.SetEnvironmentVariable("LUMINA_OMDB_API", _web.Base + "omdb/");
         Environment.SetEnvironmentVariable("LUMINA_OPENSUBTITLES_API", _web.Base + "os/");
+        Environment.SetEnvironmentVariable("LUMINA_SUBSOURCE_API", _web.Base + "ss/");
         // a key is good when it is "good"; each fake answers the way the real service does for a bad one
         _web.Handler = r =>
         {
-            var good = (r.Url!.Query.Contains("good") || r.Headers["Api-Key"] == "good");
+            var good = (r.Url!.Query.Contains("good") || r.Headers["Api-Key"] == "good" || r.Headers["X-API-Key"] == "good");
             return good ? (200, "{}", 0) : (401, """{"status_message":"Invalid API key","Response":"False"}""", 0);
         };
     }
@@ -31,7 +32,7 @@ public class KeyCheckTests : IDisposable
     public void Dispose()
     {
         _web.Dispose();
-        foreach (var v in new[] { "LUMINA_TMDB_API", "LUMINA_OMDB_API", "LUMINA_OPENSUBTITLES_API" }) Environment.SetEnvironmentVariable(v, null);
+        foreach (var v in new[] { "LUMINA_TMDB_API", "LUMINA_OMDB_API", "LUMINA_OPENSUBTITLES_API", "LUMINA_SUBSOURCE_API" }) Environment.SetEnvironmentVariable(v, null);
         Environment.SetEnvironmentVariable("LUMINA_CONFIG", _oldCfg);
         Directory.Delete(_dir, true);
     }
@@ -44,6 +45,7 @@ public class KeyCheckTests : IDisposable
     [InlineData("tmdbKey", "TMDB")]
     [InlineData("omdbKey", "OMDb")]
     [InlineData("openSubtitlesKey", "OpenSubtitles")]
+    [InlineData("subsourceKey", "Subsource")]
     public async Task AGoodKeyWorksAndABadOneIsNamed(string key, string name)
     {
         Key(key, "good");

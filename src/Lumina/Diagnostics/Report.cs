@@ -10,14 +10,14 @@ namespace Lumina.Diagnostics;
 /// </summary>
 public static partial class Report
 {
-    public const string NewIssue = "https://github.com/nomoron28/lumina/issues/new";
+    public const string NewIssue = "https://github.com/prof-javad/NovaMedia/issues/new";
 
     /// <summary>The new-issue link: bug label, a short template with the version and Windows build.</summary>
     public static string IssueUrl(string version, string os) =>
         NewIssue + "?labels=bug&body=" + Uri.EscapeDataString(
             $"**What happened**\n\n\n**What you expected**\n\n\n**Steps to reproduce**\n1. \n\n" +
-            $"**Lumina** {version} · **Windows** {os}\n\n" +
-            "**Log** (paste here: Lumina copied the end of today's log, with file paths removed)\n\n");
+            $"**Nova Media** {version} · **Windows** {os}\n\n" +
+            "**Log** (paste here: Nova Media copied the end of today's log, with file paths removed)\n\n");
 
     /// <summary>The last <paramref name="lines"/> lines of today's log (or the newest log), redacted. Empty when there is no log.</summary>
     public static string LogTail(int lines = 60)

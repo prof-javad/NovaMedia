@@ -7,7 +7,7 @@
     <!-- A soft shadow needs breathing room around the card, hence the outer margin. -->
     <Grid Margin="24">
         <Border CornerRadius="{StaticResource Lumina.Radius.Surface}" Background="{DynamicResource Lumina.Brush.SurfaceRaised}"
-                BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}" Padding="28,26,28,22">
+                BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.AuroraBorder}" Padding="28,26,28,22">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="40" ShadowDepth="10" Opacity="0.55" Color="#000000" Direction="270" />
             </Border.Effect>

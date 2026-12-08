@@ -26,7 +26,7 @@ public static class StreamProbe
         ProbeResult.LoginRejected => $"{host} did not accept that login. Check the user name and password.",
         ProbeResult.NotFound => $"{host} says that address does not exist (404). Check it for typos.",
         ProbeResult.Forbidden => $"{host} will not let this account open that (403).",
-        ProbeResult.Unreachable => $"Lumina could not reach {host}. Check the address and your connection.",
+        ProbeResult.Unreachable => $"Nova Media could not reach {host}. Check the address and your connection.",
         ProbeResult.Timeout => $"{host} took too long to answer. It may be offline or very busy.",
         ProbeResult.SecureConnectionFailed => $"The secure connection to {host} failed. If you trust this server, you can turn off certificate checking in Settings, Network.",
         ProbeResult.ServerError => $"{host} reported a problem on its side. Try again in a moment.",

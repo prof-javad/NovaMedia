@@ -13,6 +13,7 @@ public class MpvKeysTests
     [InlineData(Key.Right, ModifierKeys.Control, "Ctrl+RIGHT")]
     [InlineData(Key.Enter, ModifierKeys.None, "ENTER")]
     [InlineData(Key.Escape, ModifierKeys.None, "ESC")]
+    [InlineData(Key.BrowserBack, ModifierKeys.None, "ESC")]
     [InlineData(Key.PageDown, ModifierKeys.None, "PGDWN")]
     [InlineData(Key.F1, ModifierKeys.None, "F1")]
     [InlineData(Key.F12, ModifierKeys.None, "F12")]

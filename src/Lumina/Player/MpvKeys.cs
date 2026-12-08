@@ -11,7 +11,7 @@ public static class MpvKeys
     static readonly Dictionary<Key, string> Named = new()
     {
         [Key.Left] = "LEFT", [Key.Right] = "RIGHT", [Key.Up] = "UP", [Key.Down] = "DOWN",
-        [Key.Enter] = "ENTER", [Key.Escape] = "ESC", [Key.Back] = "BS", [Key.Delete] = "DEL", [Key.Insert] = "INS",
+        [Key.Enter] = "ENTER", [Key.Escape] = "ESC", [Key.BrowserBack] = "ESC", [Key.Back] = "BS", [Key.Delete] = "DEL", [Key.Insert] = "INS",
         [Key.Home] = "HOME", [Key.End] = "END", [Key.PageUp] = "PGUP", [Key.PageDown] = "PGDWN", [Key.Tab] = "TAB",
         [Key.MediaPlayPause] = "PLAYPAUSE", [Key.MediaStop] = "STOP", [Key.MediaNextTrack] = "NEXT", [Key.MediaPreviousTrack] = "PREV",
         [Key.VolumeUp] = "VOLUME_UP", [Key.VolumeDown] = "VOLUME_DOWN", [Key.VolumeMute] = "MUTE",

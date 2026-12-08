@@ -152,21 +152,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         SearchField.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         SearchCompact.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
         Status.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        TraktText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        TraktIcon.Margin = compact ? new Thickness(0) : new Thickness(0, 0, 8, 0);
-        // The collapse button sits beside the dot when wide; below it when there is no room beside it.
-        Brand.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-        CompactToggle.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Right;
-        Grid.SetRow(CompactToggle, compact ? 1 : 0);
-        CompactToggle.Margin = compact ? new Thickness(0, 10, 0, 0) : new Thickness(0);
-        BrandRow.Margin = compact ? new Thickness(0, 6, 0, 18) : new Thickness(12, 6, 0, 18);
-        CompactGlyph.Symbol = compact ? Wpf.Ui.Controls.SymbolRegular.PanelLeftExpand20 : Wpf.Ui.Controls.SymbolRegular.PanelLeftContract20;
+        QuickSetupText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        QuickSetupIcon.Margin = compact ? new Thickness(0) : new Thickness(0, 0, 8, 0);
+        BrandBtn.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+        BrandRow.Margin = compact ? new Thickness(0, 4, 0, 16) : new Thickness(6, 4, 0, 16);
         var label = compact ? "Expand sidebar" : "Collapse sidebar";
-        CompactToggle.ToolTip = label;
-        System.Windows.Automation.AutomationProperties.SetName(CompactToggle, label);
+        BrandBtn.ToolTip = label;
+        System.Windows.Automation.AutomationProperties.SetName(BrandBtn, label);
         // Icons alone need names on hover.
         foreach (var r in new[] { NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists, NavFolders, NavSettings }) r.ToolTip = compact ? r.Content : null;
-        TraktBtn.ToolTip = compact ? TraktText.Text : null;
+        QuickSetupBtn.ToolTip = compact ? QuickSetupText.Text : null;
     }
 
     void OnCompactToggle(object sender, RoutedEventArgs e)
@@ -205,14 +200,26 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;      // F10 arrives as a "system" key
         var menuKey = key == Key.Apps || (key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift);
-        if (!menuKey || Stage.Visibility == Visibility.Visible || Keyboard.FocusedElement is not DependencyObject f || ItemAt(f) is not { } item) return;
-        ShowItemMenu(item, (FrameworkElement)f);
-        e.Handled = true;
+        if (!menuKey || Stage.Visibility == Visibility.Visible) return;
+        if (Keyboard.FocusedElement is DependencyObject f && ItemAt(f) is { } item)
+        {
+            ShowItemMenu(item, (FrameworkElement)f, viaKeyboard: true);
+            e.Handled = true;
+        }
+        else if (_page == Page.Details && _entry != null)
+        {
+            OnDetailsMore(DMore, new RoutedEventArgs());
+            e.Handled = true;
+        }
     }
 
-    void ShowItemMenu(object item, FrameworkElement anchor)
+    void ShowItemMenu(object item, FrameworkElement anchor, bool viaKeyboard = false)
     {
-        var menu = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
+        var menu = new ContextMenu
+        {
+            PlacementTarget = anchor,
+            Placement = viaKeyboard ? System.Windows.Controls.Primitives.PlacementMode.Bottom : System.Windows.Controls.Primitives.PlacementMode.MousePoint,
+        };
         MenuItem Add(string header, Action act, bool enabled = true)
         {
             var mi = new MenuItem { Header = header, IsEnabled = enabled };
@@ -228,7 +235,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 menu.Items.Add(PlayWithMenu(en.Next.Path, en.Next));
                 Add(en.AllWatched ? "Mark as unwatched" : "Mark as watched", () => SetWatched(en.Items, !en.AllWatched));
                 menu.Items.Add(new Separator());
-                Add(en.IsShow ? "Find subtitles for all episodes..." : "Find subtitles...", () => _ = FindSubtitlesFor(en.Items, en.Title), enabled: !string.IsNullOrEmpty(Config.OpenSubtitlesKey));
+                Add(en.IsShow ? "Find subtitles for all episodes..." : "Find subtitles...", () => _ = FindSubtitlesFor(en.Items, en.Title), enabled: SubtitleSource.HasActiveKey);
                 Add("Refresh info", () => RematchEntry(en, askForTitle: false), enabled: !string.IsNullOrEmpty(Config.TmdbKey));
                 Add("Edit metadata...", () => EditMetadata(en), enabled: !string.IsNullOrEmpty(Config.TmdbKey));
                 Add("Edit details...", () => EditDetails(en));
@@ -268,7 +275,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 Add(ep.PlayText, () => Play(ep.Path, ep));
                 menu.Items.Add(PlayWithMenu(ep.Path, ep));
                 Add(ep.Watched ? "Mark as unwatched" : "Mark as watched", () => SetWatched(new[] { ep }, !ep.Watched));
-                Add("Find subtitles", () => _ = FindSubtitlesFor(new[] { ep }, ep.EpisodeTitle), enabled: !string.IsNullOrEmpty(Config.OpenSubtitlesKey));
+                Add("Find subtitles", () => _ = FindSubtitlesFor(new[] { ep }, ep.EpisodeTitle), enabled: SubtitleSource.HasActiveKey);
                 if (ep.Season is { } s && ep.Kind == "show")
                 {
                     var season = Db.List().Where(i => i.Kind == "show" && i.TmdbId == ep.TmdbId && i.Title == ep.Title && i.Season == s).ToList();
@@ -506,7 +513,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void HideItems(IEnumerable<MediaItem> items, string name)
     {
         var list = items.ToList();
-        var body = $"{name} disappears from Lumina. The file{(list.Count == 1 ? " is" : "s are")} not deleted or moved. You can bring {(list.Count == 1 ? "it" : "them")} back in Settings, Library.";
+        var body = $"{name} disappears from Nova Media. The file{(list.Count == 1 ? " is" : "s are")} not deleted or moved. You can bring {(list.Count == 1 ? "it" : "them")} back in Settings, Library.";
         if (!ConfirmDialog.Ask(this, "Hide from library?", body, "Hide")) return;
         Db.Hide(list.Select(i => i.Path));
         Refresh();
@@ -583,9 +590,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (Environment.GetEnvironmentVariable("LUMINA_SEED_ROOT") is { Length: > 0 } seed) Db.AddRoot(seed);
         Closing += OnWindowClosing;
         Application.Current.SessionEnding += (_, _) => _quitting = true;       // Windows is signing out or shutting down: never hold that up
-        Closed += (_, _) => { LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
+        Closed += (_, _) => { FloatingToast.CloseCurrent(); Lumina.Themes.ThemeManager.ThemeChanged -= UpdateAurora; _auroraStory?.Stop(); _voice?.Dispose(); LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
         // mpv's window lives on its own thread and never gets keyboard focus from us, so forward keys to it.
         PreviewKeyDown += OnPlayerKey;
+        PreviewKeyDown += OnBrowseKey;
         PreviewMouseRightButtonUp += OnContextRequest;
         PreviewKeyDown += OnContextKey;
         PreviewKeyDown += (_, e) => { if (e.Key == Key.U && Keyboard.Modifiers == ModifierKeys.Control && Stage.Visibility != Visibility.Visible) { OpenStream(); e.Handled = true; } };
@@ -605,14 +613,81 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         ShelfMovies.SeeAllClicked += () => Navigate("movies");
         ShelfShows.SeeAllClicked += () => Navigate("shows");
 
-        // Focus rings are for keyboard users: switch them on for navigation keys, off again on any click.
-        PreviewKeyDown += (_, e) =>
+        // Focus rings and cursor hiding are for keyboard/D-Pad users: hide cursor on key nav, restore on real mouse movement or click.
+        Point lastMousePos = new(-1, -1);
+        AddHandler(PreviewKeyDownEvent, new KeyEventHandler((_, e) =>
         {
-            if (e.Key is Key.Tab or Key.Left or Key.Right or Key.Up or Key.Down or Key.Enter or Key.Space) FocusMode.SetKeyboard(this, true);
+            if (Stage.Visibility == Visibility.Visible) return;
+            if (e.Key is Key.Tab or Key.Left or Key.Right or Key.Up or Key.Down or Key.Enter or Key.Space or Key.BrowserBack or Key.BrowserHome or Key.Apps)
+            {
+                FocusMode.SetKeyboard(this, true);
+                lastMousePos = Mouse.GetPosition(this);
+                Mouse.OverrideCursor = Cursors.None;
+            }
+        }), handledEventsToo: true);
+        PreviewMouseDown += (_, e) =>
+        {
+            lastMousePos = e.GetPosition(this);
+            Mouse.OverrideCursor = null;
+            FocusMode.SetKeyboard(this, false);
         };
-        PreviewMouseDown += (_, _) => FocusMode.SetKeyboard(this, false);
-        // Start with focus on the page itself so no button shows a keyboard ring until the user presses Tab.
-        Loaded += (_, _) => Pages.Focus();
+        PreviewMouseMove += (_, e) =>
+        {
+            var pos = e.GetPosition(this);
+            if (lastMousePos.X < 0) { lastMousePos = pos; return; }
+            if ((pos - lastMousePos).Length < 3.0) return;
+            lastMousePos = pos;
+            if (Mouse.OverrideCursor != null) Mouse.OverrideCursor = null;
+        };
+        Pages.AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, ev) =>
+        {
+            if (FocusMode.GetKeyboard(this) && ev.NewFocus is FrameworkElement fe)
+            {
+                if (_page == Page.Home && HomeHeaderActions.IsKeyboardFocusWithin) HomePage.ScrollToTop();
+                else fe.BringIntoView();
+            }
+        }));
+        Pages.PreviewMouseMove += (_, e) =>
+        {
+            if (!IsActive || Stage.Visibility == Visibility.Visible || Mouse.OverrideCursor == Cursors.None) return;
+            if (e.OriginalSource is DependencyObject d && FindAncestor<ListBoxItem>(d) is { } lbi && !lbi.IsKeyboardFocused
+                && FindAncestor<ListBox>(lbi) is { } lb && (lb == LibGrid || lb == LibList || lb == DEpisodes || lb == DCast || FindAncestor<Shelf>(lb) != null))
+            {
+                FocusMode.SetKeyboard(this, false);
+                static void SuppressBringIntoView(object? _, RequestBringIntoViewEventArgs ev) => ev.Handled = true;
+                lbi.RequestBringIntoView += SuppressBringIntoView;
+                try
+                {
+                    lbi.IsSelected = true;
+                    lbi.Focus();
+                }
+                finally
+                {
+                    lbi.RequestBringIntoView -= SuppressBringIntoView;
+                }
+                // Keep horizontal shelf/row auto-scroll on hover, but never scroll the outer vertical page.
+                if ((lb == DEpisodes || lb == DCast || FindAncestor<Shelf>(lb) != null)
+                    && ScrollForward.FindScroller(lb) is { ScrollableWidth: > 0 } sv)
+                {
+                    var topLeft = lbi.TransformToAncestor(sv).Transform(new Point(0, 0));
+                    var right = topLeft.X + lbi.ActualWidth;
+                    if (topLeft.X < 0)
+                        sv.ScrollToHorizontalOffset(Math.Max(0, sv.HorizontalOffset + topLeft.X));
+                    else if (right > sv.ViewportWidth)
+                        sv.ScrollToHorizontalOffset(Math.Min(sv.ScrollableWidth, sv.HorizontalOffset + (right - sv.ViewportWidth)));
+                }
+            }
+        };
+        Loaded += (_, _) =>
+        {
+            if (AppSettings.Bool("interface.startFullscreen") && !App.Launch.Background) _fs.Enter(keepChrome: true);
+            if (Stage.Visibility == Visibility.Visible) return;
+            FocusMode.SetKeyboard(this, true);
+            NavHome.Focus();
+            ApplyVoiceSettings();
+            Lumina.Themes.ThemeManager.ThemeChanged += UpdateAurora;
+            UpdateAurora();
+        };
         Loaded += (_, _) => Dispatcher.BeginInvoke(NameTitleBarButtons, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         Refresh();
         UpdateTraktButton();
@@ -646,6 +721,574 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         foreach (var el in AllPages)
             el.Visibility = el == target ? Visibility.Visible : Visibility.Collapsed;
         if (animate) Fade(target);
+        if (Stage.Visibility != Visibility.Visible) FocusFirstInPage();
+    }
+
+    static bool FocusListItem(ListBox list, int index = -1)
+    {
+        if (list.Items.Count == 0) return false;
+        var idx = index >= 0 && index < list.Items.Count ? index : Math.Max(0, list.SelectedIndex);
+        list.SelectedIndex = idx;
+        list.ScrollIntoView(list.Items[idx]);
+        if (list.ItemContainerGenerator.ContainerFromIndex(idx) is ListBoxItem lbi)
+            return lbi.Focus() || Keyboard.Focus(lbi) == lbi;
+        list.ApplyTemplate();
+        list.UpdateLayout();
+        if (list.ItemContainerGenerator.ContainerFromIndex(idx) is ListBoxItem lbi2)
+            return lbi2.Focus() || Keyboard.Focus(lbi2) == lbi2;
+        return list.Focus();
+    }
+
+    static FrameworkElement? FirstFocusable(DependencyObject root)
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is FrameworkElement fe && fe.IsVisible && fe.IsEnabled && fe.Focusable && child is not ScrollViewer)
+                return fe;
+            if (child is UIElement { IsVisible: true } && FirstFocusable(child) is { } hit)
+                return hit;
+        }
+        return null;
+    }
+
+    bool FocusFirstSync()
+    {
+        if (Stage.Visibility == Visibility.Visible) return false;
+        switch (_page)
+        {
+            case Page.Home:
+                if (HomeRows.Visibility == Visibility.Visible)
+                {
+                    foreach (var c in HomeRows.Children.OfType<Shelf>().Where(s => s.Visibility == Visibility.Visible))
+                        if (FocusListItem(c.List)) return true;
+                }
+                return FirstFocusable(HomePage)?.Focus() == true;
+            case Page.Library:
+                if (LibGrid.Visibility == Visibility.Visible && FocusListItem(LibGrid)) return true;
+                if (LibList.Visibility == Visibility.Visible && FocusListItem(LibList)) return true;
+                return FirstFocusable(LibraryPage)?.Focus() == true;
+            case Page.Details:
+                return DPlay.Focus();
+            case Page.Folders:
+                return FirstFocusable(FoldersPage)?.Focus() == true;
+            case Page.Playlists:
+                return FirstFocusable(PlaylistsPage)?.Focus() == true;
+            case Page.Settings:
+                return FirstFocusable(SettingsPage)?.Focus() == true;
+        }
+        return false;
+    }
+
+    void FocusFirstInPage()
+    {
+        Dispatcher.BeginInvoke(() => FocusFirstSync(), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    bool FocusSidebar()
+    {
+        var active = new[] { NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists, NavFolders, NavSettings }
+            .FirstOrDefault(r => r.IsChecked == true && r.IsVisible)
+            ?? NavHome;
+        return active.Focus();
+    }
+
+    void OnBrowseKey(object sender, KeyEventArgs e)
+    {
+        if (Stage.Visibility == Visibility.Visible) return;
+        if (Keyboard.FocusedElement is System.Windows.Controls.MenuItem or System.Windows.Controls.ContextMenu) return;
+        if (Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true }) return;
+
+        var focused = Keyboard.FocusedElement as DependencyObject;
+        if (focused is TextBox or PasswordBox)
+        {
+            if (e.Key == Key.Escape)
+            {
+                if (focused == SearchBox && SearchBox.Text.Length > 0) SearchBox.Text = "";
+                else FocusFirstInPage();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Down && focused == SearchBox)
+            {
+                NavHome.Focus();
+                e.Handled = true;
+            }
+            return;
+        }
+
+        if (e.Key == Key.BrowserHome)
+        {
+            Navigate("home");
+            FocusFirstInPage();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key is Key.Escape or Key.BrowserBack)
+        {
+            if (_page == Page.Details)
+            {
+                OnDetailsBack(this, new RoutedEventArgs());
+                e.Handled = true;
+            }
+            else if (_page == Page.Library && _libMode is "genre" or "collection" or "person" or "search")
+            {
+                SearchBox.Text = "";
+                Navigate("home");
+                e.Handled = true;
+            }
+            else if (Pages.IsKeyboardFocusWithin)
+            {
+                FocusSidebar();
+                e.Handled = true;
+            }
+            return;
+        }
+
+        if (e.Key == Key.Enter && focused is RadioButton rb && rb.IsEnabled)
+        {
+            rb.IsChecked = true;
+            rb.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Enter && focused is CheckBox cb && cb.IsEnabled)
+        {
+            cb.IsChecked = !(cb.IsChecked == true);
+            cb.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Enter && _page == Page.Library && SortBox.IsKeyboardFocusWithin && !SortBox.IsDropDownOpen)
+        {
+            SortBox.IsDropDownOpen = true;
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key is not (Key.Up or Key.Down or Key.Left or Key.Right)) return;
+
+        // If focus is sitting on the window or a ScrollViewer instead of a card/button, grab the first item so arrow keys don't just scroll.
+        if (focused == null || ReferenceEquals(focused, this) || ReferenceEquals(focused, Pages) || focused is ScrollViewer)
+        {
+            if (FocusFirstSync()) { e.Handled = true; return; }
+        }
+
+        // Sidebar navigation: Up/Down between sidebar items, Right jumps into the active page.
+        if (Sidebar.IsKeyboardFocusWithin)
+        {
+            if (e.Key == Key.Right)
+            {
+                FocusFirstInPage();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Left)
+            {
+                e.Handled = true;
+            }
+            else if (e.Key is Key.Up or Key.Down)
+            {
+                var items = new FrameworkElement[] { SearchBox, NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists, NavFolders, NavSettings, QuickSetupBtn }
+                    .Where(x => x.IsVisible && x.IsEnabled).ToList();
+                var cur = items.FindIndex(x => ReferenceEquals(x, focused) || x.IsKeyboardFocusWithin);
+                var next = cur < 0 ? 0 : Math.Clamp(cur + (e.Key == Key.Down ? 1 : -1), 0, items.Count - 1);
+                items[next].Focus();
+                e.Handled = true;
+            }
+            return;
+        }
+
+        // Home page: Up/Down between header, visible shelves, and Customise Home button; Left from first card jumps to Sidebar.
+        if (_page == Page.Home && focused != null)
+        {
+            if (FindAncestor<Shelf>(focused) is { } shelf)
+            {
+                var visible = HomeRows.Children.OfType<FrameworkElement>().Where(c => c.IsVisible && (c is Shelf or Button)).ToList();
+                var idx = visible.IndexOf(shelf);
+                if (e.Key is Key.Up or Key.Down && idx >= 0)
+                {
+                    var nextIdx = idx + (e.Key == Key.Down ? 1 : -1);
+                    if (nextIdx >= 0 && nextIdx < visible.Count)
+                    {
+                        if (visible[nextIdx] is Shelf targetShelf) FocusListItem(targetShelf.List);
+                        else visible[nextIdx].Focus();
+                    }
+                    else if (e.Key == Key.Up)
+                    {
+                        FirstFocusable(HomePage)?.Focus();
+                        HomePage.ScrollToTop();
+                    }
+                    e.Handled = true;
+                    return;
+                }
+                if (e.Key == Key.Left && shelf.List.SelectedIndex <= 0)
+                {
+                    FocusSidebar();
+                    e.Handled = true;
+                    return;
+                }
+            }
+            else if (focused is Button btn)
+            {
+                if (FindAncestor<StackPanel>(btn) == HomeHeaderActions)
+                {
+                    var hdrBtns = HomeHeaderActions.Children.OfType<Button>().Where(b => b.IsVisible && b.IsEnabled).ToList();
+                    var hIdx = hdrBtns.IndexOf(btn);
+                    if (e.Key == Key.Up) { e.Handled = true; return; } // already at the very top of Home
+                    if (e.Key == Key.Right && hIdx >= 0 && hIdx < hdrBtns.Count - 1) { hdrBtns[hIdx + 1].Focus(); e.Handled = true; return; }
+                    if (e.Key == Key.Left)
+                    {
+                        if (hIdx > 0) hdrBtns[hIdx - 1].Focus();
+                        else FocusSidebar();
+                        e.Handled = true;
+                        return;
+                    }
+                    if (e.Key == Key.Down)
+                    {
+                        var firstShelf = HomeRows.Children.OfType<Shelf>().FirstOrDefault(s => s.IsVisible);
+                        if (firstShelf != null && FocusListItem(firstShelf.List)) { e.Handled = true; return; }
+                    }
+                }
+                else if (HomeRows.Children.Contains(btn))
+                {
+                    if (e.Key == Key.Up)
+                    {
+                        var lastShelf = HomeRows.Children.OfType<Shelf>().LastOrDefault(s => s.IsVisible);
+                        if (lastShelf != null) FocusListItem(lastShelf.List);
+                        e.Handled = true;
+                        return;
+                    }
+                    if (e.Key == Key.Down) { e.Handled = true; return; } // already at the very bottom of Home
+                    if (e.Key == Key.Left) { FocusSidebar(); e.Handled = true; return; }
+                }
+            }
+        }
+
+        // Details page: D-Pad traversal across action buttons, seasons, episodes, cast, extras, and version.
+        if (_page == Page.Details && focused != null)
+        {
+            if (FindAncestor<ListBox>(focused) == DEpisodes)
+            {
+                if (e.Key == Key.Up)
+                {
+                    var smallBtns = new FrameworkElement[] { DWatched, DFavourite, DPlaylist, DMore }.Where(x => x.IsVisible && x.IsEnabled).ToList();
+                    if (DSeasons.IsVisible && DSeasons.Children.Count > 0) (DSeasons.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true) ?? DSeasons.Children[0]).Focus();
+                    else (smallBtns.FirstOrDefault() ?? DPlay).Focus();
+                    e.Handled = true;
+                    return;
+                }
+                if (e.Key == Key.Down)
+                {
+                    if (DCastBlock.IsVisible) FocusListItem(DCast);
+                    else if (DExtrasBlock.IsVisible) FirstFocusable(DExtrasBlock)?.Focus();
+                    else if (DVersion.IsVisible) DVersion.Focus();
+                    e.Handled = true;
+                    return;
+                }
+                if (e.Key == Key.Left && DEpisodes.SelectedIndex <= 0)
+                {
+                    FocusSidebar();
+                    e.Handled = true;
+                    return;
+                }
+            }
+            else if (FindAncestor<ListBox>(focused) == DCast)
+            {
+                if (e.Key == Key.Up)
+                {
+                    var smallBtns = new FrameworkElement[] { DWatched, DFavourite, DPlaylist, DMore }.Where(x => x.IsVisible && x.IsEnabled).ToList();
+                    if (DShowBlock.IsVisible && FocusListItem(DEpisodes)) { }
+                    else (smallBtns.FirstOrDefault() ?? DPlay).Focus();
+                    e.Handled = true;
+                    return;
+                }
+                if (e.Key == Key.Down)
+                {
+                    if (DExtrasBlock.IsVisible) FirstFocusable(DExtrasBlock)?.Focus();
+                    else if (DVersion.IsVisible) DVersion.Focus();
+                    e.Handled = true;
+                    return;
+                }
+                if (e.Key == Key.Left && DCast.SelectedIndex <= 0)
+                {
+                    FocusSidebar();
+                    e.Handled = true;
+                    return;
+                }
+            }
+            else
+            {
+                var smallBtns = new FrameworkElement[] { DWatched, DFavourite, DPlaylist, DMore }.Where(x => x.IsVisible && x.IsEnabled).ToList();
+                void FocusBelowActions()
+                {
+                    if (DSeasons.IsVisible && DSeasons.Children.Count > 0)
+                        (DSeasons.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true) ?? DSeasons.Children[0]).Focus();
+                    else if (DShowBlock.IsVisible && FocusListItem(DEpisodes)) { }
+                    else if (DCastBlock.IsVisible) FocusListItem(DCast);
+                    else if (DExtrasBlock.IsVisible) FirstFocusable(DExtrasBlock)?.Focus();
+                    else if (DVersion.IsVisible) DVersion.Focus();
+                }
+
+                if (ReferenceEquals(focused, DPlay))
+                {
+                    if (e.Key == Key.Down)
+                    {
+                        if (smallBtns.Count > 0) smallBtns[0].Focus();
+                        else FocusBelowActions();
+                        e.Handled = true;
+                        return;
+                    }
+                    if (e.Key == Key.Up) { FirstFocusable(DHero)?.Focus(); e.Handled = true; return; }
+                    if (e.Key == Key.Left) { FocusSidebar(); e.Handled = true; return; }
+                    if (e.Key == Key.Right) { e.Handled = true; return; }
+                }
+
+                var smallIdx = smallBtns.FindIndex(x => ReferenceEquals(x, focused));
+                if (smallIdx >= 0)
+                {
+                    if (e.Key == Key.Right && smallIdx < smallBtns.Count - 1) { smallBtns[smallIdx + 1].Focus(); e.Handled = true; return; }
+                    if (e.Key == Key.Left)
+                    {
+                        if (smallIdx > 0) smallBtns[smallIdx - 1].Focus();
+                        else FocusSidebar();
+                        e.Handled = true;
+                        return;
+                    }
+                    if (e.Key == Key.Down) { FocusBelowActions(); e.Handled = true; return; }
+                    if (e.Key == Key.Up) { DPlay.Focus(); e.Handled = true; return; }
+                }
+                else if (FindAncestor<WrapPanel>(focused) == DSeasons)
+                {
+                    var seasons = DSeasons.Children.OfType<RadioButton>().Where(r => r.IsVisible && r.IsEnabled).ToList();
+                    var sIdx = focused is RadioButton srb ? seasons.IndexOf(srb) : -1;
+                    if (e.Key == Key.Right && sIdx >= 0 && sIdx < seasons.Count - 1) { seasons[sIdx + 1].Focus(); e.Handled = true; return; }
+                    if (e.Key == Key.Left)
+                    {
+                        if (sIdx > 0) seasons[sIdx - 1].Focus();
+                        else FocusSidebar();
+                        e.Handled = true;
+                        return;
+                    }
+                    if (e.Key == Key.Up) { (smallBtns.FirstOrDefault() ?? DPlay).Focus(); e.Handled = true; return; }
+                    if (e.Key == Key.Down && FocusListItem(DEpisodes)) { e.Handled = true; return; }
+                }
+                else if (e.Key == Key.Up && (DVersion.IsKeyboardFocusWithin || DExtrasBlock.IsKeyboardFocusWithin))
+                {
+                    if (DCastBlock.IsVisible) FocusListItem(DCast);
+                    else if (DShowBlock.IsVisible && FocusListItem(DEpisodes)) { }
+                    else (smallBtns.FirstOrDefault() ?? DPlay).Focus();
+                    e.Handled = true;
+                    return;
+                }
+                else if (e.Key == Key.Down && DExtrasBlock.IsKeyboardFocusWithin)
+                {
+                    if (DVersion.IsVisible) DVersion.Focus();
+                    e.Handled = true;
+                    return;
+                }
+                else if (e.Key == Key.Down && DVersion.IsKeyboardFocusWithin && !DVersion.IsDropDownOpen)
+                {
+                    e.Handled = true;
+                    return;
+                }
+            }
+        }
+
+        // Library header + grid/list: full D-Pad traversal across header controls and items, clamped at top.
+        if (_page == Page.Library && focused != null)
+        {
+            var libHdr = new FrameworkElement[] { FilterAll, FilterUnwatched, FilterProgress, SortBox, ViewGrid, ViewList, SizeBox }
+                .Where(x => x.IsVisible && x.IsEnabled).ToList();
+            var hdrIdx = libHdr.FindIndex(x => ReferenceEquals(x, focused) || x.IsKeyboardFocusWithin);
+            if (hdrIdx >= 0)
+            {
+                var cur = libHdr[hdrIdx];
+                if (ReferenceEquals(cur, SortBox) && SortBox.IsDropDownOpen) return;
+                if (ReferenceEquals(cur, SizeBox))
+                {
+                    if (e.Key == Key.Left && (SizeBox.CaretIndex > 0 || SizeBox.SelectionLength > 0)) return;
+                    if (e.Key == Key.Right && (SizeBox.CaretIndex < SizeBox.Text.Length || SizeBox.SelectionLength > 0)) return;
+                }
+                if (e.Key == Key.Up) { e.Handled = true; return; }
+                if (e.Key == Key.Down)
+                {
+                    if (LibGrid.IsVisible) FocusListItem(LibGrid);
+                    else if (LibList.IsVisible) FocusListItem(LibList);
+                    e.Handled = true;
+                    return;
+                }
+                if (e.Key == Key.Right)
+                {
+                    if (hdrIdx < libHdr.Count - 1) libHdr[hdrIdx + 1].Focus();
+                    e.Handled = true;
+                    return;
+                }
+                if (e.Key == Key.Left)
+                {
+                    if (hdrIdx > 0) libHdr[hdrIdx - 1].Focus();
+                    else FocusSidebar();
+                    e.Handled = true;
+                    return;
+                }
+            }
+            if (e.Key == Key.Up && LibList.IsVisible && LibList.IsKeyboardFocusWithin && LibList.SelectedIndex <= 0)
+            {
+                libHdr.FirstOrDefault()?.Focus();
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Up && LibGrid.IsVisible && LibGrid.IsKeyboardFocusWithin && focused is ListBoxItem upLbi
+                && (ScrollForward.FindScroller(LibGrid)?.VerticalOffset ?? 0) < 2 && upLbi.TranslatePoint(new Point(0, 0), LibGrid).Y < 40)
+            {
+                libHdr.FirstOrDefault()?.Focus();
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Left && focused is ListBoxItem lbi)
+            {
+                if (LibList.IsVisible && LibList.IsKeyboardFocusWithin)
+                {
+                    FocusSidebar();
+                    e.Handled = true;
+                    return;
+                }
+                if (LibGrid.IsVisible && LibGrid.IsKeyboardFocusWithin && lbi.TranslatePoint(new Point(0, 0), LibGrid).X < 40)
+                {
+                    FocusSidebar();
+                    e.Handled = true;
+                    return;
+                }
+            }
+        }
+
+        // Folders page: row-by-row D-Pad traversal across kind toggles, action buttons, and folder rows.
+        if (_page == Page.Folders && focused != null)
+        {
+            var rows = new List<List<FrameworkElement>>();
+            void AddRow(IEnumerable<FrameworkElement> items)
+            {
+                var r = items.Where(x => x.IsVisible && x.IsEnabled && x.Focusable).ToList();
+                if (r.Count > 0) rows.Add(r);
+            }
+            AddRow(FolderKindRow.Children.OfType<FrameworkElement>());
+            AddRow(FolderActionRow.Children.OfType<FrameworkElement>());
+            for (int i = 0; i < FolderList.Items.Count; i++)
+                if (FolderList.ItemContainerGenerator.ContainerFromIndex(i) is DependencyObject rowHost)
+                    AddRow(CollectFocusables(rowHost));
+
+            int rIdx = -1, cIdx = -1;
+            for (int r = 0; r < rows.Count && rIdx < 0; r++)
+            {
+                var c = rows[r].FindIndex(x => ReferenceEquals(x, focused) || x.IsKeyboardFocusWithin);
+                if (c >= 0) { rIdx = r; cIdx = c; }
+            }
+            if (rIdx >= 0)
+            {
+                if (e.Key == Key.Right)
+                {
+                    if (cIdx < rows[rIdx].Count - 1) rows[rIdx][cIdx + 1].Focus();
+                    e.Handled = true;
+                    return;
+                }
+                if (e.Key == Key.Left)
+                {
+                    if (cIdx > 0) rows[rIdx][cIdx - 1].Focus();
+                    else FocusSidebar();
+                    e.Handled = true;
+                    return;
+                }
+                if (e.Key == Key.Up)
+                {
+                    if (rIdx > 0)
+                    {
+                        var target = rows[rIdx - 1][Math.Min(cIdx, rows[rIdx - 1].Count - 1)];
+                        target.Focus();
+                        target.BringIntoView();
+                    }
+                    e.Handled = true;
+                    return;
+                }
+                if (e.Key == Key.Down)
+                {
+                    if (rIdx < rows.Count - 1)
+                    {
+                        var target = rows[rIdx + 1][Math.Min(cIdx, rows[rIdx + 1].Count - 1)];
+                        target.Focus();
+                        target.BringIntoView();
+                    }
+                    e.Handled = true;
+                    return;
+                }
+            }
+        }
+
+        // Prevent ScrollViewer from hijacking Up/Down when focus is on a Button/RadioButton/CheckBox inside Pages.
+        if (e.Key is Key.Up or Key.Down && focused is UIElement ue && Pages.IsKeyboardFocusWithin && FindAncestor<ListBox>(focused) == null)
+        {
+            ue.MoveFocus(new TraversalRequest(e.Key == Key.Down ? FocusNavigationDirection.Down : FocusNavigationDirection.Up));
+            e.Handled = true;
+        }
+    }
+
+    static T? FindAncestor<T>(DependencyObject d) where T : DependencyObject
+    {
+        while (d != null)
+        {
+            if (d is T t) return t;
+            d = System.Windows.Media.VisualTreeHelper.GetParent(d);
+        }
+        return null;
+    }
+
+    static IEnumerable<FrameworkElement> CollectFocusables(DependencyObject root)
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is FrameworkElement fe && fe.IsVisible && fe.IsEnabled && fe.Focusable)
+                yield return fe;
+            else if (child is UIElement { IsVisible: true })
+                foreach (var sub in CollectFocusables(child))
+                    yield return sub;
+        }
+    }
+
+    Storyboard? _auroraStory;
+
+    void UpdateAurora()
+    {
+        bool show = Lumina.Themes.ThemeManager.IsAurora && Stage.Visibility != Visibility.Visible;
+        AuroraBg.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show || !SystemParameters.ClientAreaAnimation)
+        {
+            _auroraStory?.Stop();
+            return;
+        }
+        if (_auroraStory == null)
+        {
+            var sb = new Storyboard();
+            Timeline.SetDesiredFrameRate(sb, 24);
+            void Drift(DependencyObject target, DependencyProperty prop, double from, double to, double sec)
+            {
+                var a = new DoubleAnimation(from, to, TimeSpan.FromSeconds(sec))
+                {
+                    AutoReverse = true,
+                    RepeatBehavior = RepeatBehavior.Forever,
+                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+                };
+                Storyboard.SetTarget(a, target);
+                Storyboard.SetTargetProperty(a, new PropertyPath(prop));
+                sb.Children.Add(a);
+            }
+            Drift(AuroraOrb1, TranslateTransform.XProperty, 0, 140, 18);
+            Drift(AuroraOrb1, TranslateTransform.YProperty, 0, 70, 22);
+            Drift(AuroraOrb2, TranslateTransform.XProperty, 0, -150, 24);
+            Drift(AuroraOrb2, TranslateTransform.YProperty, 0, 90, 20);
+            Drift(AuroraOrb3, TranslateTransform.XProperty, 0, -120, 26);
+            Drift(AuroraOrb3, TranslateTransform.YProperty, 0, -80, 19);
+            _auroraStory = sb;
+        }
+        _auroraStory.Begin();
     }
 
     // Short fade and rise so a page change reads as a change. Skipped when Windows animations are off.
@@ -738,9 +1381,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     string _personName = "";
 
     /// <summary>A cast card was pressed: open the person's page.</summary>
-    void OnCastClick(object sender, RoutedEventArgs e)
+    void OnCastClick(object sender, MouseButtonEventArgs e)
     {
-        if (sender is Button { Tag: long id and > 0, DataContext: CastCard card }) OpenPerson(id, card.Name);
+        if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(DCast, d) is ListBoxItem { DataContext: CastCard { HasPerson: true } card })
+            OpenPerson(card.PersonId, card.Name);
+    }
+
+    void OnCastKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Enter or Key.Space && DCast.SelectedItem is CastCard { HasPerson: true } card)
+        {
+            OpenPerson(card.PersonId, card.Name);
+            e.Handled = true;
+        }
     }
 
     /// <summary>The Library page showing the titles in your library a person is in, above what TMDB says about them (fetched once, then kept).</summary>
@@ -837,7 +1490,37 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var big = _entries.Count > 8;
         ShelfMovies.SetItems(big ? movies.Take(20) : Array.Empty<LibraryEntry>());
         ShelfShows.SetItems(big ? shows.Take(20) : Array.Empty<LibraryEntry>());
+        ApplyHomeSize();
         ArrangeHome();
+    }
+
+    internal static double ParseScale(string? raw)
+    {
+        var s = (raw ?? "").Trim().ToLowerInvariant();
+        if (s == "small") return 0.82;
+        if (s == "large") return 1.2;
+        if (s == "medium" || s.Length == 0) return 1.0;
+        if (double.TryParse(s.TrimEnd('%'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n))
+            return n <= 2.0 ? Math.Clamp(n, 0.5, 2.0) : Math.Clamp(n, 50.0, 200.0) / 100.0;
+        return 1.0;
+    }
+
+    static string FormatPercent(string? raw) => Math.Round(ParseScale(raw) * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+
+    void ApplyHomeSize()
+    {
+        static System.Windows.Media.Transform ScaleOf(string key)
+        {
+            var s = ParseScale(AppSettings.Get(key));
+            return Math.Abs(s - 1.0) < 0.001 ? System.Windows.Media.Transform.Identity : new System.Windows.Media.ScaleTransform(s, s);
+        }
+        ShelfContinue.List.LayoutTransform = ScaleOf("interface.homeContinueSize");
+        var posterScale = ScaleOf("interface.homeSize");
+        foreach (var s in new[] { ShelfFavourites, ShelfRecent, ShelfUnwatched, ShelfTopRated, ShelfMovies, ShelfShows })
+            s.List.LayoutTransform = posterScale;
+        var tileScale = ScaleOf("interface.homeGenreSize");
+        foreach (var s in new[] { ShelfCollections, ShelfFilmGenres, ShelfShowGenres })
+            s.List.LayoutTransform = tileScale;
     }
 
     /// <summary>Puts Home's rows in the order the user chose and leaves out the hidden ones (Customise Home, issue #15).</summary>
@@ -849,10 +1532,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             ["showgenres"] = ShelfShowGenres, ["unwatched"] = ShelfUnwatched, ["toprated"] = ShelfTopRated, ["movies"] = ShelfMovies, ["shows"] = ShelfShows,
         };
         var (order, hidden) = HomeLayout.Parse(AppSettings.Get("interface.homeRows"));
+        var hadFocus = HomeRows.IsKeyboardFocusWithin;
         foreach (var s in shelves.Values) HomeRows.Children.Remove(s);
         var at = 0;
         foreach (var id in order)
             if (!hidden.Contains(id)) HomeRows.Children.Insert(at++, shelves[id]);
+        if (hadFocus && Stage.Visibility != Visibility.Visible) FocusFirstInPage();
     }
 
     static string Count(int n, string noun) => $"{n} {noun}{(n == 1 ? "" : "s")}";
@@ -877,12 +1562,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var list = AppSettings.Get("interface.libraryView") == "list";
         ViewGrid.IsChecked = !list; ViewList.IsChecked = list;
         var size = AppSettings.Get("interface.gridSize");
-        SizeS.IsChecked = size == "small"; SizeM.IsChecked = size == "medium"; SizeL.IsChecked = size == "large";
-        foreach (var r in new[] { SizeS, SizeM, SizeL }) r.Visibility = list ? Visibility.Collapsed : Visibility.Visible;
+        SizeBox.Text = FormatPercent(size);
+        SizeBox.Visibility = list ? Visibility.Collapsed : Visibility.Visible;
+        SizeUnit.Visibility = list ? Visibility.Collapsed : Visibility.Visible;
         LibGrid.Visibility = list ? Visibility.Collapsed : Visibility.Visible;
         LibList.Visibility = list ? Visibility.Visible : Visibility.Collapsed;
-        var scale = size switch { "small" => 0.82, "large" => 1.2, _ => 1.0 };
-        LibGrid.LayoutTransform = scale == 1.0 ? System.Windows.Media.Transform.Identity : new System.Windows.Media.ScaleTransform(scale, scale);
+        var scale = ParseScale(size);
+        LibGrid.LayoutTransform = Math.Abs(scale - 1.0) < 0.001 ? System.Windows.Media.Transform.Identity : new System.Windows.Media.ScaleTransform(scale, scale);
         _syncingView = false;
     }
 
@@ -899,10 +1585,24 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         ApplyLibraryView();
     }
 
-    void OnSizeChanged(object sender, RoutedEventArgs e)
+    void CommitSizeBox()
     {
-        AppSettings.Set("interface.gridSize", SizeS.IsChecked == true ? "small" : SizeL.IsChecked == true ? "large" : "medium");
+        if (_syncingView) return;
+        var pct = FormatPercent(SizeBox.Text);
+        SizeBox.Text = pct;
+        AppSettings.Set("interface.gridSize", pct);
+        _settings?.Refresh("interface.gridSize");
         ApplyLibraryView();
+    }
+
+    void OnSizeBoxCommit(object sender, RoutedEventArgs e) => CommitSizeBox();
+
+    void OnSizeBoxKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        CommitSizeBox();
+        LibGrid.Focus();
+        e.Handled = true;
     }
 
     void OnListClick(object sender, MouseButtonEventArgs e)
@@ -1355,17 +2055,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         finally { SetBusy(false); }
     }
 
-    void UpdateTraktButton()
-    {
-        var on = Trakt.IsConnected;
-        TraktText.Text = on ? "Trakt connected" : "Connect Trakt";
-        TraktIcon.Symbol = on ? Wpf.Ui.Controls.SymbolRegular.PlugConnected24 : Wpf.Ui.Controls.SymbolRegular.PlugDisconnected24;
-        TraktIcon.Foreground = on ? (Brush)FindResource("Lumina.Brush.Accent") : (Brush)FindResource("Lumina.Brush.TextMuted");
-    }
+    void OnQuickSetup(object sender, RoutedEventArgs e) => Onboarding.Show(this, PickAndAddFolder);
+
+    void UpdateTraktButton() { }
 
     async void OnTrakt(object sender, RoutedEventArgs e)
     {
-        if (Trakt.IsConnected) { TraktBtn.ContextMenu!.PlacementTarget = TraktBtn; TraktBtn.ContextMenu.IsOpen = true; return; }
+        if (Trakt.IsConnected) { await SyncTrakt(); return; }
         if (!Trakt.HasCredentials)
         {
             Status.Text = "Add your Trakt client id and secret in Settings first.";
@@ -1421,7 +2117,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>A new metadata language: fetch the library's details in it now, or at the next scan when that cannot start yet.</summary>
     void ApplyMetadataLanguage()
     {
-        if (string.IsNullOrEmpty(Config.TmdbKey)) { _settings?.Say("Saved. It is used once you add a TMDB key and Lumina scans."); return; }
+        if (string.IsNullOrEmpty(Config.TmdbKey)) { _settings?.Say("Saved. It is used once you add a TMDB key and Nova Media scans."); return; }
         if (!AppSettings.Bool("privacy.fetchArtwork")) { _settings?.Say("Saved. Fetching artwork and details is off, so it is used when you turn that on."); return; }
         if (_busy) { _settings?.Say("Saved. A scan is running, so the new language is fetched at the next scan."); return; }
         _settings?.Say("Fetching your library's details in the new language.");
@@ -1462,12 +2158,21 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 ApplyAudioFx();
                 break;
             case "audio.compressor": case "audio.spatial": case "audio.stereoWidth": case "audio.normalize": case "audio.night": ApplyAudioFx(); break;
+            case "interface.startFullscreen":
+                if (Stage.Visibility != Visibility.Visible)
+                {
+                    if (AppSettings.Bool(key)) _fs.Enter(keepChrome: true);
+                    else _fs.Exit();
+                }
+                break;
             case "interface.compactSidebar": ApplyCompactSidebar(AppSettings.Bool(key)); break;
+            case "interface.homeSize": case "interface.homeContinueSize": case "interface.homeGenreSize": ApplyHomeSize(); break;
+            case "voice.enabled": case "voice.mode": case "voice.pttKey": case "voice.micIndex": case "voice.commands": case "voice.appCommands": ApplyVoiceSettings(); break;
             case "interface.librarySort": case "interface.libraryView": case "interface.gridSize": ApplyLibraryView(); if (_page == Page.Library) RenderLibrary(); break;
             case "general.jumpList": if (!AppSettings.Bool(key)) Db.KvDelete("recent_files"); RebuildJumpList(); break;
             case "general.taskbar": UpdateTaskbar(); break;
             case "playback.shuffle": case "playback.queueRepeat": ApplyQueueSettings(); if (_mpv is { } pm) PushQueue(pm); break;
-            case "tmdbKey": case "openSubtitlesKey": Refresh(); break; // the missing-key banner may need to go
+            case "tmdbKey": case "openSubtitlesKey": case "subsourceKey": case "subtitles.source": Refresh(); break; // the missing-key banner may need to go
             case "traktClientId": case "traktClientSecret":
                 // Tokens belong to the Trakt app that issued them, so a different app means signing in again.
                 if (Trakt.IsConnected) { Trakt.Disconnect(); _settings?.Say("Trakt credentials changed. Connect again from the sidebar."); }
@@ -1507,6 +2212,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 break;
             case "edit-controller": EditController(); break;
             case "edit-home": EditHome(); break;
+            case "voice-ptt-key": PickVoicePttKey(); break;
+            case "voice-mic": PickVoiceMic(); break;
+            case "voice-commands": EditVoiceCommands(); break;
+            case "voice-app-commands": EditAppVoiceCommands(); break;
             case "unhide":
             {
                 var n = Db.HiddenCount();
@@ -1523,11 +2232,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 break;
             }
             case "assoc-add":
-                try { FileAssociations.ForThisApp().Register(notifyShell: true); _settings?.Say("Lumina now appears in Open with for video files. Use the next row to make it the default."); }
+                try { FileAssociations.ForThisApp().Register(notifyShell: true); _settings?.Say("Nova Media now appears in Open with for video files. Use the next row to make it the default."); }
                 catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException) { Lumina.Diagnostics.Log.Error("Could not register file types", e); _settings?.Say("Windows did not allow that: " + e.Message); }
                 break;
             case "assoc-remove":
-                try { FileAssociations.ForThisApp().Unregister(notifyShell: true); _settings?.Say("Lumina was removed from Open with."); }
+                try { FileAssociations.ForThisApp().Unregister(notifyShell: true); _settings?.Say("Nova Media was removed from Open with."); }
                 catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException) { Lumina.Diagnostics.Log.Error("Could not unregister file types", e); _settings?.Say("Windows did not allow that: " + e.Message); }
                 break;
             case "assoc-default":
@@ -1649,6 +2358,49 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void OnRescan(object sender, RoutedEventArgs e) => _ = Rescan();
 
+    System.Windows.Threading.DispatcherTimer? _appToastTimer;
+
+    void ShowAppToast(string message, int ms = 3500)
+    {
+        AppToastText.Text = message;
+        AppToast.Visibility = Visibility.Visible;
+        _appToastTimer?.Stop();
+        _appToastTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+        _appToastTimer.Tick += (_, _) => { _appToastTimer.Stop(); AppToast.Visibility = Visibility.Collapsed; };
+        _appToastTimer.Start();
+    }
+
+    void OnHomeSyncMenu(object sender, RoutedEventArgs e)
+    {
+        var anchor = sender as FrameworkElement ?? HomeSyncBtn;
+        var menu = new ContextMenu
+        {
+            PlacementTarget = anchor,
+            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
+            VerticalOffset = 8,
+        };
+        var subs = new MenuItem { Header = $"Find missing subtitles ({SubtitleSource.ActiveName})" };
+        System.Windows.Automation.AutomationProperties.SetName(subs, "Find missing subtitles");
+        subs.Click += (_, _) =>
+        {
+            var all = Db.List()
+                .Where(i => File.Exists(i.Path) && (!LockStore.HasPin || _unlocked || !LockStore.IsFolderLocked(i.Path)))
+                .Select(ToBulk)
+                .ToList();
+            _ = FindSubtitlesFor(all, "Everything in your library");
+        };
+        var rescan = new MenuItem { Header = "Rescan folders" };
+        System.Windows.Automation.AutomationProperties.SetName(rescan, "Rescan folders");
+        rescan.Click += async (_, _) =>
+        {
+            await Rescan();
+            ShowAppToast(Status.Text);
+        };
+        menu.Items.Add(subs);
+        menu.Items.Add(rescan);
+        menu.IsOpen = true;
+    }
+
     void OnOpen(object sender, RoutedEventArgs e)
     {
         var dlg = new OpenFileDialog { Multiselect = true, Filter = "Video|*.mkv;*.mp4;*.m4v;*.mov;*.avi;*.ts;*.m2ts;*.mts;*.webm;*.wmv;*.iso;*.flv|All files|*.*" };
@@ -1665,6 +2417,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     /// <param name="with">"Play with" from the right-click menu: a player id for this one time ("lumina" for the built-in player).</param>
     void Play(string path, MediaItem? item, bool keepQueue = false, string? with = null)
     {
+        Mouse.OverrideCursor = null;
         if (IsLockedPath(path))
         {
             if (!AskForPin("This video is in a folder you locked.")) return;
@@ -1688,6 +2441,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Stage.Child = host;
         foreach (var el in AllPages) el.Visibility = Visibility.Collapsed;
         Stage.Visibility = Visibility.Visible;
+        UpdateAurora();
         BarTitle.Text = AppSettings.Bool("interface.showFileName") ? Path.GetFileName(path) : "";
         // Hwnd exists only once the host is in the visual tree.
         host.Loaded += (_, _) =>
@@ -1799,22 +2553,36 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     async Task FindSubtitlesFor(IEnumerable<MediaItem> items, string label) =>
         await FindSubtitlesFor(items.Where(i => File.Exists(i.Path)).Select(ToBulk).ToList(), label);
 
-    async Task FindSubtitlesFor(IReadOnlyList<BulkItem> list, string label)
+    async Task FindSubtitlesFor(IReadOnlyList<BulkItem> list, string label, bool confirm = true)
     {
         if (_bulkSubsBusy) { Status.Text = "Already searching for subtitles."; return; }
         if (list.Count == 0) { Status.Text = "No videos to find subtitles for."; return; }
-        if (string.IsNullOrEmpty(Config.OpenSubtitlesKey)) { ConfirmDialog.Tell(this, "No OpenSubtitles key", "Add a free key in Settings, Accounts, to search for subtitles."); return; }
-        if (list.Count > 3 && !ConfirmDialog.Ask(this, $"Find subtitles for {list.Count} videos?", $"{label}. Lumina asks OpenSubtitles one video at a time, skips any that already have subtitles, and stops if the daily download limit is reached.", "Search"))
+        if (!SubtitleSource.HasActiveKey)
+        {
+            if (confirm) ConfirmDialog.Tell(this, $"No {SubtitleSource.ActiveName} key", SubtitleSource.MissingKeyMessage);
+            else Status.Text = $"No {SubtitleSource.ActiveName} key configured.";
+            return;
+        }
+        if (confirm && list.Count > 3 && !ConfirmDialog.Ask(this, $"Find subtitles for {list.Count} videos?", $"{label}. Nova Media asks {SubtitleSource.ActiveName} one video at a time, skips any that already have subtitles, and stops if the limit is reached.", "Search"))
             return;
         _bulkSubsBusy = true;
         try
         {
             var result = await Task.Run(() => BulkSubtitles.RunAsync(list,
-                i => OpenSubtitles.FetchAsync(i.Path, i.Title, i.Year, i.Season, i.Episode),
-                p => OpenSubtitles.HasSidecar(p) || OpenSubtitles.Cached(p, OpenSubtitles.Hash(p)) != null,
+                i => SubtitleSource.FetchAsync(i.Path, i.Title, i.Year, i.Season, i.Episode),
+                p =>
+                {
+                    if (list.Count == 1) return false;
+                    if (OpenSubtitles.HasSidecarFor(p, Config.SubtitleLanguages)) return true;
+                    if (SubtitleSource.Cached(p, SubtitleSource.IsSubsource ? null : OpenSubtitles.Hash(p)) is not { } cached) return false;
+                    if (AppSettings.Bool("subtitles.saveBesideVideo"))
+                        SubtitleSource.SaveBesideVideo(p, cached, Config.SubtitleLanguages.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault());
+                    return true;
+                },
                 (n, total, title) => Dispatcher.Invoke(() => Status.Text = $"Subtitles {n}/{total}: {title}"),   // Invoke, not BeginInvoke: a late progress line must not overwrite the summary
                 pause: TimeSpan.FromMilliseconds(300)));
             Status.Text = "Subtitles: " + result.Summary;
+            ShowAppToast("Subtitles: " + result.Summary, 4500);
             if (result.Stopped != null || list.Count == 1) ConfirmDialog.Tell(this, "Subtitles", result.Summary);
         }
         finally { _bulkSubsBusy = false; }
@@ -1841,24 +2609,25 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         if (_subsBusy) return;
         _subsBusy = true;
+        var sourceName = SubtitleSource.ActiveName;
         try
         {
-            m.ShowText("Searching OpenSubtitles", 15000);
+            m.ShowText($"Searching {sourceName}", 15000);
             var p = item != null ? new Parsed(item.Kind, item.Title, item.Year, item.Season, item.Episode) : NameParser.Parse(Path.GetFileNameWithoutExtension(path));
-            var hits = await OpenSubtitles.SearchAsync(path, p.Title, p.Year, p.Season, p.Episode);
+            var hits = await SubtitleSource.SearchCandidatesAsync(path, p.Title, p.Year, p.Season, p.Episode);
             if (_mpv != m) return;
             m.ShowText("", 1);
-            if (hits.Count == 0) { m.ShowText("No subtitles found on OpenSubtitles", 3500); return; }
-            var labels = hits.Take(40).Select(OpenSubtitles.Describe).ToList();
+            if (hits.Count == 0) { m.ShowText($"No subtitles found on {sourceName}", 3500); return; }
+            var labels = hits.Take(40).Select(h => h.Label).ToList();
             var pick = ConfirmDialog.Choose(this, "Choose subtitles", "Best matches first. If one is out of sync or for another release, search again and pick a different one. Your pick is remembered for this video.", labels, "Use these");
             if (pick < 0 || _mpv != m) return;
-            var file = await OpenSubtitles.ChooseAsync(path, hits[pick]);
+            var file = await SubtitleSource.ChooseCandidateAsync(path, hits[pick], p.Episode);
             if (_mpv != m) return;
             m.SubAdd(file);
             m.ShowText("Subtitles: " + labels[pick], 4500);
         }
         catch (OpenSubtitles.SubsException e) { if (_mpv == m) m.ShowText(e.Message, 4500); }
-        catch (System.Net.Http.HttpRequestException) { if (_mpv == m) m.ShowText("OpenSubtitles unreachable", 4000); }
+        catch (System.Net.Http.HttpRequestException) { if (_mpv == m) m.ShowText($"{sourceName} unreachable", 4000); }
         catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException or TaskCanceledException) { }
         finally { _subsBusy = false; }
     }
@@ -2041,7 +2810,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnFolderUnlock(object sender, RoutedEventArgs e)
     {
         if (_unlocked) { LockNow(); RenderFolders(); return; }
-        if (!AskForPin("Unlock the folders you locked, until you close Lumina or lock them again.")) return;
+        if (!AskForPin("Unlock the folders you locked, until you close Nova Media or lock them again.")) return;
         _unlocked = true;
         Refresh();
         RenderFolders();
@@ -2131,11 +2900,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     var text = action == "sleep" ? "Sleep timer: putting the PC to sleep." : "Sleep timer: shutting down in one minute. Run shutdown /a to cancel.";
                     _mpv?.ShowText(text, 6000); Status.Text = text;
                 }
-                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { Lumina.Diagnostics.Log.Error("Sleep timer could not " + action, e); Status.Text = "Sleep timer: Windows would not let Lumina " + action + "."; }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { Lumina.Diagnostics.Log.Error("Sleep timer could not " + action, e); Status.Text = "Sleep timer: Windows would not let Nova Media " + action + "."; }
                 break;
             default: _mpv?.ShowText("Sleep timer: paused", 4000); Status.Text = "Sleep timer: paused."; break;
         }
-        _tray?.Balloon("Lumina", "The sleep timer ended.");
+        _tray?.Balloon("Nova Media", "The sleep timer ended.");
     }
 
     // ---- tray ----
@@ -2143,7 +2912,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void EnsureTray()
     {
         if (_tray != null) return;
-        _tray = new TrayIcon("Lumina");
+        _tray = new TrayIcon("Nova Media");
         _tray.OpenRequested += () => Dispatcher.BeginInvoke(RestoreFromTray);
         _tray.QuitRequested += () => Dispatcher.BeginInvoke(() => { _quitting = true; Close(); });
         _tray.Show();
@@ -2165,7 +2934,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         try { _mpv?.Set("pause", "yes"); } catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException) { }
         EnsureTray();
         Hide();
-        if (!_trayHinted) { _trayHinted = true; _tray?.Balloon("Lumina is still running", "Click the tray icon to open it again."); }
+        if (!_trayHinted) { _trayHinted = true; _tray?.Balloon("Nova Media is still running", "Click the tray icon to open it again."); }
     }
 
     // ---- bookmarks ----
@@ -2292,10 +3061,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         try
         {
             if (path.Contains("://")) return; // no file to hash for a stream
-            var hash = await Task.Run(() => OpenSubtitles.Hash(path));
+            var hash = SubtitleSource.IsSubsource ? null : await Task.Run(() => OpenSubtitles.Hash(path));
             if (_mpv != m) return;
-            if (OpenSubtitles.Cached(path, hash) is { } cached) { m.SubAdd(cached); m.ShowText("Subtitles loaded from cache", 2500); }
-            else if (!m.HasSubtitleTrack()) m.ShowText("No subtitles in this file. Press Ctrl+B to search OpenSubtitles", 4000);
+            if (SubtitleSource.Cached(path, hash) is { } cached) { m.SubAdd(cached); m.ShowText("Subtitles loaded from cache", 2500); }
+            else if (!m.HasSubtitleTrack()) m.ShowText($"No subtitles in this file. Press Ctrl+B to search {SubtitleSource.ActiveName}", 4000);
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { } // file gone or player closed
     }
@@ -2308,11 +3077,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _subsBusy = true;
         try
         {
-            m.ShowText("Searching OpenSubtitles", 15000);
+            m.ShowText($"Searching {SubtitleSource.ActiveName}", 15000);
             var p = item != null
                 ? new Parsed(item.Kind, item.Title, item.Year, item.Season, item.Episode)
                 : NameParser.Parse(Path.GetFileNameWithoutExtension(path));
-            var r = await OpenSubtitles.FetchAsync(path, p.Title, p.Year, p.Season, p.Episode);
+            var r = await SubtitleSource.FetchAsync(path, p.Title, p.Year, p.Season, p.Episode);
             if (_mpv != m) return;
             if (r.Path != null) m.SubAdd(r.Path);
             m.ShowText(r.Message, 4000);
@@ -2368,7 +3137,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         var opts = _launch; _launch = null;
         var start = opts?.StartSeconds ?? (item is { Watched: false, Position: > 5 } && AppSettings.Get("playback.resume") == "always" ? item.Position : 0);
-        var sub = opts?.SubFiles?.FirstOrDefault() ?? OpenSubtitles.Cached(path, null);
+        var sub = opts?.SubFiles?.FirstOrDefault() ?? SubtitleSource.Cached(path, null);
         ExternalPlayer.Session s;
         try
         {
@@ -2395,7 +3164,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         {
             if (AppSettings.Bool("privacy.rememberPosition")) Db.SaveWatch(item.Id, p, d, p / d >= PlaybackSession.WatchedFraction);
         }
-        else if (!item.Watched && ConfirmDialog.Question(this, "Did you finish it?", $"{name} cannot tell Lumina where you stopped. Mark {(item.Kind == "show" ? item.EpisodeTitle : item.Title)} as watched?", "Mark as watched"))
+        else if (!item.Watched && ConfirmDialog.Question(this, "Did you finish it?", $"{name} cannot tell Nova Media where you stopped. Mark {(item.Kind == "show" ? item.EpisodeTitle : item.Title)} as watched?", "Mark as watched"))
             Db.MarkWatched(new[] { item.Id }, true);
         Refresh();
     }
@@ -2412,7 +3181,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             mi.Click += (_, _) => Play(path, item, with: id);
             sub.Items.Add(mi);
         }
-        Add("Lumina", "lumina");
+        Add("Nova Media", "lumina");
         foreach (var (kind, _) in ExternalPlayer.Installed()) Add(kind.Name, kind.Id);
         if (AppSettings.Get("player.externalPath") is { Length: > 0 } custom && AppSettings.Get("player.external") == "custom") Add(Path.GetFileNameWithoutExtension(custom), "custom");
         return sub;
@@ -2839,6 +3608,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Func<(List<string> Order, HashSet<string> On)> load, Action<List<string>?, HashSet<string>?> save, string note)
     {
         var panel = new StackPanel();
+        string? dragId = null;
+        Point dragStart = default;
+        static bool IsInside<T>(DependencyObject? d) where T : DependencyObject
+        {
+            while (d != null)
+            {
+                if (d is T) return true;
+                d = VisualTreeHelper.GetParent(d);
+            }
+            return false;
+        }
         void Build()
         {
             panel.Children.Clear();
@@ -2849,15 +3629,79 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             for (int i = 0; i < order.Count; i++)
             {
                 var id = order[i]; var label = known.First(k => k.Id == id).Label; var at = i;
-                var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+                var dock = new DockPanel();
+                var grip = new TextBlock
+                {
+                    Text = "⋮⋮",
+                    Style = (Style)FindResource("Lumina.Text.Muted"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 8, 0),
+                    Cursor = Cursors.SizeAll,
+                    ToolTip = "Drag to reorder",
+                };
                 var show = new CheckBox { Content = label, IsChecked = on.Contains(id), IsEnabled = id != fixedId, HorizontalAlignment = HorizontalAlignment.Left };
                 System.Windows.Automation.AutomationProperties.SetName(show, "Show " + label);
                 var up = new Button { Content = words.Back, Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 30, Margin = new Thickness(6, 0, 0, 0), IsEnabled = i > 0 };
                 var down = new Button { Content = words.Forward, Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 30, Margin = new Thickness(6, 0, 0, 0), IsEnabled = i < order.Count - 1 };
                 System.Windows.Automation.AutomationProperties.SetName(up, $"Move {label} {words.back}");
                 System.Windows.Automation.AutomationProperties.SetName(down, $"Move {label} {words.forward}");
-                DockPanel.SetDock(down, Dock.Right); DockPanel.SetDock(up, Dock.Right);
-                row.Children.Add(down); row.Children.Add(up); row.Children.Add(show);
+                DockPanel.SetDock(down, Dock.Right); DockPanel.SetDock(up, Dock.Right); DockPanel.SetDock(grip, Dock.Left);
+                dock.Children.Add(down); dock.Children.Add(up); dock.Children.Add(grip); dock.Children.Add(show);
+
+                var row = new Border
+                {
+                    Child = dock,
+                    Margin = new Thickness(0, 2, 0, 2),
+                    Padding = new Thickness(6, 3, 6, 3),
+                    CornerRadius = new CornerRadius(6),
+                    BorderThickness = new Thickness(1),
+                    BorderBrush = System.Windows.Media.Brushes.Transparent,
+                    Background = System.Windows.Media.Brushes.Transparent,
+                    AllowDrop = true,
+                };
+                row.PreviewMouseLeftButtonDown += (_, e) =>
+                {
+                    if (IsInside<Button>(e.OriginalSource as DependencyObject)) { dragId = null; return; }
+                    dragId = id;
+                    dragStart = e.GetPosition(row);
+                };
+                row.MouseLeftButtonDown += (_, e) => e.Handled = true; // keep ConfirmDialog.DragMove from dragging the whole modal
+                row.PreviewMouseMove += (_, e) =>
+                {
+                    if (e.LeftButton != MouseButtonState.Pressed || dragId != id) return;
+                    var delta = e.GetPosition(row) - dragStart;
+                    if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+                    dragId = null;
+                    Mouse.Capture(null);
+                    DragDrop.DoDragDrop(row, id, DragDropEffects.Move);
+                };
+                row.DragOver += (_, e) =>
+                {
+                    if (!e.Data.GetDataPresent(typeof(string))) { e.Effects = DragDropEffects.None; return; }
+                    e.Effects = DragDropEffects.Move;
+                    row.BorderBrush = (System.Windows.Media.Brush)FindResource("Lumina.Brush.Accent");
+                    row.Background = (System.Windows.Media.Brush)FindResource("Lumina.Brush.AccentDim");
+                    e.Handled = true;
+                };
+                row.DragLeave += (_, _) =>
+                {
+                    row.BorderBrush = System.Windows.Media.Brushes.Transparent;
+                    row.Background = System.Windows.Media.Brushes.Transparent;
+                };
+                row.Drop += (_, e) =>
+                {
+                    row.BorderBrush = System.Windows.Media.Brushes.Transparent;
+                    row.Background = System.Windows.Media.Brushes.Transparent;
+                    if (e.Data.GetData(typeof(string)) is not string draggedId) return;
+                    var from = order.IndexOf(draggedId);
+                    if (from < 0 || from == at) return;
+                    order.RemoveAt(from);
+                    order.Insert(at, draggedId);
+                    save(order, on);
+                    Build();
+                    e.Handled = true;
+                };
+
                 show.Click += (_, _) => { if (show.IsChecked == true) on.Add(id); else on.Remove(id); save(order, on); Build(); };
                 up.Click += (_, _) => { (order[at - 1], order[at]) = (order[at], order[at - 1]); save(order, on); Build(); };
                 down.Click += (_, _) => { (order[at + 1], order[at]) = (order[at], order[at + 1]); save(order, on); Build(); };
@@ -2911,13 +3755,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         export.Click += (_, _) =>
         {
             if (Selected() is not { } n) { note.Text = "Pick a profile first."; return; }
-            var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "Lumina profile (*.json)|*.json", FileName = n + ".json" };
+            var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "Nova Media profile (*.json)|*.json", FileName = n + ".json" };
             if (dlg.ShowDialog(this) != true) return;
             try { File.WriteAllText(dlg.FileName, Profiles.Export(n)); note.Text = "Exported."; } catch (IOException e) { note.Text = "Could not write the file: " + e.Message; }
         };
         import.Click += (_, _) =>
         {
-            var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Lumina profile (*.json)|*.json" };
+            var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Nova Media profile (*.json)|*.json" };
             if (dlg.ShowDialog(this) != true) return;
             try { note.Text = $"Imported {Profiles.Import(File.ReadAllText(dlg.FileName))}."; } catch (Exception e) when (e is IOException or FormatException) { note.Text = e.Message; }
             Fill();
@@ -2996,14 +3840,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (!userAsked)
             {
                 try { Db.KvSet("update_last_check", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()); } catch (Microsoft.Data.Sqlite.SqliteException) { }
-                if (r.Status == Lumina.Updates.UpdateStatus.Available) Status.Text = $"Lumina {r.Info!.Version} is available. Settings, Advanced.";
+                if (r.Status == Lumina.Updates.UpdateStatus.Available) Status.Text = $"Nova Media {r.Info!.Version} is available. Settings, Advanced.";
                 return;
             }
-            if (r.Status != Lumina.Updates.UpdateStatus.Available) { ConfirmDialog.Tell(this, r.Status == Lumina.Updates.UpdateStatus.UpToDate ? "Lumina is up to date" : "Could not check for updates", r.Message); return; }
+            if (r.Status != Lumina.Updates.UpdateStatus.Available) { ConfirmDialog.Tell(this, r.Status == Lumina.Updates.UpdateStatus.UpToDate ? "Nova Media is up to date" : "Could not check for updates", r.Message); return; }
 
             var info = r.Info!;
             var notes = string.IsNullOrWhiteSpace(info.Notes) ? "" : Environment.NewLine + Environment.NewLine + info.Notes;
-            if (!ConfirmDialog.Ask(this, $"Lumina {info.Version} is available", $"You have {AppInfo.VersionText}. Lumina downloads it, checks it against its checksum, then closes and installs it.{notes}", "Download and install")) return;
+            if (!ConfirmDialog.Ask(this, $"Nova Media {info.Version} is available", $"You have {AppInfo.VersionText}. Nova Media downloads it, checks it against its checksum, then closes and installs it.{notes}", "Download and install")) return;
 
             var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LuminaUpdate");
             try
@@ -3100,6 +3944,480 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         ConfirmDialog.ShowContent(this, "Customise keys", new ScrollViewer { Content = panel, MaxHeight = 560, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, 600);
     }
 
+    Lumina.Voice.VoiceService? _voice;
+
+    void ShowGlobalToast(string message, int ms = 3000)
+    {
+        if (IsActive && Visibility == Visibility.Visible && WindowState != WindowState.Minimized)
+            ShowAppToast(message, ms);
+        else
+            FloatingToast.ShowMessage(message, ms);
+    }
+
+    internal void ApplyVoiceSettings()
+    {
+        var enabled = AppSettings.Bool("voice.enabled");
+        if (!enabled && _voice == null) return;
+        var mode = AppSettings.Get("voice.mode") == "open" ? "open" : "ptt";
+        var pttKey = AppSettings.Get("voice.pttKey");
+        if (string.IsNullOrWhiteSpace(pttKey)) pttKey = "v";
+        var mic = int.TryParse(AppSettings.Get("voice.micIndex"), out int idx) ? idx : 0;
+        var appCmds = Lumina.Voice.VoiceCommands.ParseApp(AppSettings.Get("voice.appCommands"));
+        var playerCmds = Lumina.Voice.VoiceCommands.Parse(AppSettings.Get("voice.commands"));
+        var cmds = appCmds.Concat(playerCmds).ToList();
+        _voice ??= new Lumina.Voice.VoiceService(
+            System.IO.Path.Combine(AppContext.BaseDirectory, "voice-model"),
+            OnVoiceCommand,
+            listening => Dispatcher.BeginInvoke(() => { if (listening) ShowGlobalToast("Listening...", 1500); }),
+            err => Dispatcher.BeginInvoke(() => ShowGlobalToast(err, 4000)));
+        _voice.ApplyConfig(new Lumina.Voice.VoiceService.Config(enabled, mode, pttKey, mic, cmds));
+    }
+
+    void OnVoiceCommand(Lumina.Voice.VoiceCommand cmd)
+    {
+        if (cmd.Kind == Lumina.Voice.VoiceActionKind.App)
+        {
+            Dispatcher.BeginInvoke(() => _ = ExecuteAppVoiceCommandAsync(cmd));
+        }
+        else if (cmd.Kind == Lumina.Voice.VoiceActionKind.Key)
+        {
+            Lumina.Voice.VoiceInput.SendKey(cmd.Target);
+            Dispatcher.BeginInvoke(() => ShowGlobalToast($"Voice: {cmd.Phrase}", 1800));
+        }
+        else
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                ExecuteLuminaVoiceAction(cmd.Target);
+                ShowGlobalToast($"Voice: {cmd.Phrase}", 1800);
+            });
+        }
+    }
+
+    async Task ExecuteAppVoiceCommandAsync(Lumina.Voice.VoiceCommand cmd)
+    {
+        switch (cmd.Target)
+        {
+            case "find-subtitles":
+            {
+                ShowGlobalToast("Finding missing subtitles...", 2500);
+                var all = Db.List()
+                    .Where(i => File.Exists(i.Path) && (!LockStore.HasPin || _unlocked || !LockStore.IsFolderLocked(i.Path)))
+                    .Select(ToBulk)
+                    .ToList();
+                await FindSubtitlesFor(all, "Everything in your library", confirm: false);
+                ShowGlobalToast(Status.Text, 4000);
+                break;
+            }
+            case "rescan":
+                ShowGlobalToast("Rescanning folders...", 2500);
+                await Rescan();
+                ShowGlobalToast(string.IsNullOrWhiteSpace(Status.Text) ? "Scan finished." : Status.Text, 3500);
+                break;
+            case "app-fullscreen":
+                BringToFront();
+                if (!_fs.On) _fs.Enter(keepChrome: Stage.Visibility != Visibility.Visible);
+                ShowGlobalToast("Fullscreen enabled", 2000);
+                break;
+            case "app-exit-fullscreen":
+                if (_fs.On) _fs.Exit();
+                ShowGlobalToast("Exited fullscreen", 2000);
+                break;
+            case "continue-watching":
+            {
+                var next = LibraryEntry.ContinueWatching(_entries).FirstOrDefault();
+                if (next == null) { ShowGlobalToast("Nothing in Continue Watching", 2500); break; }
+                BringToFront();
+                Play(next.Next.Path, next.Next);
+                ShowGlobalToast($"Playing: {next.Title}", 2500);
+                break;
+            }
+            case "theme-light":
+                AppSettings.Set("general.theme", "light");
+                Lumina.Themes.ThemeManager.Apply();
+                _settings?.Refresh("general.theme");
+                ShowGlobalToast("Theme: Light", 2200);
+                break;
+            case "theme-dark":
+                AppSettings.Set("general.theme", "dark");
+                Lumina.Themes.ThemeManager.Apply();
+                _settings?.Refresh("general.theme");
+                ShowGlobalToast("Theme: Dark", 2200);
+                break;
+            case "theme-neon":
+                AppSettings.Set("general.theme", "aurora");
+                Lumina.Themes.ThemeManager.Apply();
+                _settings?.Refresh("general.theme");
+                ShowGlobalToast("Theme: Neon Aurora", 2200);
+                break;
+            case "nav-home":
+                BringToFront();
+                if (Stage.Visibility == Visibility.Visible) Stop();
+                Navigate("home");
+                ShowGlobalToast("Opened Home", 1800);
+                break;
+            case "nav-movies":
+                BringToFront();
+                if (Stage.Visibility == Visibility.Visible) Stop();
+                Navigate("movies");
+                ShowGlobalToast("Opened Movies", 1800);
+                break;
+            case "nav-shows":
+                BringToFront();
+                if (Stage.Visibility == Visibility.Visible) Stop();
+                Navigate("shows");
+                ShowGlobalToast("Opened TV shows", 1800);
+                break;
+            case "nav-settings":
+                BringToFront();
+                if (Stage.Visibility == Visibility.Visible) Stop();
+                Navigate("settings");
+                ShowGlobalToast("Opened Settings", 1800);
+                break;
+            case "show-app":
+                BringToFront();
+                ShowGlobalToast("Nova Media", 1800);
+                break;
+            case "minimize-app":
+                WindowState = WindowState.Minimized;
+                ShowGlobalToast("Minimized Nova Media", 1800);
+                break;
+            case "play-random":
+            {
+                var pool = _entries.Where(e => !e.AllWatched).ToList();
+                if (pool.Count == 0) pool = _entries.ToList();
+                if (pool.Count == 0) { ShowGlobalToast("Library is empty", 2500); break; }
+                var pick = pool[Random.Shared.Next(pool.Count)];
+                BringToFront();
+                Play(pick.Next.Path, pick.Next);
+                ShowGlobalToast($"Playing: {pick.Title}", 2500);
+                break;
+            }
+            case "stop-playback":
+                if (Stage.Visibility == Visibility.Visible)
+                {
+                    Stop();
+                    ShowGlobalToast("Playback stopped", 2000);
+                }
+                else
+                {
+                    ShowGlobalToast("Nothing is playing", 1800);
+                }
+                break;
+        }
+    }
+
+    void ExecuteLuminaVoiceAction(string actionId)
+    {
+        if (Shortcuts.Find(actionId) is not { } act) return;
+        if (_mpv is { } m && Stage.Visibility == Visibility.Visible)
+        {
+            var parts = act.Command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            try { m.Command(parts); } catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { }
+        }
+        else if (actionId == "fullscreen")
+        {
+            if (_fs.On) _fs.Exit(); else _fs.Enter(keepChrome: true);
+        }
+        else if (actionId == "exitfs" && _fs.On)
+        {
+            _fs.Exit();
+        }
+    }
+
+    void PickVoicePttKey()
+    {
+        var key = ConfirmDialog.CaptureKey(this, "Push to talk");
+        if (key == null) return;
+        AppSettings.Set("voice.pttKey", key);
+        ApplyVoiceSettings();
+        _settings?.Say($"Push-to-talk key: {Shortcuts.Display(key)}");
+    }
+
+    void PickVoiceMic()
+    {
+        var mics = Lumina.Voice.VoiceInput.GetMicrophones();
+        if (mics.Count == 0) { ConfirmDialog.Tell(this, "No microphone", "No audio input device was found."); return; }
+        var idx = ConfirmDialog.Choose(this, "Microphone", "Choose which microphone Nova Media listens from.", mics.Select(m => m.Name).ToList(), "Use");
+        if (idx < 0) return;
+        AppSettings.Set("voice.micIndex", mics[idx].Index.ToString());
+        ApplyVoiceSettings();
+        _settings?.Say($"Microphone: {mics[idx].Name}");
+    }
+
+    void ApplyVoicePlayerPreset(string? playerId)
+    {
+        if (string.IsNullOrWhiteSpace(playerId)) return;
+        var presets = Lumina.Voice.VoiceCommands.ForPlayer(playerId);
+        AppSettings.Set("voice.commands", Lumina.Voice.VoiceCommands.Serialize(presets));
+        ApplyVoiceSettings();
+    }
+
+    string? PickVoicePlayer()
+    {
+        var players = Lumina.Voice.VoiceCommands.Players;
+        var idx = ConfirmDialog.Choose(
+            this,
+            "Which player do you use?",
+            "Choose your player so Nova Media can load its default hotkeys for voice commands. You can change this anytime.",
+            players.Select(p => p.Label).ToList(),
+            "Use player");
+        if (idx < 0) return null;
+        var chosen = players[idx];
+        AppSettings.Set("voice.player", chosen.Id);
+        ApplyVoicePlayerPreset(chosen.Id);
+        _settings?.Say($"Player preset: {chosen.Label}");
+        return chosen.Id;
+    }
+
+    void EditVoiceCommands()
+    {
+        if (string.IsNullOrWhiteSpace(AppSettings.Get("voice.player")) && PickVoicePlayer() == null) return;
+        var cmds = Lumina.Voice.VoiceCommands.Parse(AppSettings.Get("voice.commands")).ToList();
+        var panel = new StackPanel();
+
+        void SaveAndRefresh()
+        {
+            AppSettings.Set("voice.commands", Lumina.Voice.VoiceCommands.Serialize(cmds));
+            ApplyVoiceSettings();
+        }
+
+        void Build()
+        {
+            panel.Children.Clear();
+            var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+            var addBtn = new Button { Content = "Add command", Style = (Style)FindResource("Lumina.Btn.Primary"), MinHeight = 36 };
+            var playerBtn = new Button { Content = "Change player", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 36, Margin = new Thickness(10, 0, 0, 0) };
+            var resetBtn = new Button { Content = "Reset defaults", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 36, Margin = new Thickness(10, 0, 0, 0) };
+            addBtn.Click += (_, _) =>
+            {
+                if (EditSingleVoiceCommand(null) is { } created)
+                {
+                    cmds.Add(created);
+                    SaveAndRefresh();
+                    Build();
+                }
+            };
+            playerBtn.Click += (_, _) =>
+            {
+                if (PickVoicePlayer() != null)
+                {
+                    cmds = Lumina.Voice.VoiceCommands.Parse(AppSettings.Get("voice.commands")).ToList();
+                    Build();
+                }
+            };
+            resetBtn.Click += (_, _) =>
+            {
+                cmds.Clear();
+                cmds.AddRange(Lumina.Voice.VoiceCommands.ForPlayer(AppSettings.Get("voice.player")));
+                SaveAndRefresh();
+                Build();
+            };
+            top.Children.Add(addBtn);
+            top.Children.Add(playerBtn);
+            top.Children.Add(resetBtn);
+            panel.Children.Add(top);
+
+            for (int i = 0; i < cmds.Count; i++)
+            {
+                int idx = i;
+                var c = cmds[idx];
+                var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
+                var del = new Button { Content = "Remove", Style = (Style)FindResource("Lumina.Btn.Link"), Margin = new Thickness(6, 0, 0, 0) };
+                var edit = new Button { Content = "Edit", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 32, Margin = new Thickness(8, 0, 0, 0) };
+                var targetLabel = c.Kind == Lumina.Voice.VoiceActionKind.Key
+                    ? "Key: " + Shortcuts.Display(c.Target)
+                    : "Nova Media: " + (Shortcuts.Find(c.Target)?.Label ?? c.Target);
+                var chip = new Border
+                {
+                    Background = (System.Windows.Media.Brush)FindResource("Lumina.Brush.SurfaceHover"),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(10, 3, 10, 3),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock { Text = targetLabel, Style = (Style)FindResource("Lumina.Text.Label"), FontSize = 13 },
+                };
+                DockPanel.SetDock(del, Dock.Right); DockPanel.SetDock(edit, Dock.Right); DockPanel.SetDock(chip, Dock.Right);
+                row.Children.Add(del); row.Children.Add(edit); row.Children.Add(chip);
+
+                var toggle = new CheckBox
+                {
+                    Content = c.Phrase,
+                    IsChecked = c.Enabled,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = (System.Windows.Media.Brush)FindResource("Lumina.Brush.Text"),
+                    FontSize = 14,
+                };
+                toggle.Click += (_, _) =>
+                {
+                    cmds[idx] = c with { Enabled = toggle.IsChecked == true };
+                    SaveAndRefresh();
+                };
+                row.Children.Add(toggle);
+
+                edit.Click += (_, _) =>
+                {
+                    if (EditSingleVoiceCommand(cmds[idx]) is { } updated)
+                    {
+                        cmds[idx] = updated;
+                        SaveAndRefresh();
+                        Build();
+                    }
+                };
+                del.Click += (_, _) =>
+                {
+                    cmds.RemoveAt(idx);
+                    SaveAndRefresh();
+                    Build();
+                };
+                panel.Children.Add(row);
+            }
+        }
+
+        Build();
+        ConfirmDialog.ShowContent(this, "Voice commands", new ScrollViewer { Content = panel, MaxHeight = 520, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, 680);
+    }
+
+    void EditAppVoiceCommands()
+    {
+        var cmds = Lumina.Voice.VoiceCommands.ParseApp(AppSettings.Get("voice.appCommands")).ToList();
+        var panel = new StackPanel();
+
+        void SaveAndRefresh()
+        {
+            AppSettings.Set("voice.appCommands", Lumina.Voice.VoiceCommands.Serialize(cmds));
+            ApplyVoiceSettings();
+        }
+
+        void Build()
+        {
+            panel.Children.Clear();
+            var resetBtn = new Button
+            {
+                Content = "Reset defaults",
+                Style = (Style)FindResource("Lumina.Btn.Secondary"),
+                MinHeight = 36,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Margin = new Thickness(0, 0, 0, 12),
+            };
+            resetBtn.Click += (_, _) =>
+            {
+                cmds.Clear();
+                cmds.AddRange(Lumina.Voice.VoiceCommands.DefaultAppCommands);
+                SaveAndRefresh();
+                Build();
+            };
+            panel.Children.Add(resetBtn);
+
+            for (int i = 0; i < cmds.Count; i++)
+            {
+                int idx = i;
+                var c = cmds[idx];
+                var actLabel = Lumina.Voice.VoiceCommands.FindAppAction(c.Target)?.Label ?? c.Target;
+                var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
+                var edit = new Button { Content = "Edit", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 32, Margin = new Thickness(8, 0, 0, 0) };
+                var chip = new Border
+                {
+                    Background = (System.Windows.Media.Brush)FindResource("Lumina.Brush.SurfaceHover"),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(10, 3, 10, 3),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock { Text = actLabel, Style = (Style)FindResource("Lumina.Text.Label"), FontSize = 13 },
+                };
+                DockPanel.SetDock(edit, Dock.Right);
+                DockPanel.SetDock(chip, Dock.Right);
+                row.Children.Add(edit);
+                row.Children.Add(chip);
+
+                var toggle = new CheckBox
+                {
+                    Content = c.Phrase,
+                    IsChecked = c.Enabled,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = (System.Windows.Media.Brush)FindResource("Lumina.Brush.Text"),
+                    FontSize = 14,
+                };
+                toggle.Click += (_, _) =>
+                {
+                    cmds[idx] = c with { Enabled = toggle.IsChecked == true };
+                    SaveAndRefresh();
+                };
+                row.Children.Add(toggle);
+
+                edit.Click += (_, _) =>
+                {
+                    var phrase = ConfirmDialog.Prompt(this, actLabel, "Spoken command phrase (start with Nora):", "Save", "Nora ...", c.Phrase);
+                    if (phrase == null) return;
+                    if (!phrase.StartsWith("Nora ", StringComparison.OrdinalIgnoreCase)) phrase = "Nora " + phrase;
+                    cmds[idx] = c with { Phrase = phrase };
+                    SaveAndRefresh();
+                    Build();
+                };
+                panel.Children.Add(row);
+            }
+        }
+
+        Build();
+        ConfirmDialog.ShowContent(this, "App voice commands", new ScrollViewer { Content = panel, MaxHeight = 520, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, 720);
+    }
+
+    Lumina.Voice.VoiceCommand? EditSingleVoiceCommand(Lumina.Voice.VoiceCommand? existing)
+    {
+        var phraseBox = new TextBox
+        {
+            Style = (Style)FindResource("Lumina.Input"),
+            Tag = "Spoken phrase (e.g. Nora Pause)",
+            Text = existing?.Phrase ?? "",
+        };
+        var kindBox = new ComboBox { Margin = new Thickness(0, 12, 0, 0) };
+        kindBox.Items.Add("Keyboard key (global)");
+        kindBox.Items.Add("Nova Media player action");
+        kindBox.SelectedIndex = existing?.Kind == Lumina.Voice.VoiceActionKind.Lumina ? 1 : 0;
+
+        string chosenKey = existing?.Kind == Lumina.Voice.VoiceActionKind.Key ? existing.Target : "SPACE";
+        var keyRow = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
+        var captureBtn = new Button { Content = "Capture key", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 36 };
+        var keyLabel = new TextBlock { Text = "Key: " + Shortcuts.Display(chosenKey), Style = (Style)FindResource("Lumina.Text.Label"), VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(captureBtn, Dock.Right);
+        keyRow.Children.Add(captureBtn);
+        keyRow.Children.Add(keyLabel);
+        captureBtn.Click += (_, _) =>
+        {
+            if (ConfirmDialog.CaptureKey(this, "Voice action") is { } k)
+            {
+                chosenKey = k;
+                keyLabel.Text = "Key: " + Shortcuts.Display(chosenKey);
+            }
+        };
+
+        var actionBox = new ComboBox
+        {
+            Margin = new Thickness(0, 12, 0, 0),
+            DisplayMemberPath = "Label",
+            SelectedValuePath = "Id",
+            ItemsSource = Shortcuts.Actions,
+            SelectedValue = existing?.Kind == Lumina.Voice.VoiceActionKind.Lumina ? existing.Target : Shortcuts.Actions[0].Id,
+        };
+
+        void SyncKind()
+        {
+            bool isKey = kindBox.SelectedIndex == 0;
+            keyRow.Visibility = isKey ? Visibility.Visible : Visibility.Collapsed;
+            actionBox.Visibility = isKey ? Visibility.Collapsed : Visibility.Visible;
+        }
+        kindBox.SelectionChanged += (_, _) => SyncKind();
+        SyncKind();
+
+        var form = new StackPanel { Children = { phraseBox, kindBox, keyRow, actionBox } };
+        var dlg = ConfirmDialog.Form(this, existing == null ? "Add voice command" : "Edit voice command", "Save", form, 480);
+        if (dlg.ShowDialog() != true) return null;
+        var phrase = phraseBox.Text.Trim();
+        if (phrase.Length == 0) return null;
+        if (kindBox.SelectedIndex == 0)
+            return new Lumina.Voice.VoiceCommand(phrase, Lumina.Voice.VoiceActionKind.Key, chosenKey, existing?.Enabled ?? true);
+        var actId = (actionBox.SelectedValue as string) ?? Shortcuts.Actions[0].Id;
+        return new Lumina.Voice.VoiceCommand(phrase, Lumina.Voice.VoiceActionKind.Lumina, actId, existing?.Enabled ?? true);
+    }
+
     void ShowAbout()
     {
         string player = "mpv";
@@ -3122,7 +4440,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             g.Children.Add(l); g.Children.Add(v);
             i++;
         }
-        ConfirmDialog.ShowContent(this, "About Lumina", g, 640);
+        ConfirmDialog.ShowContent(this, "About Nova Media", g, 640);
     }
 
     void ShowShortcuts()
@@ -3192,17 +4510,24 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void RestoreWindow()
     {
-        if (!AppSettings.Bool("interface.rememberWindow")) return;
-        var p = Config.Raw("window").Split(',');
-        var inv = System.Globalization.CultureInfo.InvariantCulture;
-        if (p.Length != 5 || !p.Take(4).All(x => double.TryParse(x, System.Globalization.NumberStyles.Float, inv, out _))) return;
-        double N(int i) => double.Parse(p[i], inv);
-        var r = new Rect(N(0), N(1), Math.Max(N(2), MinWidth), Math.Max(N(3), MinHeight));
-        // Ignore a saved spot that is now off every screen (monitor unplugged).
-        if (!r.IntersectsWith(new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight))) return;
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        Left = r.X; Top = r.Y; Width = r.Width; Height = r.Height;
-        if (p[4] == "1") WindowState = WindowState.Maximized;
+        if (AppSettings.Bool("interface.rememberWindow"))
+        {
+            var p = Config.Raw("window").Split(',');
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            if (p.Length == 5 && p.Take(4).All(x => double.TryParse(x, System.Globalization.NumberStyles.Float, inv, out _)))
+            {
+                double N(int i) => double.Parse(p[i], inv);
+                var r = new Rect(N(0), N(1), Math.Max(N(2), MinWidth), Math.Max(N(3), MinHeight));
+                // Ignore a saved spot that is now off every screen (monitor unplugged).
+                if (r.IntersectsWith(new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight)))
+                {
+                    WindowStartupLocation = WindowStartupLocation.Manual;
+                    Left = r.X; Top = r.Y; Width = r.Width; Height = r.Height;
+                    if (p[4] == "1") WindowState = WindowState.Maximized;
+                }
+            }
+        }
+        if (AppSettings.Bool("interface.startFullscreen")) return; // RestoreWindow keeps normal bounds; Loaded enters borderless fullscreen over taskbar
     }
 
     /// <summary>
@@ -3302,7 +4627,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>Tear down the player without touching the page the user sees.</summary>
     void StopPlayback()
     {
-        if (_fs.On) _fs.Exit(); // the library UI has to be reachable again
+        if (_fs.On)
+        {
+            if (AppSettings.Bool("interface.startFullscreen")) _fs.SetChrome(true);
+            else _fs.Exit(); // the library UI has to be reachable again
+        }
         Stage.Cursor = null;
         _session?.Stop();
         _session = null;
@@ -3315,6 +4644,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _mpv = null;
         Stage.Child = null;
         Stage.Visibility = Visibility.Collapsed;
+        UpdateAurora();
         BarTitle.Text = "";
     }
 

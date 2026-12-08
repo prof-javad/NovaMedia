@@ -43,12 +43,6 @@ public partial class App : Application
                 _instance.Listen();
             }
         }
-        // a short splash while the library loads; not when Windows starts Lumina quietly at sign-in
-        if (!Launch.Background)
-        {
-            try { new SplashScreen("Assets/Brand/splash.png").Show(autoClose: true, topMost: false); }
-            catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { Lumina.Diagnostics.Log.Error("Could not show the splash", ex); }
-        }
         base.OnStartup(e);
     }
 }

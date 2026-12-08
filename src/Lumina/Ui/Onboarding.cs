@@ -10,9 +10,9 @@ public static class Onboarding
 
     public static readonly IReadOnlyList<Step> Steps = new Step[]
     {
-        new("Point Lumina at your videos", "Choose the folder, or the NAS share, where your films and shows live. Lumina only reads it: no file is ever moved, renamed or uploaded."),
+        new("Point Nova Media at your videos", "Choose the folder, or the NAS share, where your films and shows live. Nova Media only reads it: no file is ever moved, renamed or uploaded."),
         new("Let it dress the library", "Each service below needs a free key. Paste it and press Test. All three are optional, and you can add them later in Settings, Accounts."),
-        new("Make it yours", "Pick how Lumina looks. Everything else, including profiles like Movies, Anime and Night, and every keyboard shortcut, is in Settings."),
+        new("Make it yours", "Pick how Nova Media looks. Everything else, including profiles like Movies, Anime and Night, and every keyboard shortcut, is in Settings."),
     };
 
     /// <summary>Show the welcome, then remember it was shown. Closing it any way counts as done. pickFolder asks for a folder, adds it and returns its path (null if cancelled).</summary>

@@ -58,8 +58,8 @@ public static class Recorder
         if (!source.Contains("://")) return (null, "Recording is for network streams. This video is already a file on your disk.");
         try { Directory.CreateDirectory(folder); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        { return (null, "Lumina cannot use the recordings folder: " + e.Message); }
-        if (!HasRoom((freeSpace ?? FreeSpace)(folder))) return (null, $"Not enough free space for a recording (Lumina wants at least {MinFreeBytes / (1024 * 1024)} MB free).");
+        { return (null, "Nova Media cannot use the recordings folder: " + e.Message); }
+        if (!HasRoom((freeSpace ?? FreeSpace)(folder))) return (null, $"Not enough free space for a recording (Nova Media wants at least {MinFreeBytes / (1024 * 1024)} MB free).");
         var path = Unique(folder, FileNameFor(title, now));
         try { m.Set("stream-record", path); }
         catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException) { return (null, "The player would not start recording this stream."); }

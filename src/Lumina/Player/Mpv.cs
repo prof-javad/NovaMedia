@@ -47,7 +47,7 @@ public sealed class Mpv : IDisposable
         -14 => "The sound output could not be started. Another program may be using the audio device.",
         -15 => "The video output could not be started.",
         -16 => "There was nothing in that file to play.",
-        -17 => "Lumina does not recognise that file format.",
+        -17 => "Nova Media does not recognise that file format.",
         -18 => "That kind of file is not supported.",
         -9 or -11 => "The player ran out of memory or hit a limit.",
         _ => "Playback stopped because of an error (" + error + ").",

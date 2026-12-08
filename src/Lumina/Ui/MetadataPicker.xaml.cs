@@ -45,6 +45,7 @@ public partial class MetadataPicker : Window
     {
         InitializeComponent();
         if (owner != null) Owner = owner;
+        DialogNav.Attach(this);
         _kind = kind; _currentId = currentId;
         FileText.Text = fileName;
         _debounce.Tick += (_, _) => { _debounce.Stop(); _ = SearchAsync(SearchBox.Text); };

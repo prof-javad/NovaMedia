@@ -13,6 +13,7 @@ public static class KeyCheck
         new("tmdbKey", "TMDB", "Posters, summaries, cast and episode names", "https://www.themoviedb.org/settings/api"),
         new("omdbKey", "OMDb", "IMDb and Rotten Tomatoes scores", "https://www.omdbapi.com/apikey.aspx"),
         new("openSubtitlesKey", "OpenSubtitles", "Subtitle search while a video plays", "https://www.opensubtitles.com/en/consumers"),
+        new("subsourceKey", "Subsource", "Subtitle search while a video plays", "https://subsource.net"),
     };
 
     /// <summary>Null when the saved key works, otherwise a short reason to show next to the field.</summary>
@@ -25,6 +26,7 @@ public static class KeyCheck
             {
                 "tmdbKey" => Tmdb.PingAsync(),
                 "omdbKey" => Omdb.PingAsync(),
+                "subsourceKey" => Lumina.Subtitles.Subsource.PingAsync(),
                 _ => Lumina.Subtitles.OpenSubtitles.PingAsync(),
             });
             return null;

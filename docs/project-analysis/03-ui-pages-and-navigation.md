@@ -1,0 +1,164 @@
+# 03 — UI Pages, Windows & Navigation Architecture
+
+## 1. UI Architecture Overview
+
+Lumina uses **WPF (`FluentWindow` from `WPF-UI` `4.2.0`)** with **code-behind and imperative C# UI builders** (no MVVM framework, no `Frame`/`NavigationService` page router).
+
+- **Main Shell**: [MainWindow.xaml](../../src/Lumina/MainWindow.xaml) defines a 2-column, 2-row grid:
+  - Row 0 (`TitleRow`, height `0` in browse mode, `32` in windowed playback): hosts `ui:TitleBar` (`Bar`), `BarTitle`, and `DragStrip`.
+  - Column 0 (`Sidebar`, `248 px` expanded / `76 px` compact via `SidebarMode.IsCompact`): navigation rail, search box, scan indicator, status text, and Trakt button.
+  - Column 1 (`Pages`): contains **6 mutually exclusive page panels** toggled via `ShowPage(Page)` in [MainWindow.xaml.cs](../../src/Lumina/MainWindow.xaml.cs).
+  - Overlay Layer (`Panel.ZIndex="2"` & `"3"`): `Stage` (hosts native `MpvHost` child HWND across both columns during playback) and `MirrorHost` (invisible accessibility twin `PlayerMirror`).
+
+---
+
+## 2. Complete Window & Modal Inventory
+
+| # | Screen Name | File Path | ViewModel | Purpose & Key Elements | Entry Point(s) | Services / Data Used |
+|---|---|---|---|---|---|---|
+| 1 | **MainWindow** | [MainWindow.xaml](../../src/Lumina/MainWindow.xaml), [MainWindow.xaml.cs](../../src/Lumina/MainWindow.xaml.cs) | None (code-behind) | Primary application shell hosting Sidebar, 6 browse pages, playback `Stage`, `MirrorHost`, and `TaskbarItemInfo`. | `App.xaml` `StartupUri` | All services (`Db`, `Tmdb`, `Trakt`, `Mpv`, `AppSettings`, `TrayIcon`, etc.) |
+| 2 | **WelcomeWindow** | [WelcomeWindow.xaml](../../src/Lumina/Ui/WelcomeWindow.xaml), [WelcomeWindow.xaml.cs](../../src/Lumina/Ui/WelcomeWindow.xaml.cs) | None (code-behind) | Borderless 3-step first-run onboarding modal (width 760): (1) Add folder picker, (2) API keys for TMDB/OpenSubtitles/OMDb with `PasswordBox`, `Test`, and signup links, (3) Theme (`dark`/`light`/`system`) + 9 accent swatches. | `MainWindow.Loaded` via `Onboarding.Show` when `general.tour` is true and no media args | `Onboarding`, `KeyCheck`, `Config`, `AppSettings`, `ThemeManager`, `SettingsView.AccentRow` |
+| 3 | **ConfirmDialog** | [ConfirmDialog.xaml](../../src/Lumina/Ui/ConfirmDialog.xaml), [ConfirmDialog.xaml.cs](../../src/Lumina/Ui/ConfirmDialog.xaml.cs) | None (code-behind) | Shared borderless transparent modal factory (`Question`, `Ask`, `Prompt`, `Choose`, `AskPin`, `CaptureKey`, `SignIn`, `PromptWithRecents`, `Form`, `ShowContent`, `Tell`). | Context menus, buttons, settings actions, playback shortcuts, error handler | `AppSettings`, `MpvKeys`, `CredentialStore` (via callers), hosted forms |
+| 4 | **MetadataPicker** | [MetadataPicker.xaml](../../src/Lumina/Ui/MetadataPicker.xaml), [MetadataPicker.xaml.cs](../../src/Lumina/Ui/MetadataPicker.xaml.cs) | Inner `Row` (`INotifyPropertyChanged`) | Borderless modal (660×720) to search TMDB with 380 ms debounce, preview `w92` posters, pick a match, or clear match (`"None, use the file's own information"`). | Context menu (`Fix match...` / `Edit metadata`), or `LUMINA_EDIT` env var | `Tmdb.SearchMany`, `Tmdb.SmallPosterAsync` |
+| 5 | **TraktConnectWindow** | [TraktConnectWindow.xaml](../../src/Lumina/Sync/TraktConnectWindow.xaml), [TraktConnectWindow.xaml.cs](../../src/Lumina/Sync/TraktConnectWindow.xaml.cs) | None (code-behind) | Borderless modal (width 480) showing Trakt device code, opening `https://trakt.tv/activate`, and polling for OAuth completion. | Sidebar `TraktBtn` (`OnTrakt`) when disconnected and client ID exists | `Trakt.StartDeviceAuth`, `Trakt.WaitForDeviceAuth` |
+| 6 | **SeekPreview** | [SeekPreview.cs](../../src/Lumina/Ui/SeekPreview.cs) | None (imperative `Window`) | Non-activating click-through transparent `Window` (`WS_EX_TRANSPARENT \| WS_EX_NOACTIVATE \| WS_EX_TOOLWINDOW`) floating thumbnail + timecode over `MpvHost`. | `lumina-osc.lua` `lumina-thumb <t> <x> <y>` message | `Thumbnails`, `Timecode` |
+| 7 | **SplashScreen** | [App.xaml.cs](../../src/Lumina/App.xaml.cs) | N/A (`System.Windows.SplashScreen`) | Displays `Assets/Brand/splash.png` (`splash-680x420.png`) during startup unless `--background`. | `App.OnStartup` | Embedded WPF resource |
+| 8 | **TrayIcon Host** | [TrayIcon.cs](../../src/Lumina/Windows/TrayIcon.cs) | N/A (`HwndSource`) | Hidden `HWND_MESSAGE` window owning Win32 `Shell_NotifyIcon`, balloon notifications, and native context menu (`Open Lumina`, `Quit`). | Close-to-tray (`general.tray`) or `--background` launch | `BrandIcons`, Win32 `shell32`/`user32` |
+
+---
+
+## 3. Navigable Pages & Modes Inside `MainWindow`
+
+`MainWindow` switches between 6 XAML page panels (`enum Page { Home, Library, Details, Folders, Playlists, Settings }`):
+
+### Page 1: `HomePage` (`MainWindow.xaml:222`)
+- **ViewModel**: None (`MainWindow.xaml.cs`).
+- **Purpose**: Personalized landing dashboard with media shelves and quick actions.
+- **Key Elements**: Header buttons (`Rescan folders`, `Open file`, `Open stream`), `KeyBanner` (missing TMDB key alert), `EmptyState` (when `_entries.Count == 0`, supports drag-and-drop), `HomeRows` hosting 10 `Shelf` controls (`ShelfContinue` using `Lumina.HeroCard`, `ShelfFavourites`, `ShelfCollections` using `Lumina.GenreCard`, `ShelfRecent`, `ShelfFilmGenres`, `ShelfShowGenres`, `ShelfUnwatched`, `ShelfTopRated`, `ShelfMovies`, `ShelfShows`), and `"Customise Home"` link.
+- **Note on Dead XAML**: `UniformGrid x:Name="Tiles"` (`MainWindow.xaml:250`) is permanently `Visibility="Collapsed"` and never shown, though code-behind still updates its labels/visibility.
+- **Interactions**: Click shelf card → `ShowDetails` or `OpenGenre`/`OpenCollection`; click shelf `See all` → `Navigate(...)`; customize row order/visibility via `interface.homeRows`.
+- **Entry Points**: Startup default, Sidebar `NavHome`, empty Search box exit.
+- **Services/Data**: `Db.List()`, `HomeShelves`, `Collections.All()`, `Config.TmdbKey`, `AppSettings`.
+
+### Page 2: `LibraryPage` (`MainWindow.xaml:327`) — 9 Shared Modes
+- **ViewModel**: None (`MainWindow.xaml.cs`).
+- **Purpose**: Unified browsing, filtering, sorting, and search view controlled by `_libMode`:
+  1. `"movies"` — All movies (Sidebar `NavMovies` / `ShelfMovies` See all)
+  2. `"shows"` — All TV shows (Sidebar `NavShows` / `ShelfShows` See all)
+  3. `"unwatched"` — Unwatched titles (Sidebar `NavUnwatched` / `ShelfUnwatched` See all)
+  4. `"favourites"` — Starred items (`ShelfFavourites` See all)
+  5. `"toprated"` — Rated titles sorted by score (`ShelfTopRated` See all)
+  6. `"genre"` — Filtered by selected genre (`_activeGenre`, from `GenreTile` click)
+  7. `"collection"` — Custom collection or TMDB box set (`_activeCollection`, from `ShelfCollections`)
+  8. `"person"` — Filmography + bio for a cast/crew person (`_activePersonId`/`Name`, from `DetailsPage` cast click)
+  9. `"search"` — Live search results from Sidebar `SearchBox` (`SearchBox.TextChanged`)
+- **Key Elements**: `LibTitle`, `LibCount`, `LibAbout` (person bio via `People.About`), filter pills (`FilterAll`, `FilterUnwatched`, `FilterProgress`), `SortBox` (`LibrarySort.Choices`), `ViewGrid`/`ViewList` toggle, `SizeS`/`SizeM`/`SizeL` poster zoom (`0.82x`, `1.0x`, `1.2x`), `LibGrid` (`JustifiedWrapPanel` + `Lumina.PosterCard`), `LibList` (`Lumina.EntryRow`), `LibEmpty`.
+- **Interactions**: Click card/row → `ShowDetails`; right-click / `Apps` / `Shift+F10` → `ShowItemMenu` context menu.
+
+### Page 3: `DetailsPage` (`MainWindow.xaml:368`)
+- **ViewModel**: None (`MainWindow.xaml.cs`).
+- **Purpose**: Rich title detail screen for a movie or TV show (`_detailsKey`).
+- **Key Elements**:
+  - `DHero` (400–580 px adaptive height via `FitHero()`): `DBackdrop` image with vertical/horizontal scrims, glass Back button, `DLogo` or `DTitle`, `DPlay` button + `DProgressBlock`, `DActions` (`DWatched`, `DFavourite`, `DPlaylist`, `DMore`), `DEpisodeTitle`, `DMeta` + rating `Badge`, `DOverview` (`TextDirection.For` RTL/LTR), `DScores` (IMDb, TMDB, Rotten Tomatoes).
+  - `DShowBlock`: Season `RadioButton` tabs (`DSeasons`) + horizontal episode list (`DEpisodes`, `Lumina.EpisodeCard`).
+  - `DCastBlock`: Horizontal clickable `DCast` `ItemsControl` (`CastTemplate` → `OpenPerson`).
+  - `DExtrasBlock`: WrapPanel of local trailers/featurettes/deleted scenes (`Extras.For`).
+  - `DMovieBlock`: `DVersion` `ComboBox` (multi-version films), `DFile`, `DSpecs` (`FileProbe.GetAsync`).
+- **Entry Points**: Clicking any `LibraryEntry` card/row on `HomePage` or `LibraryPage`.
+- **Related Screens**: Navigates back to `_prevPage` (`OnDetailsBack`), opens `EditDetailsForm` or `MetadataPicker` via `DMore`, opens `LibraryPage` (`"person"`) on cast click, launches playback `Stage` on `DPlay` / episode / extra click.
+
+### Page 4: `FoldersPage` (`MainWindow.xaml:476`)
+- **ViewModel**: None (`MainWindow.xaml.cs`).
+- **Purpose**: Manage media root folders, library stats, metadata refresh, and folder parental locks.
+- **Key Elements**: `StatFilms`, `StatEpisodes`, `StatSize` (`LibraryStats.Compute`), `FolderUpdated`, `FolderShowMovies`/`FolderShowShows` checkboxes, `Add folder`, `Scan now`, `FolderUnlockBtn` (Lock now / Unlock), `Refresh metadata`, `FolderList` (`FolderRow`: `Subtitles`, `Lock`/`Unlock`, `Remove`), `FolderStatus`.
+- **Services/Data**: `Db`, `Scanner`, `Tmdb`, `ParentalLock` (`LockStore`, `Pin`, `AttemptLimiter`), `BulkSubtitles`.
+
+### Page 5: `PlaylistsPage` (`MainWindow.xaml:515`)
+- **ViewModel**: None (`MainWindow.xaml.cs` binds `ObservableCollection<PlaylistRow> _playlistRows`).
+- **Purpose**: Manage manual playlists and rule-based smart playlists.
+- **Key Elements**: `New smart playlist...` button + `PlaylistList` rows (`Play`, `Subtitles` [manual playlists], `Edit rules` [smart playlists], `Rename`, `Delete`).
+- **Related Screens**: Opens `SmartPlaylistForm` inside `ConfirmDialog.Form`; `Play` launches `PlaybackQueue` on `Stage`.
+
+### Page 6: `SettingsPage` (`MainWindow.xaml:531`)
+- **ViewModel**: None ([SettingsView.cs](../../src/Lumina/Settings/SettingsView.cs), 336 lines, imperative C# UI).
+- **Purpose**: Searchable 14-category settings UI generated entirely from `Catalog.Categories` and `Catalog.All`.
+- **Key Elements**: Left category rail (3 groups: `App`, `Media`, `System`) + live search `TextBox`; right scrollable stack dynamically generating `Toggle`, `Choice`, `Segmented`, `Slider` (250 ms debounced), `Secret` (`PasswordBox`), `Text`, `Multiline`, `Color`, `Swatches`, and `Button` rows.
+- **Related Screens**: Action buttons open `ConfirmDialog` sub-dialogs (`ShowProfiles`, `ShowLogins`, `EditKeys`, `ShowShortcuts`, `ShowAbout`, `EditLayout` for controller/home, PIN dialogs) or navigate to `FoldersPage`.
+
+---
+
+## 4. Imperative Dialog Contents & Context Menus (Inside `ConfirmDialog` / `MainWindow`)
+
+| Surface | Builder Location | Purpose |
+|---|---|---|
+| **Edit Details Form** | [EditDetailsForm.cs](../../src/Lumina/Ui/EditDetailsForm.cs) | Edit title, year, overview, genres, and pick custom local poster/backdrop art (saved to `meta_override` + `user-art`). |
+| **Smart Playlist Form** | [SmartPlaylistForm.cs](../../src/Lumina/Ui/SmartPlaylistForm.cs) | Configure name, match mode (`All`/`Any`), rule rows (genre, year, rating, watched, kind, added days, duration), sort, and limit. |
+| **Customise Controller / Home** | `MainWindow.EditLayout` | Reorder/toggle OSC right-cluster buttons (`interface.controls`) or Home shelves (`interface.homeRows`). |
+| **Profiles Manager** | `MainWindow.ShowProfiles` | Apply built-in (`Movies`, `Anime`, `Night`) or custom profiles, Undo last apply, Save, Import/Export JSON, Delete. |
+| **Saved Logins Manager** | `MainWindow.ShowLogins` | Add/view/forget server credentials stored in Windows Credential Manager (`CredentialStore`). |
+| **Keybind Customiser** | `MainWindow.EditKeys` | Rebind 28 `Shortcuts.Actions` using `ConfirmDialog.CaptureKey`, swap conflicts, reset defaults. |
+| **Keyboard Shortcuts Reference** | `MainWindow.ShowShortcuts` | Read-only two-column shortcut cheat sheet. |
+| **About Lumina** | `MainWindow.ShowAbout` | Version, data/cache paths, libmpv/FFmpeg versions, license/notice summary. |
+| **Media Info Overlay** | `MainWindow.ShowMediaInfo` | Live codec/resolution/HDR/audio/container inspection (`MediaInfo.cs`) during playback. |
+| **Item & Playlist Context Menus** | `MainWindow.ShowItemMenu`, `OnDetailsPlaylist` | Play, Play with external player, Fix match, Edit details, Mark watched, Favourite, Add to playlist/collection, Move into show, Hide, Reveal in Explorer, Delete/Remove. |
+
+---
+
+## 5. Reusable UI Components & Helpers (`Ui/` & `Theme/`)
+
+- **`Shelf`** ([Shelf.xaml](../../src/Lumina/Ui/Shelf.xaml), [Shelf.xaml.cs](../../src/Lumina/Ui/Shelf.xaml.cs)): Titled horizontal `ListBox` with `See all` button, `<`/`>` scroll arrows, and auto-collapse when empty.
+- **`JustifiedWrapPanel`** ([JustifiedWrapPanel.cs](../../src/Lumina/Ui/JustifiedWrapPanel.cs)): Custom layout `Panel` stretching row items evenly across width while keeping the last row left-aligned. *(Not virtualized.)*
+- **`PlayerMirror`** ([PlayerMirror.cs](../../src/Lumina/Ui/PlayerMirror.cs)): Zero-opacity accessibility overlay exposing real WPF `Button`s and `Slider`s with `AutomationProperties` backed by 400 ms `mpv` polling.
+- **`SmoothScroll` & `ScrollForward`** ([SmoothScroll.cs](../../src/Lumina/Ui/SmoothScroll.cs), [ScrollForward.cs](../../src/Lumina/Ui/ScrollForward.cs)): Smooth vertical/horizontal wheel scrolling (`CompositionTarget.Rendering` easing + `WM_MOUSEHWEL`) and nested scroll forwarding.
+- **`FocusMode`**, **`SidebarMode`**, **`TextDirection`**, **`DragZone`**, **`Conv`**: Attached properties, RTL/LTR detection, top-72 px drag hit-testing, and visibility converters.
+- **Theme Resources**: [Tokens.xaml](../../src/Lumina/Theme/Tokens.xaml) (generated), [Controls.xaml](../../src/Lumina/Theme/Controls.xaml) (612 lines), [Templates.xaml](../../src/Lumina/Theme/Templates.xaml) (290 lines), [BrandMark.xaml](../../src/Lumina/Theme/BrandMark.xaml), [RatingLogos.xaml](../../src/Lumina/Theme/RatingLogos.xaml).
+
+---
+
+## 6. Complete Navigation Structure
+
+```mermaid
+flowchart TD
+    Launch["App Startup (App.xaml.cs)"] -->|"Launch.Action != null"| Maint["Maintenance CLI & Exit"]
+    Launch -->|"SingleInstance Secondary"| Forward["Forward Args via Pipe & Exit"]
+    Launch -->|"Primary Instance"| Main["MainWindow (Page.Home)"]
+
+    Main -->|"First Run (general.tour && !HasMedia)"| Tour["WelcomeWindow (Modal)"]
+    Main -->|"Launch.HasMedia"| PlayStage["Playback Stage (MpvHost + lumina-osc.lua)"]
+
+    subgraph BrowseMode["MainWindow Browse Mode (Sidebar Visible, Stage Collapsed)"]
+        Home["HomePage"]
+        LibMovies["LibraryPage (movies)"]
+        LibShows["LibraryPage (shows)"]
+        LibUnwatched["LibraryPage (unwatched)"]
+        LibFav["LibraryPage (favourites)"]
+        LibTop["LibraryPage (toprated)"]
+        LibGenre["LibraryPage (genre)"]
+        LibColl["LibraryPage (collection)"]
+        LibPerson["LibraryPage (person)"]
+        LibSearch["LibraryPage (search)"]
+        Details["DetailsPage"]
+        Folders["FoldersPage"]
+        Playlists["PlaylistsPage"]
+        Settings["SettingsPage (14 categories)"]
+    end
+
+    Home -->|"See all / Nav"| LibMovies & LibShows & LibUnwatched & LibFav & LibTop
+    Home -->|"GenreTile click"| LibGenre & LibColl
+    Home & LibMovies & LibShows & LibUnwatched & LibFav & LibTop & LibGenre & LibColl & LibPerson & LibSearch -->|"Card / Row click"| Details
+    Details -->|"CastCard click"| LibPerson
+    Details -->|"Back button"| Home
+    Details -->|"Context / DMore"| EditModals["EditDetailsForm / MetadataPicker / ConfirmDialog"]
+    Sidebar["Sidebar Nav / SearchBox"] --> Home & LibMovies & LibShows & LibUnwatched & Playlists & Folders & Settings & LibSearch
+    Sidebar -->|"TraktBtn"| TraktWin["TraktConnectWindow (Modal)"]
+    Settings -->|"Action Buttons"| SettingsModals["Profiles / Logins / Keys / Shortcuts / Layout / About / PIN"]
+
+    Home & Details & Playlists -->|"Play / Open File / Open Stream"| PlayChoice{"External Player?"}
+    PlayChoice -->|"player.external == lumina"| PlayStage
+    PlayChoice -->|"vlc / mpc / mpv / custom"| ExtPlayer["ExternalPlayer Process"]
+    PlayStage -->|"Fullscreen"| FS["Borderless Topmost Fullscreen"]
+    PlayStage -->|"Miniplayer"| Mini["Topmost Corner Window (280x160+)"]
+    PlayStage -->|"Hover Seek Bar"| Seek["SeekPreview Window"]
+    PlayStage -->|"Sub Search / Jump / Info"| PlayModals["ConfirmDialog (Sub Picker / Jump / MediaInfo)"]
+    PlayStage -->|"Stop / Esc / EOF"| ReturnPrev["Return to DetailsPage or _pageBeforePlay"]
+```

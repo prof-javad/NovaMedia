@@ -113,7 +113,7 @@ public static class Profiles
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement;
             if (!root.TryGetProperty("lumina_profile", out _) || !root.TryGetProperty("values", out var vs) || vs.ValueKind != JsonValueKind.Object)
-                throw new FormatException("This is not a Lumina profile.");
+                throw new FormatException("This is not a Nova Media profile.");
             var name = (root.TryGetProperty("name", out var n) ? n.GetString() : null)?.Trim();
             if (string.IsNullOrEmpty(name)) throw new FormatException("The profile has no name.");
             var clean = new Dictionary<string, string>();
@@ -126,6 +126,6 @@ public static class Profiles
             StoreSaved(all);
             return name;
         }
-        catch (JsonException) { throw new FormatException("This is not a Lumina profile."); }
+        catch (JsonException) { throw new FormatException("This is not a Nova Media profile."); }
     }
 }

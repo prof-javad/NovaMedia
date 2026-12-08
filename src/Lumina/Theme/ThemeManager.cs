@@ -8,14 +8,16 @@ using Wpf.Ui.Appearance;
 namespace Lumina.Themes;
 
 /// <summary>
-/// Dark, light, or follow Windows. Every colour in the app comes from brushes that stay mutable, so switching recolours them
-/// in place with no restart. The palettes are generated from tokens.json (Palette.g.cs).
+/// Dark, light, Neon Aurora, or follow Windows. Every colour in the app comes from brushes that stay mutable, so switching recolours them
+/// in place with no restart. The palettes are defined in Palette.g.cs.
 /// </summary>
 public static class ThemeManager
 {
     public static bool IsLight { get; private set; }
+    public static bool IsAurora { get; private set; }
+    public static event Action? ThemeChanged;
 
-    /// <summary>"dark", "light" or "system" resolved to light or not. Anything unknown means dark, the shipped look.</summary>
+    /// <summary>"dark", "light", "aurora" or "system" resolved to light or not. Anything unknown means dark, the shipped look.</summary>
     public static bool Resolve(string? mode, bool systemIsLight) => mode == "light" || (mode == "system" && systemIsLight);
 
     public static bool SystemIsLight()
@@ -43,7 +45,8 @@ public static class ThemeManager
         var app = Application.Current;
         if (app == null) return;
         IsLight = Resolve(mode, SystemIsLight());
-        var palette = IsLight ? Palette.Light : Palette.Dark;
+        IsAurora = string.Equals(mode, "aurora", StringComparison.OrdinalIgnoreCase);
+        var palette = IsLight ? Palette.Light : IsAurora ? Palette.NeonAurora : Palette.Dark;
         var r = app.Resources;
 
         // New brush objects replace the old ones under the same keys. Styles hold DynamicResource references, so they pick them up.
@@ -72,14 +75,50 @@ public static class ThemeManager
         if (AppSettings.Bool("interface.translucency"))
         {
             var sb = Hex(palette["sidebar"]);
-            r["Lumina.Brush.Sidebar"] = new SolidColorBrush(Color.FromArgb(0xD8, sb.R, sb.G, sb.B));
+            r["Lumina.Brush.Sidebar"] = new SolidColorBrush(Color.FromArgb(IsAurora ? (byte)0xC4 : (byte)0xD8, sb.R, sb.G, sb.B));
         }
 
-        Accent.Apply(AppSettings.Get("general.accent"));
+        var accentHex = AppSettings.Get("general.accent");
+        if (IsAurora && (string.IsNullOrEmpty(accentHex) || string.Equals(accentHex, Palette.Dark["accent"], StringComparison.OrdinalIgnoreCase)))
+            accentHex = Palette.NeonAurora["accent"];
+        Accent.Apply(accentHex);
+
+        if (IsAurora)
+        {
+            var auroraBorder = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new(Color.FromArgb(0x88, 0x22, 0xD3, 0xEE), 0.0),
+                    new(Color.FromArgb(0x70, 0x3B, 0x82, 0xF6), 0.35),
+                    new(Color.FromArgb(0x88, 0xA8, 0x55, 0xF7), 0.7),
+                    new(Color.FromArgb(0x75, 0xEC, 0x48, 0x99), 1.0),
+                },
+                new Point(0, 0), new Point(1, 1));
+            var accentGrad = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new(Hex("22D3EE"), 0.0),
+                    new(Hex("3B82F6"), 0.35),
+                    new(Hex("A855F7"), 0.7),
+                    new(Hex("EC4899"), 1.0),
+                },
+                new Point(0, 0), new Point(1, 1));
+            r["Lumina.Brush.AuroraBorder"] = auroraBorder;
+            r["Lumina.Brush.AccentGradient"] = accentGrad;
+            r["Lumina.Brush.NeonGlow"] = new SolidColorBrush(Color.FromArgb(0x48, 0x22, 0xD3, 0xEE));
+        }
+        else
+        {
+            r["Lumina.Brush.AuroraBorder"] = r["Lumina.Brush.Border"];
+            r["Lumina.Brush.AccentGradient"] = r["Lumina.Brush.Accent"];
+            r["Lumina.Brush.NeonGlow"] = Brushes.Transparent;
+        }
+
         try { ApplicationThemeManager.Apply(IsLight ? ApplicationTheme.Light : ApplicationTheme.Dark, updateAccent: false); }
         catch (InvalidOperationException) { }   // WPF-UI needs a window to repaint; before one exists the colours above are enough
         try { ApplicationAccentColorManager.Apply((Color)app.FindResource("Lumina.Color.Accent"), IsLight ? ApplicationTheme.Light : ApplicationTheme.Dark); }
         catch (InvalidOperationException) { }
+        ThemeChanged?.Invoke();
     }
 
     static bool _watching;

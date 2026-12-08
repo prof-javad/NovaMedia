@@ -40,11 +40,11 @@ public static class UpdateCheck
             var version = Str("version"); var file = Str("file") ?? Str("url"); var sha = Str("sha256")?.Trim().ToLowerInvariant();
             if (!AppInfo.TryParse(version, out _)) { reason = "The update feed has no valid version."; return null; }
             if (string.IsNullOrWhiteSpace(file)) { reason = "The update feed does not say where the installer is."; return null; }
-            if (sha is not { Length: 64 } || !sha.All(Uri.IsHexDigit)) { reason = "The update feed has no valid checksum, so Lumina will not download from it."; return null; }
+            if (sha is not { Length: 64 } || !sha.All(Uri.IsHexDigit)) { reason = "The update feed has no valid checksum, so Nova Media will not download from it."; return null; }
             var size = r.TryGetProperty("size", out var sv) && sv.ValueKind == JsonValueKind.Number && sv.TryGetInt64(out var n2) ? n2 : 0;
             if (!Uri.TryCreate(feedUrl, file, out var dl)) { reason = "The installer address in the feed is not valid."; return null; }
             if (!IsAcceptable(dl)) { reason = "The installer must be offered over https."; return null; }
-            if (!string.Equals(dl.Host, feedUrl.Host, StringComparison.OrdinalIgnoreCase)) { reason = "The installer is on a different server than the feed, so Lumina will not use it."; return null; }
+            if (!string.Equals(dl.Host, feedUrl.Host, StringComparison.OrdinalIgnoreCase)) { reason = "The installer is on a different server than the feed, so Nova Media will not use it."; return null; }
             return new UpdateInfo(version!.Trim().TrimStart('v', 'V'), dl, sha, size, Str("notes") ?? "");
         }
         catch (JsonException) { reason = "The update feed could not be read."; return null; }
@@ -63,13 +63,13 @@ public static class UpdateCheck
             if (body.Length > 64 * 1024) return new(UpdateStatus.FeedInvalid, "The update feed is far larger than expected.");
         }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return new(UpdateStatus.FeedUnreachable, "The update server took too long to answer."); }
-        catch (HttpRequestException) { return new(UpdateStatus.FeedUnreachable, "Lumina could not reach the update server."); }
+        catch (HttpRequestException) { return new(UpdateStatus.FeedUnreachable, "Nova Media could not reach the update server."); }
 
         var info = Parse(body, feedUrl, out var reason);
         if (info == null) return new(UpdateStatus.FeedInvalid, reason);
         var cmp = AppInfo.Compare(info.Version, currentVersion);
         return cmp is > 0
-            ? new(UpdateStatus.Available, $"Lumina {info.Version} is available.", info)
+            ? new(UpdateStatus.Available, $"Nova Media {info.Version} is available.", info)
             : new(UpdateStatus.UpToDate, $"You are up to date ({currentVersion}).", info);
     }
 
@@ -91,7 +91,7 @@ public static class UpdateCheck
             using var resp = await client.GetAsync(info.Download, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!resp.IsSuccessStatusCode) throw new UpdateException($"The download failed ({(int)resp.StatusCode}).");
             var total = resp.Content.Headers.ContentLength ?? info.Size;
-            if (total > MaxInstallerBytes) throw new UpdateException("The installer is larger than Lumina allows.");
+            if (total > MaxInstallerBytes) throw new UpdateException("The installer is larger than Nova Media allows.");
             using var sha = SHA256.Create();
             long read = 0;
             await using (var src = await resp.Content.ReadAsStreamAsync(ct))
@@ -102,7 +102,7 @@ public static class UpdateCheck
                 while ((n = await src.ReadAsync(buf, ct)) > 0)
                 {
                     read += n;
-                    if (read > MaxInstallerBytes) throw new UpdateException("The installer is larger than Lumina allows.");
+                    if (read > MaxInstallerBytes) throw new UpdateException("The installer is larger than Nova Media allows.");
                     sha.TransformBlock(buf, 0, n, null, 0);
                     await dst.WriteAsync(buf.AsMemory(0, n), ct);
                     if (total > 0) progress?.Report(Math.Min(1.0, (double)read / total));

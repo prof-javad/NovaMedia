@@ -27,7 +27,7 @@ public class AssociationTests : IDisposable
         Assert.True(fa.IsRegistered());
         Assert.Equal("\"C:\\Program Files\\Lumina\\Lumina.exe\" -- \"%1\"", Value($@"{Classes}\Lumina.Video\shell\open\command"));
         Assert.Equal("\"C:\\Program Files\\Lumina\\Lumina.exe\",0", Value($@"{Classes}\Lumina.Video\DefaultIcon"));
-        Assert.Equal("Lumina", Value($@"{Classes}\Applications\Lumina.exe", "FriendlyAppName"));
+        Assert.Equal("Nova Media", Value($@"{Classes}\Applications\Lumina.exe", "FriendlyAppName"));
         foreach (var ext in FileAssociations.Extensions)
         {
             using var k = Registry.CurrentUser.OpenSubKey($@"{Classes}\{ext}\OpenWithProgids");

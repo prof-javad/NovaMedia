@@ -14,7 +14,7 @@ public static class PowerAction
         // sleep, not hibernate, and not forced: apps that object can say so
         "sleep" => ("rundll32.exe", "powrprof.dll,SetSuspendState 0,1,0"),
         // a full minute of Windows' own warning, so someone who comes back can cancel it (shutdown /a)
-        "shutdown" => ("shutdown.exe", "/s /t 60 /c \"Lumina sleep timer: shutting down in one minute. Run shutdown /a to cancel.\""),
+        "shutdown" => ("shutdown.exe", "/s /t 60 /c \"Nova Media sleep timer: shutting down in one minute. Run shutdown /a to cancel.\""),
         _ => null,
     };
 

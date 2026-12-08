@@ -18,7 +18,90 @@ public partial class ConfirmDialog : Window
         CancelBtn.Visibility = showCancel ? Visibility.Visible : Visibility.Collapsed;
         // Dragging the card moves the dialog, since it has no title bar.
         MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
-        Loaded += (_, _) => { if (extra is System.Windows.Controls.TextBox t) { t.Focus(); t.SelectAll(); } else OkBtn.Focus(); };
+        DialogNav.Attach(this);
+        Loaded += (_, _) =>
+        {
+            if (extra is System.Windows.Controls.TextBox t) { t.Focus(); t.SelectAll(); }
+            else if (extra is System.Windows.Controls.ListBox lb && lb.Items.Count > 0)
+            {
+                lb.SelectedIndex = Math.Max(0, lb.SelectedIndex);
+                if (lb.ItemContainerGenerator.ContainerFromIndex(lb.SelectedIndex) is System.Windows.Controls.ListBoxItem lbi) lbi.Focus();
+                else lb.Focus();
+            }
+            else if (extra != null && DialogNav.FirstFocusable(extra) is { } first) first.Focus();
+            else OkBtn.Focus();
+        };
+        PreviewKeyDown += OnDialogPreviewKeyDown;
+    }
+
+    void OnDialogPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        var focused = Keyboard.FocusedElement as DependencyObject;
+        if (e.Key == Key.Enter && focused is System.Windows.Controls.CheckBox cb && cb.IsEnabled)
+        {
+            cb.IsChecked = !(cb.IsChecked == true);
+            cb.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Enter && focused is System.Windows.Controls.RadioButton rb && rb.IsEnabled)
+        {
+            rb.IsChecked = true;
+            rb.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key is not (Key.Left or Key.Right or Key.Up or Key.Down)) return;
+
+        // Bottom button row: Left/Right between Cancel and OK; Up returns to Extra if present; Down stays put.
+        if (ReferenceEquals(focused, OkBtn) || ReferenceEquals(focused, CancelBtn))
+        {
+            if (e.Key == Key.Left && ReferenceEquals(focused, OkBtn) && CancelBtn.IsVisible && CancelBtn.IsEnabled) CancelBtn.Focus();
+            else if (e.Key == Key.Right && ReferenceEquals(focused, CancelBtn) && OkBtn.IsVisible && OkBtn.IsEnabled) OkBtn.Focus();
+            else if (e.Key == Key.Up && Extra.Content != null && DialogNav.LastFocusable(Extra) is { } last) last.Focus();
+            e.Handled = true;
+            return;
+        }
+
+        // Inside Extra content: allow natural TextBox/PasswordBox/ComboBox/ListBox behavior, otherwise move focus cleanly.
+        if (focused is System.Windows.Controls.TextBox tb)
+        {
+            if (e.Key == Key.Left && (tb.CaretIndex > 0 || tb.SelectionLength > 0)) return;
+            if (e.Key == Key.Right && (tb.CaretIndex < tb.Text.Length || tb.SelectionLength > 0)) return;
+            if (e.Key is Key.Up or Key.Down && tb.AcceptsReturn) return;
+        }
+        if (DialogNav.FindAncestor<Wpf.Ui.Controls.PasswordBox>(focused) != null && e.Key is Key.Left or Key.Right) return;
+        if (DialogNav.FindAncestor<System.Windows.Controls.ComboBox>(focused) is { IsDropDownOpen: true }) return;
+        if (DialogNav.FindAncestor<System.Windows.Controls.ListBox>(focused) is { } list)
+        {
+            if (e.Key == Key.Down && list.SelectedIndex >= 0 && list.SelectedIndex < list.Items.Count - 1) return;
+            if (e.Key == Key.Up && list.SelectedIndex > 0) return;
+        }
+
+        if (focused is UIElement ue)
+        {
+            if (e.Key == Key.Down)
+            {
+                var moved = ue.MoveFocus(new TraversalRequest(FocusNavigationDirection.Down));
+                if (!moved) (OkBtn.IsEnabled ? OkBtn : CancelBtn).Focus();
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.Up)
+            {
+                var first = DialogNav.FirstFocusable(Extra);
+                if (!ReferenceEquals(focused, first))
+                    ue.MoveFocus(new TraversalRequest(FocusNavigationDirection.Up));
+                e.Handled = true;
+                return;
+            }
+            if (e.Key is Key.Left or Key.Right)
+            {
+                ue.MoveFocus(new TraversalRequest(e.Key == Key.Right ? FocusNavigationDirection.Right : FocusNavigationDirection.Left));
+                e.Handled = true;
+            }
+        }
     }
 
     /// <summary>A dialog around a form of the caller's own (Save and Cancel below it). The caller shows it and reads the controls it put in.</summary>
@@ -105,7 +188,7 @@ public partial class ConfirmDialog : Window
         System.Windows.Automation.AutomationProperties.SetName(pass, "Password");
         var remember = new System.Windows.Controls.CheckBox { Content = "Remember on this PC", IsChecked = true, Margin = new Thickness(0, 12, 0, 0), Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("Lumina.Brush.TextMuted") };
         var panel = new System.Windows.Controls.StackPanel { Children = { user, pass, remember } };
-        var body = rejected ? $"{host} did not accept that login. Try again." : $"{host} asks for a login. It is kept in Windows Credential Manager, never in Lumina's files.";
+        var body = rejected ? $"{host} did not accept that login. Try again." : $"{host} asks for a login. It is kept in Windows Credential Manager, never in Nova Media's files.";
         var d = new ConfirmDialog("Sign in to " + host, body, "Sign in", showCancel: true, extra: panel, width: 520) { Owner = owner };
         return d.ShowDialog() == true && user.Text.Trim().Length > 0 ? new Credentials(user.Text.Trim(), pass.Password, remember.IsChecked == true) : null;
     }
@@ -149,5 +232,73 @@ public partial class ConfirmDialog : Window
     {
         var d = new ConfirmDialog(title, body, "OK", showCancel: false) { Owner = owner };
         d.ShowDialog();
+    }
+}
+
+/// <summary>Shared keyboard/mouse focus-mode wiring for modal dialogs.</summary>
+internal static class DialogNav
+{
+    public static void Attach(Window dialog)
+    {
+        Point? lastMouse = null;
+        dialog.Loaded += (_, _) =>
+        {
+            if (dialog.Owner != null && FocusMode.GetKeyboard(dialog.Owner))
+                FocusMode.SetKeyboard(dialog, true);
+        };
+        dialog.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Tab or Key.Up or Key.Down or Key.Left or Key.Right or Key.Enter or Key.Space)
+                FocusMode.SetKeyboard(dialog, true);
+        };
+        dialog.PreviewMouseMove += (_, e) =>
+        {
+            var pt = e.GetPosition(dialog);
+            if (lastMouse is { } prev && Math.Abs(pt.X - prev.X) < 1 && Math.Abs(pt.Y - prev.Y) < 1) return;
+            lastMouse = pt;
+            FocusMode.SetKeyboard(dialog, false);
+            Mouse.OverrideCursor = null;
+        };
+        dialog.PreviewMouseDown += (_, _) =>
+        {
+            FocusMode.SetKeyboard(dialog, false);
+            Mouse.OverrideCursor = null;
+        };
+    }
+
+    public static FrameworkElement? FirstFocusable(DependencyObject root)
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is FrameworkElement fe && fe.IsVisible && fe.IsEnabled && fe.Focusable && child is not System.Windows.Controls.ScrollViewer)
+                return fe;
+            if (child is UIElement { IsVisible: true } && FirstFocusable(child) is { } hit)
+                return hit;
+        }
+        return null;
+    }
+
+    public static FrameworkElement? LastFocusable(DependencyObject root)
+    {
+        for (int i = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root) - 1; i >= 0; i--)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is UIElement { IsVisible: true } && LastFocusable(child) is { } hit)
+                return hit;
+            if (child is FrameworkElement fe && fe.IsVisible && fe.IsEnabled && fe.Focusable && child is not System.Windows.Controls.ScrollViewer)
+                return fe;
+        }
+        return null;
+    }
+
+    public static T? FindAncestor<T>(DependencyObject? d) where T : DependencyObject
+    {
+        while (d != null)
+        {
+            if (d is T t) return t;
+            d = System.Windows.Media.VisualTreeHelper.GetParent(d);
+        }
+        return null;
     }
 }

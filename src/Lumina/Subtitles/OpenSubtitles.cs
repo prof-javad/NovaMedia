@@ -10,7 +10,7 @@ namespace Lumina.Subtitles;
 
 public record SubHit(long FileId, string Language, string Release, int Downloads, bool HashMatch, bool Trusted, bool HearingImpaired, bool Machine);
 
-public record SubResult(string? Path, string Message);
+public record SubResult(string? Path, string Message, string? Language = null);
 
 /// <summary>OpenSubtitles.com REST API v1: hash search, title fallback, download to a local cache.</summary>
 public static class OpenSubtitles
@@ -159,17 +159,35 @@ public static class OpenSubtitles
     static readonly string[] SidecarExtensions = { ".srt", ".ass", ".ssa", ".sub", ".vtt" };
 
     /// <summary>True when a subtitle file sits next to the video: "Movie.srt", "Movie.en.srt", "Movie.English.forced.srt".</summary>
-    public static bool HasSidecar(string videoPath)
+    public static bool HasSidecar(string videoPath) => HasSidecarFor(videoPath, null);
+
+    /// <summary>
+    /// True when a matching sidecar sits next to the video. When <paramref name="languages"/> is set,
+    /// an untagged sidecar ("Movie.srt") or a sidecar matching one of those languages counts; a different
+    /// language (e.g. "Movie.en.srt" when searching for "fa") does not block downloading.
+    /// </summary>
+    public static bool HasSidecarFor(string videoPath, string? languages)
     {
         try
         {
             var dir = Path.GetDirectoryName(videoPath);
             if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return false;
             var stem = Path.GetFileNameWithoutExtension(videoPath);
-            return Directory.EnumerateFiles(dir).Any(f =>
-                SidecarExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)
-                && (Path.GetFileNameWithoutExtension(f).Equals(stem, StringComparison.OrdinalIgnoreCase)
-                    || Path.GetFileNameWithoutExtension(f).StartsWith(stem + ".", StringComparison.OrdinalIgnoreCase)));
+            var wanted = string.IsNullOrWhiteSpace(languages)
+                ? null
+                : languages.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Select(l => l.ToLowerInvariant()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var f in Directory.EnumerateFiles(dir))
+            {
+                if (!SidecarExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase)) continue;
+                var name = Path.GetFileNameWithoutExtension(f);
+                if (name.Equals(stem, StringComparison.OrdinalIgnoreCase)) return true;
+                if (!name.StartsWith(stem + ".", StringComparison.OrdinalIgnoreCase)) continue;
+                if (wanted == null) return true;
+                var tags = name[(stem.Length + 1)..].Split('.', StringSplitOptions.RemoveEmptyEntries);
+                if (tags.Any(t => wanted.Contains(t))) return true;
+            }
+            return false;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
@@ -230,7 +248,7 @@ public static class OpenSubtitles
 
             var path = await Download(pick);
             Db.KvSet(CacheKey(videoPath, hash), path);
-            return new SubResult(path, $"Subtitles: {pick.Language} - {pick.Release}" + (pick.HashMatch ? " (exact match)" : ""));
+            return new SubResult(path, $"Subtitles: {pick.Language} - {pick.Release}" + (pick.HashMatch ? " (exact match)" : ""), pick.Language);
         }
         catch (SubsException e) { return new SubResult(null, e.Message); }
         catch (HttpRequestException) { return new SubResult(null, "OpenSubtitles unreachable"); }

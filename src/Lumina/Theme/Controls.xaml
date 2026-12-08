@@ -70,6 +70,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid>
+                        <Border x:Name="Glow" CornerRadius="{StaticResource Lumina.Radius.Pill}" Margin="-4"
+                                BorderThickness="2" BorderBrush="{DynamicResource Lumina.Brush.NeonGlow}" IsHitTestVisible="False" />
                         <Border x:Name="Ring" CornerRadius="{StaticResource Lumina.Radius.Pill}" Margin="-3"
                                 BorderThickness="2" BorderBrush="Transparent" />
                         <Border x:Name="Bg" CornerRadius="{StaticResource Lumina.Radius.Pill}" Background="{TemplateBinding Background}"
@@ -82,7 +84,7 @@
                             <Setter TargetName="Bg" Property="Opacity" Value="0.88" />
                         </Trigger>
                         <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsKeyboardFocused" Value="True" /><Condition Property="app:FocusMode.Keyboard" Value="True" /></MultiTrigger.Conditions>
-                            <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
+                            <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
                         </MultiTrigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter Property="RenderTransform"><Setter.Value><ScaleTransform ScaleX="0.97" ScaleY="0.97" /></Setter.Value></Setter>
@@ -108,7 +110,7 @@
                         <Border x:Name="Ring" CornerRadius="{StaticResource Lumina.Radius.Pill}" Margin="-3"
                                 BorderThickness="2" BorderBrush="Transparent" />
                         <Border x:Name="Bg" CornerRadius="{StaticResource Lumina.Radius.Pill}" Background="{TemplateBinding Background}"
-                                BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}" Padding="{TemplateBinding Padding}">
+                                BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.AuroraBorder}" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Grid>
@@ -117,7 +119,7 @@
                             <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceHover}" />
                         </Trigger>
                         <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsKeyboardFocused" Value="True" /><Condition Property="app:FocusMode.Keyboard" Value="True" /></MultiTrigger.Conditions>
-                            <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
+                            <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
                         </MultiTrigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter Property="RenderTransform"><Setter.Value><ScaleTransform ScaleX="0.97" ScaleY="0.97" /></Setter.Value></Setter>
@@ -136,7 +138,7 @@
         <Setter Property="FontFamily" Value="{StaticResource Lumina.Font.Text}" />
         <Setter Property="FontSize" Value="{StaticResource Lumina.FontSize.Body}" />
         <Setter Property="FontWeight" Value="Normal" />
-        <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
         <Setter Property="Padding" Value="10,6" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -170,20 +172,51 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bg" CornerRadius="{StaticResource Lumina.Radius.Pill}" Background="{DynamicResource Lumina.Brush.SurfaceRaised}"
-                            BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="Ring" CornerRadius="{StaticResource Lumina.Radius.Pill}" Margin="-3"
+                                BorderThickness="2" BorderBrush="Transparent" />
+                        <Border x:Name="Bg" CornerRadius="{StaticResource Lumina.Radius.Pill}" Background="{DynamicResource Lumina.Brush.SurfaceRaised}"
+                                BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.AuroraBorder}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceHover}" />
                         </Trigger>
                         <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsKeyboardFocused" Value="True" /><Condition Property="app:FocusMode.Keyboard" Value="True" /></MultiTrigger.Conditions>
-                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
+                            <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
                         </MultiTrigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bg" Property="Opacity" Value="0.4" />
                         </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Quiet sidebar button (Brand toggle, compact Search): no border until hovered/focused. -->
+    <Style x:Key="Lumina.Btn.NavIcon" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.TextMuted}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bg" CornerRadius="{StaticResource Lumina.Radius.Control}" Background="Transparent"
+                            BorderThickness="2" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceRaised}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
+                        </Trigger>
+                        <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsKeyboardFocused" Value="True" /><Condition Property="app:FocusMode.Keyboard" Value="True" /></MultiTrigger.Conditions>
+                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -304,12 +337,13 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceHover}" />
+                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AuroraBorder}" />
                             <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
                             <!-- the current section's icon wears the accent (HIG sidebars.md: sidebar icons use the app's accent color) -->
                             <Setter TargetName="Glyph" Property="TextElement.Foreground" Value="{DynamicResource Lumina.Brush.Accent}" />
                         </Trigger>
                         <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsKeyboardFocused" Value="True" /><Condition Property="app:FocusMode.Keyboard" Value="True" /></MultiTrigger.Conditions>
-                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
+                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
                         </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -394,7 +428,7 @@
     <Style x:Key="Lumina.Progress" TargetType="ProgressBar">
         <Setter Property="Height" Value="3" />
         <Setter Property="Maximum" Value="100" />
-        <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Accent}" />
+        <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
         <Setter Property="Background" Value="{DynamicResource Lumina.Brush.ScrollThumb}" />
         <Setter Property="IsHitTestVisible" Value="False" />
         <Setter Property="Template">
@@ -493,7 +527,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
                     <Grid>
-                        <Border x:Name="Bg" CornerRadius="8" Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bg" CornerRadius="8" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
                             <Grid>
                                 <ContentPresenter ContentSource="Header" />
                                 <TextBlock x:Name="Arrow" Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Visibility="Collapsed"
@@ -516,7 +550,8 @@
                             <Setter Property="Padding" Value="12,8,28,8" />
                         </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceHover}" />
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.AccentDim}" />
+                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -527,7 +562,7 @@
     <!-- ===== Grouped inset list (settings, folders) ===== -->
     <Style x:Key="Lumina.Group" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource Lumina.Brush.Surface}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Border}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AuroraBorder}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource Lumina.Radius.Surface}" />
     </Style>
@@ -579,7 +614,7 @@
                 <ControlTemplate TargetType="Slider">
                     <Grid Background="Transparent">
                         <Border Height="4" CornerRadius="2" Background="{DynamicResource Lumina.Brush.SurfaceHover}" VerticalAlignment="Center" />
-                        <Border x:Name="Fill" Height="4" CornerRadius="2" Background="{DynamicResource Lumina.Brush.Accent}" VerticalAlignment="Center" HorizontalAlignment="Left" Width="0" />
+                        <Border x:Name="Fill" Height="4" CornerRadius="2" Background="{DynamicResource Lumina.Brush.AccentGradient}" VerticalAlignment="Center" HorizontalAlignment="Left" Width="0" />
                         <Track x:Name="PART_Track" VerticalAlignment="Center" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}" Value="{Binding Value, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                             <Track.DecreaseRepeatButton>
                                 <RepeatButton Command="Slider.DecreaseLarge" Focusable="False" IsTabStop="False" AutomationProperties.IsOffscreenBehavior="Offscreen">

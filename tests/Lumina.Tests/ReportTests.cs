@@ -40,7 +40,7 @@ public class ReportTests : IDisposable
         var url = Report.IssueUrl("0.1.1", "Windows 10.0.26100");
         Assert.StartsWith(Report.NewIssue + "?labels=bug&body=", url);
         var body = Uri.UnescapeDataString(url[(url.IndexOf("body=") + 5)..]);
-        Assert.Contains("**Lumina** 0.1.1", body);
+        Assert.Contains("**Nova Media** 0.1.1", body);
         Assert.Contains("Windows 10.0.26100", body);
         Assert.True(url.Length < 2000, "the link stays short enough for every browser");
     }

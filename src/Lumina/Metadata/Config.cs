@@ -107,6 +107,8 @@ public static partial class Config
 
     public static string? OpenSubtitlesKey => KeyOrBaked("openSubtitlesKey");
 
+    public static string? SubsourceKey => KeyOrBaked("subsourceKey");
+
     /// <summary>Comma separated language codes in order of preference, e.g. "en,es". Default en.</summary>
     public static string SubtitleLanguages => Get("subtitleLanguages") is { Length: > 0 } l ? l : "en";
 

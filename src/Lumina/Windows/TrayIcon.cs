@@ -97,7 +97,7 @@ public sealed class TrayIcon : IDisposable
     void ShowMenu()
     {
         var menu = CreatePopupMenu();
-        AppendMenu(menu, 0, (UIntPtr)IdOpen, "Open Lumina");
+        AppendMenu(menu, 0, (UIntPtr)IdOpen, "Open Nova Media");
         AppendMenu(menu, 0, (UIntPtr)IdQuit, "Quit");
         GetCursorPos(out var p);
         SetForegroundWindow(_window.Handle);              // the menu closes when you click elsewhere only if its owner is in front

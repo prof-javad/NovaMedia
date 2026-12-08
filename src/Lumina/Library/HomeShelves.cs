@@ -32,8 +32,8 @@ public static class HomeLayout
 {
     public static readonly IReadOnlyList<(string Id, string Label)> Known = new[]
     {
-        ("continue", "Continue watching"), ("favourites", "Favourites"), ("collections", "Collections"), ("recent", "Recently added"), ("filmgenres", "Film genres"),
-        ("showgenres", "TV genres"), ("unwatched", "Unwatched"), ("toprated", "Top rated films"), ("movies", "Movies"), ("shows", "TV shows"),
+        ("continue", "Continue watching"), ("recent", "Recently added"), ("unwatched", "Unwatched"), ("movies", "Movies"), ("shows", "TV shows"),
+        ("favourites", "Favourites"), ("collections", "Collections"), ("toprated", "Top rated films"), ("filmgenres", "Film genres"), ("showgenres", "TV genres"),
     };
 
     public static (List<string> Order, HashSet<string> Hidden) Parse(string? text)
