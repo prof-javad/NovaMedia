@@ -95,7 +95,7 @@ public class AppInfoTests
     public void AboutLinesNameTheModeAndKeepNoSecrets()
     {
         var lines = AppInfo.Describe("mpv 0.40");
-        Assert.Contains(lines, l => l.Label == "Lumina" && l.Value == AppInfo.VersionText);
+        Assert.Contains(lines, l => l.Label == "Nova Media" && l.Value == AppInfo.VersionText);
         Assert.Contains(lines, l => l.Label == "Player" && l.Value == "mpv 0.40");
         Assert.Contains(lines, l => l.Label == "Mode");
         Assert.DoesNotContain(lines, l => l.Value.Contains("key", StringComparison.OrdinalIgnoreCase));
