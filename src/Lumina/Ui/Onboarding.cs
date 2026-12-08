@@ -15,10 +15,21 @@ public static class Onboarding
         new("Make it yours", "Pick how Nova Media looks. Everything else, including profiles like Movies, Anime and Night, and every keyboard shortcut, is in Settings."),
     };
 
-    /// <summary>Show the welcome, then remember it was shown. Closing it any way counts as done. pickFolder asks for a folder, adds it and returns its path (null if cancelled).</summary>
-    public static void Show(Window owner, Func<string?> pickFolder)
+    /// <summary>Show the welcome non-modally, then remember it was shown. Closing it any way counts as done. pickFolder asks for a folder, adds it and returns its path (null if cancelled).</summary>
+    public static void Show(Window owner, Func<string?> pickFolder, Action? onClosed = null)
     {
-        try { new WelcomeWindow(owner, pickFolder).ShowDialog(); }
-        finally { AppSettings.Set("general.tour", "false"); }
+        AppSettings.Set("general.tour", "false");
+        foreach (Window owned in owner.OwnedWindows)
+        {
+            if (owned is WelcomeWindow existing)
+            {
+                if (existing.WindowState == WindowState.Minimized) existing.WindowState = WindowState.Normal;
+                existing.Activate();
+                return;
+            }
+        }
+        var w = new WelcomeWindow(owner, pickFolder);
+        if (onClosed != null) w.Closed += (_, _) => onClosed();
+        w.Show();
     }
 }

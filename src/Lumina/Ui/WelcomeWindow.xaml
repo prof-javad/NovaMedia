@@ -18,6 +18,12 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
+                <!-- Top-right close button -->
+                <Button x:Name="SkipBtn" Content="&#x2715;" Style="{StaticResource Lumina.Btn.Secondary}"
+                        Width="34" Height="34" Padding="0" FontSize="14" ToolTip="Close"
+                        AutomationProperties.Name="Close" Click="OnSkip" IsCancel="True"
+                        HorizontalAlignment="Right" VerticalAlignment="Top" Panel.ZIndex="1" />
+
                 <!-- Brand header -->
                 <StackPanel HorizontalAlignment="Center">
                     <Image Source="{StaticResource Lumina.Brand.Mark}" Width="56" Height="56" RenderOptions.BitmapScalingMode="HighQuality"
@@ -48,9 +54,8 @@
                     <TextBlock Text="Nothing here is required. You can change all of it later in Settings."
                                Style="{StaticResource Lumina.Text.Caption}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,20,0" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button x:Name="SkipBtn" Content="Skip" Style="{StaticResource Lumina.Btn.Link}" Click="OnSkip" IsCancel="True" Margin="0,0,8,0" />
-                        <Button x:Name="BackBtn" Content="Back" Style="{StaticResource Lumina.Btn.Secondary}" Click="OnBack" Visibility="Collapsed" Margin="0,0,10,0" MinHeight="40" />
-                        <Button x:Name="NextBtn" Content="Next" Style="{StaticResource Lumina.Btn.Primary}" Click="OnNext" IsDefault="True" MinHeight="40" MinWidth="116" />
+                        <Button x:Name="BackBtn" Content="Back" Style="{StaticResource Lumina.Btn.Secondary}" Click="OnBack" Visibility="Collapsed" Margin="0,0,10,0" MinHeight="40" MinWidth="116" />
+                        <Button x:Name="NextBtn" Content="Next" Style="{StaticResource Lumina.Btn.Secondary}" Click="OnNext" IsDefault="True" MinHeight="40" MinWidth="116" />
                     </StackPanel>
                 </Grid>
             </Grid>
