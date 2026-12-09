@@ -15,7 +15,7 @@ A modern desktop media library and video player for Windows. Point it at your fo
   <img alt="100% Offline Voice Control" src="https://img.shields.io/badge/Voice-100%25%20Offline%20(Vosk)-A855F7">
 </p>
 
-<p align="center"><img src="docs/images/hero-banner.jpg" alt="Nova Media Neon Aurora showcase banner" /></p>
+<p align="center"><img src="docs/images/home-hero.png" alt="Nova Media Home screen in Neon Aurora theme" /></p>
 
 ## Why Nova Media
 
