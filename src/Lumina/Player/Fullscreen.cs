@@ -11,6 +11,23 @@ namespace Lumina.Player;
 public sealed class Fullscreen(Window window, UIElement chrome)
 {
     [StructLayout(LayoutKind.Sequential)]
+    struct Point32 { public int X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MinMaxInfo
+    {
+        public Point32 Reserved, MaxSize, MaxPosition, MinTrackSize, MaxTrackSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct WindowPos
+    {
+        public IntPtr Hwnd, HwndInsertAfter;
+        public int X, Y, Cx, Cy;
+        public uint Flags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     struct Rect32 { public int Left, Top, Right, Bottom; }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -19,6 +36,9 @@ public sealed class Fullscreen(Window window, UIElement chrome)
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
@@ -59,7 +79,8 @@ public sealed class Fullscreen(Window window, UIElement chrome)
     }
 
     const uint MONITOR_DEFAULTTONEAREST = 2;
-    const uint SWP_FRAMECHANGED = 0x20, SWP_SHOWWINDOW = 0x40;
+    const uint SWP_NOSIZE = 0x01, SWP_NOMOVE = 0x02, SWP_FRAMECHANGED = 0x20, SWP_SHOWWINDOW = 0x40;
+    const int WM_GETMINMAXINFO = 0x0024, WM_WINDOWPOSCHANGING = 0x0046;
     static readonly IntPtr HWND_TOPMOST = new(-1);
 
     WindowState _state;
@@ -67,15 +88,79 @@ public sealed class Fullscreen(Window window, UIElement chrome)
     ResizeMode _resize;
     bool _topmost;
     Rect _bounds;
+    HwndSource? _source;
 
     readonly Lumina.Windows.TaskbarReveal _reveal = new(window);
 
     public bool On { get; private set; }
 
     // Fullscreen sits above the taskbar by being topmost; while another window is chosen (Alt+Tab, a click elsewhere) it must stop being topmost,
-    // or the window that was switched to opens underneath it and the switch seems to do nothing.
-    void OnDeactivated(object? s, EventArgs e) { if (On) window.Topmost = _topmost; }
+    // or the window that was switched to opens underneath it and the switch seems to do nothing. Keep topmost while an owned window of ours is active.
+    void OnDeactivated(object? s, EventArgs e)
+    {
+        if (!On) return;
+        window.Dispatcher.BeginInvoke(() =>
+        {
+            if (!On || window.IsActive) return;
+            foreach (Window owned in window.OwnedWindows)
+                if (owned.IsActive) return;
+            var fg = GetForegroundWindow();
+            if (fg != IntPtr.Zero)
+            {
+                GetWindowThreadProcessId(fg, out var pid);
+                if (pid == (uint)Environment.ProcessId) return;
+            }
+            window.Topmost = _topmost;
+        });
+    }
     void OnActivated(object? s, EventArgs e) { if (On) window.Topmost = true; }
+    void OnStateChanged(object? s, EventArgs e)
+    {
+        if (!On || window.WindowState == WindowState.Minimized) return;
+        if (window.WindowState == WindowState.Maximized) window.WindowState = WindowState.Normal;
+        var hwnd = new WindowInteropHelper(window).Handle;
+        var (x, y, w, h) = LeaveTaskbarEdge(MonitorBounds(hwnd));
+        SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    }
+
+    IntPtr Hook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (!On || IsIconic(hwnd) || window.WindowState == WindowState.Minimized) return IntPtr.Zero;
+        if (msg == WM_GETMINMAXINFO)
+        {
+            var (_, _, w, h) = LeaveTaskbarEdge(MonitorBounds(hwnd));
+            var info = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+            info.MaxPosition = new Point32 { X = 0, Y = 0 };
+            info.MaxSize = new Point32 { X = w, Y = h };
+            info.MaxTrackSize = new Point32 { X = w, Y = h };
+            Marshal.StructureToPtr(info, lParam, true);
+            handled = true;
+        }
+        else if (msg == WM_WINDOWPOSCHANGING)
+        {
+            var wp = Marshal.PtrToStructure<WindowPos>(lParam);
+            if ((wp.Flags & SWP_NOSIZE) == 0)
+            {
+                var (x, y, w, h) = LeaveTaskbarEdge(MonitorBounds(hwnd));
+                // Prevent WPF / WindowChrome from clamping fullscreen bounds back to MonitorWorkArea.
+                bool nearScreen = wp.Cx >= w - 100 && wp.Cy >= h - 150
+                    && ((wp.Flags & SWP_NOMOVE) != 0 || (wp.X > -10000 && wp.Y > -10000));
+                bool differs = (wp.Flags & SWP_NOMOVE) != 0
+                    ? (wp.Cx != w || wp.Cy != h)
+                    : (wp.X != x || wp.Y != y || wp.Cx != w || wp.Cy != h);
+                if (nearScreen && differs)
+                {
+                    wp.X = x;
+                    wp.Y = y;
+                    wp.Cx = w;
+                    wp.Cy = h;
+                    wp.Flags &= ~(SWP_NOMOVE | SWP_NOSIZE);
+                    Marshal.StructureToPtr(wp, lParam, true);
+                }
+            }
+        }
+        return IntPtr.Zero;
+    }
 
     /// <summary>Full pixel bounds (not the work area) of the monitor the window is mostly on.</summary>
     public static (int X, int Y, int W, int H) MonitorBounds(IntPtr hwnd)
@@ -124,23 +209,29 @@ public sealed class Fullscreen(Window window, UIElement chrome)
         window.Topmost = true;
         window.Deactivated += OnDeactivated;
         window.Activated += OnActivated;
+        window.StateChanged += OnStateChanged;
         chrome.Visibility = keepChrome ? Visibility.Visible : Visibility.Collapsed;
 
         var hwnd = new WindowInteropHelper(window).Handle;
         var (x, y, w, h) = LeaveTaskbarEdge(MonitorBounds(hwnd));
         _reveal.Start();
+        On = true;
+        _source = HwndSource.FromHwnd(hwnd);
+        _source?.AddHook(Hook);
         Frame(hwnd, true);
         SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-        On = true;
     }
 
     public void Exit()
     {
         if (!On) return;
         On = false;
+        _source?.RemoveHook(Hook);
+        _source = null;
         _reveal.Stop();
         window.Deactivated -= OnDeactivated;
         window.Activated -= OnActivated;
+        window.StateChanged -= OnStateChanged;
         chrome.Visibility = Visibility.Visible;
         Frame(new WindowInteropHelper(window).Handle, false);
         window.Topmost = _topmost;

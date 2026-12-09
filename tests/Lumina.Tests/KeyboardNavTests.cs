@@ -144,6 +144,11 @@ public class KeyboardNavTests : IDisposable
                 report.Add("Initial: " + Desc());
                 Assert.Equal(WindowStyle.None, win.WindowStyle);
                 Assert.True(win.Topmost);
+                var hwnd = new System.Windows.Interop.WindowInteropHelper(win).Handle;
+                GetWindowRect(hwnd, out var fsRect);
+                Assert.Equal(
+                    Lumina.Player.Fullscreen.LeaveTaskbarEdge(Lumina.Player.Fullscreen.MonitorBounds(hwnd)),
+                    (fsRect.Left, fsRect.Top, fsRect.Right - fsRect.Left, fsRect.Bottom - fsRect.Top));
                 Assert.True(FocusMode.GetKeyboard(win));
                 Assert.Equal("NavHome", (Keyboard.FocusedElement as FrameworkElement)?.Name);
 
@@ -352,6 +357,9 @@ public class KeyboardNavTests : IDisposable
 
                 // WelcomeWindow: verify all 5 wizard steps construct cleanly with valid resources
                 var welcome = new WelcomeWindow(win, () => null);
+                welcome.Show();
+                Pump(50);
+                Assert.True(win.Topmost);
                 var nextBtn = Assert.IsType<Button>(welcome.FindName("NextBtn"));
                 for (int s = 0; s < 4; s++)
                 {
@@ -369,4 +377,8 @@ public class KeyboardNavTests : IDisposable
         t.Join();
         if (err != null) throw new Exception(string.Join(" | ", report), err);
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
+    struct RECT { public int Left, Top, Right, Bottom; }
 }

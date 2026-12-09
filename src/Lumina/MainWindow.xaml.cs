@@ -4537,6 +4537,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         if (!AppSettings.Bool("interface.rememberWindow") || _fs.On) return;
         var b = WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds;
+        if (b.IsEmpty || !double.IsFinite(b.X) || !double.IsFinite(b.Y) || !double.IsFinite(b.Width) || !double.IsFinite(b.Height) || b.Width <= 0 || b.Height <= 0) return;
         try
         {
             Config.Save(new Dictionary<string, string>
@@ -4553,7 +4554,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         {
             var p = Config.Raw("window").Split(',');
             var inv = System.Globalization.CultureInfo.InvariantCulture;
-            if (p.Length == 5 && p.Take(4).All(x => double.TryParse(x, System.Globalization.NumberStyles.Float, inv, out _)))
+            if (p.Length == 5 && p.Take(4).All(x => double.TryParse(x, System.Globalization.NumberStyles.Float, inv, out var v) && double.IsFinite(v)))
             {
                 double N(int i) => double.Parse(p[i], inv);
                 var r = new Rect(N(0), N(1), Math.Max(N(2), MinWidth), Math.Max(N(3), MinHeight));
