@@ -1,126 +1,153 @@
 <p align="center">
-  <img src="assets/brand/logo/aperture-mark.svg" width="96" alt="Lumina logo" />
+  <img src="assets/brand/logo/nova-mark.png" width="96" alt="Nova Media logo" />
 </p>
 
-<h1 align="center">Lumina</h1>
+<h1 align="center">Nova Media</h1>
 
-<p align="center"><strong>Your media, in the light.</strong><br/>
-A modern media library and video player for Windows. Point it at your folders, get a beautiful library with posters, summaries and cast, and play anything with a fast, VLC-grade engine.</p>
+<p align="center"><strong>Your media, brilliantly organized — with Neon Aurora, offline voice control, and a libmpv engine.</strong><br/>
+A modern desktop media library and video player for Windows. Point it at your folders, browse a rich poster wall with metadata, subtitles, and ratings, and control everything by mouse, D-Pad/keyboard, or offline voice commands.</p>
 
 <p align="center">
-  <a href="https://github.com/nomoron28/lumina/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/nomoron28/lumina?display_name=tag&sort=semver"></a>
+  <a href="https://github.com/prof-javad/NovaMedia/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/prof-javad/NovaMedia?display_name=tag&sort=semver&color=22D3EE"></a>
   <a href="LICENSE"><img alt="Licence: GPL-3.0-or-later" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-blue"></a>
   <img alt="Windows 10 1809 or newer, x64" src="https://img.shields.io/badge/Windows-10%201809%2B%20x64-0078D4">
-  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4">
-  <a href="https://buymeacoffee.com/nomoron28"><img alt="Buy me a coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-support-FFDD00?logo=buymeacoffee&logoColor=black"></a>
+  <img alt=".NET 10 Self-Contained" src="https://img.shields.io/badge/.NET-10%20Self--Contained-512BD4">
+  <img alt="100% Offline Voice Control" src="https://img.shields.io/badge/Voice-100%25%20Offline%20(Vosk)-A855F7">
 </p>
 
-<p align="center"><img src="docs/images/home.png" alt="Lumina's home page: continue watching, recently added and genres" /></p>
+<p align="center"><img src="docs/images/hero-banner.jpg" alt="Nova Media Neon Aurora showcase banner" /></p>
 
-## Why Lumina
+## Why Nova Media
 
-Most players are either a bare video window or a heavy media server. Lumina is a desktop app that is both: a library that makes your files look like a streaming service, and a player that opens everything.
+Most media apps are either a bare video window or a heavy background server. **Nova Media** is a fast, native Windows desktop app that gives you both: a streaming-style poster library for your local files and a high-performance `libmpv` player that plays virtually anything.
 
-- **A library that reads your folders and nothing else.** Lumina scans local folders and network shares, matches titles, and fills in posters, summaries, cast, ratings and episode stills. Files are never moved, renamed or uploaded.
-- **A player built on libmpv.** Hardware decoding, HDR, high-resolution audio, every codec you are likely to meet, and smooth playback on modest graphics hardware.
-- **A controller designed for the picture.** A slim glass bar that gets out of the way, with drag-to-scrub, touch support, and notes you can read at a glance.
-- **Yours to change.** About 100 settings, nine accent colours, dark, light or follow Windows, profiles, and every keyboard shortcut can be rebound.
-- **Private by default.** No account, no telemetry. Trakt, OpenSubtitles and TMDB are optional and use your own keys.
+- **Reads your folders, touches nothing.** Scans local folders and network shares (NAS), identifies films and series, and fetches posters, backdrops, logos, summaries, cast, ratings, and episode stills. Your media files are never moved, renamed, or uploaded.
+- **Built on `libmpv`.** Hardware decoding (zero-copy D3D11), HDR-to-SDR tone mapping, bit-perfect WASAPI audio, and smooth playback on modest hardware.
+- **Neon Aurora & 3 more themes.** Switch between **Neon Aurora**, **Dark**, **Light**, or **Match Windows**, plus nine accent colours and translucent acrylic chrome.
+- **100% Offline Voice Control (`Nova ...`).** Control playback or trigger app-wide actions from anywhere in Windows using bundled offline speech recognition — zero cloud, zero audio ever leaves your PC.
+- **Full Keyboard & D-Pad Navigation.** Built for 10-foot / couch use: navigate from the sidebar across shelves, details, settings, and dialogs using only Arrow keys, Enter, and Esc, with automatic cursor hiding.
+- **Private by default.** No accounts, no telemetry, no tracking. Metadata and subtitle services (TMDB, OMDb, OpenSubtitles, Subsource, Trakt) are completely optional and use your own keys.
+
+---
+
+## What's New & Signature Features
+
+### 1. Offline Voice Control (`Nova ...`)
+
+<p align="center"><img src="docs/images/voice-control.jpg" alt="Nova Media 100% offline voice control commands" /></p>
+
+Powered by **Vosk + NAudio**, Nova Media's voice engine stays completely off (zero RAM, zero microphone access) until you enable it in **Quick Setup** or **Settings → Voice**.
+
+- **Two listening modes:** **Push-to-Talk** (hold a global hotkey, default `V`) or **Open** (continuous listening with an RMS energy gate so room silence doesn't wake the recognizer).
+- **Player Control (Built-in & External):** Say `Nova Play`, `Nova Pause`, `Nova Stop`, `Nova Mute`, `Nova Fullscreen`, `Nova Back`, `Nova Skip Forward/Back`, `Nova Volume Up/Down`, `Nova Next/Previous`, `Nova Subtitle`, or `Nova Audio`. Presets automatically adapt hotkeys for **Nova Media**, **VLC**, **MPC-HC**, **MPC-BE**, **PotPlayer**, **mpv**, and **mpv.net**.
+- **Global App Control (works from any app with Toast feedback):**
+  - `Nova Find Subtitles` · `Nova Rescan`
+  - `Nova App Fullscreen` · `Nova Exit Fullscreen`
+  - `Nova Continue Watching` *(launches your latest in-progress title immediately)*
+  - `Nova Light` · `Nova Dark` · `Nova Neon`
+  - `Nova Go Home` · `Nova Open Movies` · `Nova Open Shows` · `Nova Open Settings`
+  - `Nova Show App` · `Nova Minimize` · `Nova Play Random` · `Nova Stop Playback`
+
+### 2. 5-Step Quick Setup Wizard
+
+<p align="center"><img src="docs/images/quick-setup.jpg" alt="Nova Media 5-step Quick Setup wizard" /></p>
+
+Accessible anytime from **Quick Setup** in the bottom-left sidebar (runs non-modally so you can still minimize or use the main window):
+
+1. **Library:** Point Nova Media at your local or NAS media folders.
+2. **Player:** Choose the built-in player or an external player — Nova Media **auto-detects** installed players (via App Paths, Program Files, `PATH`, and Uninstall registry) and lets you **Browse** for an `.exe` right inside the wizard.
+3. **Voice:** Toggle offline voice control, select your microphone, pick Push-to-Talk or Open mode, and preview your active commands.
+4. **Keys & Subtitles:** Add optional free keys for TMDB, OMDb, **OpenSubtitles**, and **Subsource**, choose your preferred subtitle source and download languages, and test each key inline.
+5. **Theme:** Pick **Dark**, **Light**, **Neon Aurora**, or **Match Windows** with live preview.
+
+---
 
 ## Screenshots
 
 | | |
 |---|---|
-| ![Movies](docs/images/movies.png) | ![Show details](docs/images/details.png) |
-| **Library.** Posters, an unwatched marker, sort and filter. | **Details.** Title art, resume with progress, episodes, cast, ratings. |
-| ![Player](docs/images/player.png) | ![Settings](docs/images/settings.png) |
-| **Player.** libmpv with one control bar; Modern, VLC, Classic and Floating styles. | **Settings.** Searchable, grouped, nine accent colours. |
+| ![Home](docs/images/home.png) | ![Movies](docs/images/movies.png) |
+| **Home.** Continue watching, recently added, genres, and custom shelves. | **Library.** Posters, unwatched markers, sorting, and filtering. |
+| ![Show details](docs/images/details.png) | ![Player](docs/images/player.png) |
+| **Details.** Title logos, resume progress, episodes, cast, and ratings. | **Player.** `libmpv` with Modern, VLC, Classic, and Floating bars. |
+
+---
 
 ## Features
 
-**Library**
-- Folders and network shares, rescanned when they change; movies and TV shows told apart from file names.
-- Posters, backdrops, title logos, summaries, genres, certificates, cast and crew from [TMDB](https://www.themoviedb.org/); IMDb and Rotten Tomatoes scores through [OMDb](https://www.omdbapi.com/).
-- Continue watching, recently added, unwatched, top rated, genres, favourites, playlists. **Customise Home** hides rows and changes their order.
-- Your own **collections** (a Terminator collection, say), with a row on Home and titles in release order, and **box sets** that TMDB defines (a trilogy) grouped for you.
-- **Smart playlists** that fill themselves from rules: unwatched films rated 7 or more, comedies from the 1990s, anything added this month.
-- A 1080p and a 4K copy of one film show as **one film** with a Version picker.
-- **Edit details**: type your own title, year, summary, genres, poster and backdrop; they are kept when Lumina refreshes from TMDB. **Cast pages** show a person's films and shows in your library.
-- A **metadata language** setting brings TMDB titles, summaries, genres, posters and episode names in your language, with English as the fallback.
-- Trailers and bonus videos named the Plex or Jellyfin way (`-trailer`, `Extras/`, `Featurettes/`) show as **Extras** on their title instead of as separate films.
-- Fix a wrong match: right-click a title, **Edit metadata**, and pick the right one from a list. Specials filed as a show of their own can be moved into their show with **Move into show**.
-- Per-folder PIN lock, watched marks, bookmarks, and resume points.
-- Optional two-way sync of watched status with [Trakt](https://trakt.tv/).
+**Library & Discovery**
+- Scans local folders and network shares; separates movies and TV shows automatically.
+- Rich artwork, summaries, genres, cast/crew, and episode stills from [TMDB](https://www.themoviedb.org/); IMDb & Rotten Tomatoes scores via [OMDb](https://www.omdbapi.com/).
+- Continue watching, recently added, unwatched, top rated, genres, favourites, custom **Collections**, **Box sets**, and rule-based **Smart playlists**.
+- Version picker for multiple copies (e.g. 1080p & 4K), Extras/Trailers grouping, per-folder PIN lock, **Metadata language** selector, and optional two-way [Trakt](https://trakt.tv/) sync.
 
-**Player**
-- libmpv engine with hardware decoding (zero-copy Direct3D 11, with a fallback), HDR to SDR tone mapping, and bit-perfect high-resolution audio (WASAPI exclusive).
-- **Skip intro, recap and credits**, found from chapter names or from marks you set once for a season, with optional auto-skip. An **Up Next** card counts down to the next episode.
-- **Play with** VLC, PotPlayer, MPC-HC/BE, mpv or any program, for everything or for one title; it starts at your resume point with your subtitle.
-- Subtitles from the file, from sidecar files, or from [OpenSubtitles](https://www.opensubtitles.com/) with a list of matches to choose from; size, position and delay remembered per video.
-- Audio and subtitle track pickers, chapters, A-B loop, speed from 0.1x, aspect ratio and crop presets as in VLC, rotate, zoom and picture adjustments.
-- Seek-bar preview thumbnails (switchable), mouse-wheel scrubbing, frame step, snapshots, recording, sleep timer and a miniplayer.
-- Equaliser, compressor, spatial sound and loudness options.
-- Optionally reads your own `mpv.conf`.
-- Mouse, keyboard and touch, with swipes over the picture for seeking, volume and brightness. See [docs/shortcuts.md](docs/shortcuts.md).
+**Player & Subtitles**
+- `libmpv` playback with D3D11 hardware decoding, HDR tone mapping, WASAPI exclusive audio, equaliser, compressor, spatial sound, and optional `mpv.conf` support.
+- **Skip intro, recap & credits** (from chapter markers or per-season user marks) and **Up Next** countdown.
+- **Multi-provider Subtitles:** Embedded tracks, local sidecar files, [OpenSubtitles](https://www.opensubtitles.com/), and **Subsource**, with selectable languages and per-video size/position/delay memory.
+- **Smart External Player Fallback:** Play in **VLC**, **PotPlayer**, **MPC-HC/BE**, **mpv**, **mpv.net**, or any custom `.exe` (with resume & subtitle handoff). If a chosen external player isn't found at playback time, Nova Media offers to locate its `.exe` or immediately play with the built-in engine.
+- Seek-bar preview thumbnails, mouse-wheel scrubbing, A-B loop, frame step, snapshots, recording, sleep timer, and miniplayer.
 
-**Windows integration**
-- Per-user installer (no administrator rights) and a portable zip; "Open with" and file associations; single instance; jump list and taskbar progress; media keys and the Now Playing overlay; tray icon and start with Windows; auto-hide taskbar reveal in fullscreen.
-- Checks for a new version once a day (only asks GitHub's release feed) and installs it when you say yes; switch it off in Settings, Advanced.
+**Windows Integration**
+- Standard Windows installer (`NovaMedia-<version>-win-x64-setup.exe`) with selectable install directory (defaults to `%LOCALAPPDATA%\Programs\Nova Media` or `Program Files\Nova Media`), Start Menu & optional Desktop shortcuts, and Windows "Open with" file associations.
+- Portable build (`NovaMedia-<version>-win-x64-portable.zip`) extracted cleanly inside a `Nova Media\` folder, storing all data in `data\` beside `NovaMedia.exe`.
+- Single-instance forwarding, taskbar progress & jump list, system media keys, tray icon, start with Windows, auto-hide taskbar reveal in fullscreen, and in-app GitHub release update checker.
+
+---
 
 ## Install
 
-1. Download **`Lumina-<version>-setup.exe`** (installer) or **`Lumina-<version>-portable.zip`** from the [latest release](https://github.com/nomoron28/lumina/releases/latest).
-2. Run the installer, or unzip the portable build anywhere. The portable build keeps all its data in a `data` folder beside it.
-3. Start Lumina, choose a folder in the welcome screen, and you are done.
+1. Download **`NovaMedia-<version>-win-x64-setup.exe`** (installer) or **`NovaMedia-<version>-win-x64-portable.zip`** (portable) from the [latest release](https://github.com/prof-javad/NovaMedia/releases/latest).
+2. Run the installer (or unzip the portable archive anywhere — it extracts cleanly into a `Nova Media` folder).
+3. Launch **Nova Media** and follow **Quick Setup**.
 
-Or with [Scoop](https://scoop.sh) (the portable build, updated with `scoop update`):
+**Requirements:** Windows 10 (version 1809 or newer, 64-bit). **No separate .NET installation is required** — the `.NET 10` runtime, `libmpv`, and offline Vosk voice model are all bundled.
 
-```powershell
-scoop bucket add lumina https://github.com/nomoron28/lumina
-scoop install lumina/lumina
-```
+> **Note on SmartScreen:** Releases are currently unsigned, so Windows SmartScreen may show a warning on first launch (*More info* → *Run anyway*). You can verify your download against `SHA256SUMS.txt` on the release page.
 
-winget (`winget install nomoron28.Lumina`) and Chocolatey (`choco install lumina`) are on their way; they work once each catalogue has accepted the package.
+### Optional API Keys (Artwork, Ratings & Subtitles)
 
-Requirements: Windows 10 version 1809 or newer, 64-bit. Nothing else needs installing; the .NET runtime is included.
-
-> The installer is not code-signed, so Windows SmartScreen shows a warning the first time ("More info", then "Run anyway"). Check the download against `SHA256SUMS.txt` on the release page if you want to be sure.
-
-### Getting posters, summaries and subtitles
-
-Lumina works without any keys, but artwork and subtitles come from free services that each need a key. The welcome tour asks for them, with a **Test** button for each and a link to sign up; you can also add or change them later in **Settings, Accounts**. For TMDB, either the API Key or the API Read Access Token works.
+Nova Media plays local files out of the box with zero keys. To fetch artwork, ratings, or online subtitles, add free keys in **Quick Setup** or **Settings → Accounts**:
 
 | Service | Used for | Where to get a key |
 |---|---|---|
-| TMDB | posters, backdrops, summaries, cast | <https://www.themoviedb.org/settings/api> |
-| OMDb | IMDb and Rotten Tomatoes scores (optional) | <https://www.omdbapi.com/apikey.aspx> |
-| OpenSubtitles | subtitle search (optional) | <https://www.opensubtitles.com/consumers> |
-| Trakt | watched sync (optional, sign-in uses a device code) | <https://trakt.tv/oauth/applications> |
+| TMDB | Posters, backdrops, summaries, cast | <https://www.themoviedb.org/settings/api> |
+| OMDb | IMDb & Rotten Tomatoes scores (optional) | <https://www.omdbapi.com/apikey.aspx> |
+| OpenSubtitles | Online subtitle search (optional) | <https://www.opensubtitles.com/consumers> |
+| Subsource | Online subtitle search (optional) | <https://subsource.net/> |
+| Trakt | Two-way watched sync (optional) | <https://trakt.tv/oauth/applications> |
 
-Keys are stored in `config.json` on your machine and never leave it except to call the service they belong to.
+Keys stay in `config.json` on your PC and are only sent to their respective service.
 
-## Build from source
+---
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) on Windows, and a `libmpv-2.dll` (x64) to run the player.
+## Build from Source
 
-```powershell
-git clone https://github.com/nomoron28/lumina.git
-cd lumina
-# put libmpv-2.dll in third_party\libmpv\  (see docs/development.md for where to get one)
-dotnet build -c Release
-dotnet run --project src/Lumina
-```
-
-Run the tests, or the full quality gate (build, design-token contrast check, tests, a real-input tour of the UI, performance budgets):
+To build and run from source, you need the [.NET 10 SDK](https://dotnet.microsoft.com/download) on Windows, `libmpv-2.dll` (x64), and optionally a Vosk English model (for offline voice commands):
 
 ```powershell
-dotnet test
-powershell -File scripts\gate.ps1 -SkipUi     # everything except the part that drives your mouse
+git clone https://github.com/prof-javad/NovaMedia.git
+cd NovaMedia
+
+# Place libmpv-2.dll in third_party\libmpv\
+# (Optional for voice control) Place extracted vosk-model-small-en-us-0.15 in third_party\vosk-model\
+dotnet build Lumina.sln -c Release
+dotnet run --project src/Lumina -c Release
 ```
 
-Build the installer and the portable zip: `powershell -File scripts\package.ps1 -NoKeys` (needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)). Details, project layout and conventions are in [docs/development.md](docs/development.md) and [docs/architecture.md](docs/architecture.md).
+Run tests:
 
-The Garet typeface Lumina is designed around is not in the repository (its licence does not allow redistributing the font files). Without it Lumina uses Segoe UI; to get the intended look, download Garet from [Spacetype](https://spacetype.co) and put `Garet-Book.ttf` and `Garet-Heavy.ttf` in `src/Lumina/Assets/Fonts/`.
+```powershell
+dotnet test tests\Lumina.Tests -c Release
+```
+
+Build the Windows installer & portable zip (requires [Inno Setup 6](https://jrsoftware.org/isinfo.php)):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -NoKeys
+```
+
+---
 
 ## Documentation
 
@@ -128,33 +155,29 @@ The Garet typeface Lumina is designed around is not in the repository (its licen
 |---|---|
 | [Getting started](docs/getting-started.md) | Install, first run, adding folders, keys |
 | [User guide](docs/user-guide.md) | The library, details pages, the player, subtitles, touch |
-| [Keyboard and mouse shortcuts](docs/shortcuts.md) | Every default key, and how to rebind |
-| [Settings reference](docs/settings.md) | What each settings page does |
+| [Keyboard and mouse shortcuts](docs/shortcuts.md) | Default shortcuts and rebinding |
+| [Settings reference](docs/settings.md) | Settings pages and options |
 | [Troubleshooting](docs/troubleshooting.md) | Stutter, blocked services, missing posters, SmartScreen |
-| [Architecture](docs/architecture.md) | How the app is put together |
-| [Development](docs/development.md) | Building, testing, the gate, packaging |
-| [Changelog](CHANGELOG.md) | What changed in each release |
-| [Roadmap](ROADMAP.md) | What is coming in the next releases |
-| [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) | |
+| [Architecture](docs/architecture.md) | Project layout and architecture |
+| [Development](docs/development.md) | Building, testing, and packaging |
+| [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) | Release history and upcoming work |
+| [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) | Community guidelines |
 
-## Support Lumina
+---
 
-Lumina is free and open source, made in spare time. If it makes your movie nights better, you can [buy me a coffee](https://buymeacoffee.com/nomoron28): it buys time for fixes and features, and for testing on more hardware. Starring the repository, reporting bugs and telling a friend help just as much.
+## Privacy
 
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-nomoron28-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/nomoron28)
+Nova Media contains **no accounts, no telemetry, and no crash reporting**. Network requests are made only when you configure or trigger them (TMDB, OMDb, OpenSubtitles, Subsource, Trakt, or the optional daily GitHub release check in **Settings → Advanced**).
 
-## Code signing policy
+## Credits & Licences
 
-Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/) (applied for; until it is approved, releases are unsigned).
+Nova Media is free and open-source software licensed under the **GNU General Public License v3.0 or later** ([LICENSE](LICENSE)), built on the Lumina codebase and powered by:
+- [mpv / libmpv](https://mpv.io/) & [FFmpeg](https://ffmpeg.org/)
+- [Vosk](https://alphacephei.com/vosk/) & [NAudio](https://github.com/naudio/NAudio)
+- [WPF-UI](https://github.com/lepoco/wpfui)
+- [Microsoft.Data.Sqlite](https://learn.microsoft.com/dotnet/standard/data/sqlite/)
+- [Inno Setup](https://jrsoftware.org/isinfo.php)
 
-- Only release builds made by this repository's [Release workflow](.github/workflows/release.yml) on GitHub Actions, from the public source on `main`, are signed. Builds made on a personal computer are never signed.
-- Committers and reviewers: [nomoron28](https://github.com/nomoron28). Approver of each signing request: [nomoron28](https://github.com/nomoron28). The account uses two-factor sign-in.
-- Every change reaches `main` through a pull request that must pass the `build-and-test` check.
+See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for full licence details.
 
-**Privacy:** Lumina does not send any information to other networked systems unless you set it up or ask for it: TMDB and OMDb for artwork, details and ratings, OpenSubtitles when you search for subtitles, Trakt if you connect it, and, once a day at most, the release feed on GitHub to see whether there is a newer version (Settings, Advanced turns this off). There is no account, no telemetry and no crash reporting. Details are in the [FAQ](docs/troubleshooting.md#faq).
-
-## Credits and licences
-
-Lumina is free software under the **GNU General Public License v3.0 or later** (see [LICENSE](LICENSE)). It stands on the work of others: [mpv / libmpv](https://mpv.io/), [FFmpeg](https://ffmpeg.org/), [WPF-UI](https://github.com/lepoco/wpfui), [Microsoft.Data.Sqlite](https://learn.microsoft.com/dotnet/standard/data/sqlite/), and [Inno Setup](https://jrsoftware.org/isinfo.php). The full list, with licences, is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-
-*This product uses the TMDB API but is not endorsed or certified by TMDB. Movie and TV information and images are provided by [TMDB](https://www.themoviedb.org/); ratings by [OMDb](https://www.omdbapi.com/). IMDb, Rotten Tomatoes, TMDB, Trakt, OpenSubtitles, VLC and other names and marks belong to their owners and are used only to identify those services. Lumina is not affiliated with any of them.*
+*This product uses the TMDB API but is not endorsed or certified by TMDB. Movie/TV metadata and images are provided by [TMDB](https://www.themoviedb.org/); ratings by [OMDb](https://www.omdbapi.com/). All third-party product names and marks belong to their respective owners.*
