@@ -3,7 +3,7 @@
 #   Lumina-<version>-portable.zip   unzip anywhere; keeps its data in a "data" folder beside the program
 #   SHA256SUMS.txt                  checksums for both
 #   latest.json                     the file the in-app update check reads (upload it next to the installer)
-param([string]$Version, [switch]$SkipPublish, [switch]$SkipInstaller, [switch]$NoKeys, [switch]$NoFonts)
+param([string]$Version, [switch]$SkipPublish, [switch]$SkipInstaller, [switch]$NoKeys, [switch]$NoFonts, [switch]$RequireVoiceModel)
 $ErrorActionPreference = "Stop"
 $repo = Split-Path $PSScriptRoot -Parent
 Set-Location $repo
@@ -22,6 +22,9 @@ if (-not $SkipPublish) {
 }
 foreach ($must in "Lumina.exe", "libmpv-2.dll", "mpv.conf", "input.conf", "scripts\lumina-osc.lua") {
     if (-not (Test-Path (Join-Path $pub $must))) { throw "the published folder is missing $must" }
+}
+if ($RequireVoiceModel -and -not (Test-Path (Join-Path $pub "voice-model\conf\mfcc.conf"))) {
+    throw "the published folder is missing voice-model\conf\mfcc.conf"
 }
 
 # --- portable zip ---
