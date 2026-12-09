@@ -30,23 +30,30 @@ public static class VoiceCommands
 
     public static readonly IReadOnlyList<AppAction> AppActions = new AppAction[]
     {
-        new("find-subtitles", "Find missing subtitles", "Nora Find Subtitles"),
-        new("rescan", "Rescan folders", "Nora Rescan"),
-        new("app-fullscreen", "Make Nova Media fullscreen", "Nora App Fullscreen"),
-        new("app-exit-fullscreen", "Exit Nova Media fullscreen", "Nora Exit Fullscreen"),
-        new("continue-watching", "Continue watching (play immediately)", "Nora Continue Watching"),
-        new("theme-light", "Switch theme to Light", "Nora Light"),
-        new("theme-dark", "Switch theme to Dark", "Nora Dark"),
-        new("theme-neon", "Switch theme to Neon Aurora", "Nora Neon"),
-        new("nav-home", "Go to Home", "Nora Go Home"),
-        new("nav-movies", "Open Movies", "Nora Open Movies"),
-        new("nav-shows", "Open TV shows", "Nora Open Shows"),
-        new("nav-settings", "Open Settings", "Nora Open Settings"),
-        new("show-app", "Show Nova Media window", "Nora Show App"),
-        new("minimize-app", "Minimize Nova Media", "Nora Minimize"),
-        new("play-random", "Play random unwatched title", "Nora Play Random"),
-        new("stop-playback", "Stop playback", "Nora Stop Playback"),
+        new("find-subtitles", "Find missing subtitles", "Nova Find Subtitles"),
+        new("rescan", "Rescan folders", "Nova Rescan"),
+        new("app-fullscreen", "Make Nova Media fullscreen", "Nova App Fullscreen"),
+        new("app-exit-fullscreen", "Exit Nova Media fullscreen", "Nova Exit Fullscreen"),
+        new("continue-watching", "Continue watching (play immediately)", "Nova Continue Watching"),
+        new("theme-light", "Switch theme to Light", "Nova Light"),
+        new("theme-dark", "Switch theme to Dark", "Nova Dark"),
+        new("theme-neon", "Switch theme to Neon Aurora", "Nova Neon"),
+        new("nav-home", "Go to Home", "Nova Go Home"),
+        new("nav-movies", "Open Movies", "Nova Open Movies"),
+        new("nav-shows", "Open TV shows", "Nova Open Shows"),
+        new("nav-settings", "Open Settings", "Nova Open Settings"),
+        new("show-app", "Show Nova Media window", "Nova Show App"),
+        new("minimize-app", "Minimize Nova Media", "Nova Minimize"),
+        new("play-random", "Play random unwatched title", "Nova Play Random"),
+        new("stop-playback", "Stop playback", "Nova Stop Playback"),
     };
+
+    static VoiceCommand MigrateWakeWord(VoiceCommand c)
+    {
+        if (string.Equals(c.Phrase, "Nora", StringComparison.OrdinalIgnoreCase)) return c with { Phrase = "Nova" };
+        if (c.Phrase.StartsWith("Nora ", StringComparison.OrdinalIgnoreCase)) return c with { Phrase = "Nova " + c.Phrase[5..] };
+        return c;
+    }
 
     public static IReadOnlyList<VoiceCommand> DefaultAppCommands =>
         AppActions.Select(a => new VoiceCommand(a.DefaultPhrase, VoiceActionKind.App, a.Id, true)).ToList();
@@ -61,7 +68,7 @@ public static class VoiceCommands
             if (saved is not { Count: > 0 }) return defaults;
             var byId = saved.Where(c => c.Kind == VoiceActionKind.App).ToDictionary(c => c.Target, StringComparer.OrdinalIgnoreCase);
             return AppActions.Select(a => byId.TryGetValue(a.Id, out var c)
-                ? c with { Kind = VoiceActionKind.App, Target = a.Id }
+                ? MigrateWakeWord(c with { Kind = VoiceActionKind.App, Target = a.Id })
                 : new VoiceCommand(a.DefaultPhrase, VoiceActionKind.App, a.Id, true)).ToList();
         }
         catch { return defaults; }
@@ -72,105 +79,105 @@ public static class VoiceCommands
 
     public static readonly IReadOnlyList<VoiceCommand> Defaults = ForPlayer("lumina");
 
-    /// <summary>Returns default "Nora ..." voice commands mapped to each supported player's standard hotkeys.</summary>
+    /// <summary>Returns default "Nova ..." voice commands mapped to each supported player's standard hotkeys.</summary>
     public static IReadOnlyList<VoiceCommand> ForPlayer(string? playerId) => (playerId ?? "").ToLowerInvariant() switch
     {
         "vlc" => new VoiceCommand[]
         {
-            new("Nora Pause", VoiceActionKind.Key, "SPACE", true),
-            new("Nora Play", VoiceActionKind.Key, "SPACE", true),
-            new("Nora Stop", VoiceActionKind.Key, "s", true),
-            new("Nora Mute", VoiceActionKind.Key, "m", true),
-            new("Nora Fullscreen", VoiceActionKind.Key, "f", true),
-            new("Nora Back", VoiceActionKind.Key, "ESC", true),
-            new("Nora Skip Forward", VoiceActionKind.Key, "Alt+RIGHT", true),
-            new("Nora Skip Back", VoiceActionKind.Key, "Alt+LEFT", true),
-            new("Nora Volume Up", VoiceActionKind.Key, "Ctrl+UP", true),
-            new("Nora Volume Down", VoiceActionKind.Key, "Ctrl+DOWN", true),
-            new("Nora Next", VoiceActionKind.Key, "n", true),
-            new("Nora Previous", VoiceActionKind.Key, "p", true),
-            new("Nora Subtitle", VoiceActionKind.Key, "v", true),
-            new("Nora Audio", VoiceActionKind.Key, "b", true),
+            new("Nova Pause", VoiceActionKind.Key, "SPACE", true),
+            new("Nova Play", VoiceActionKind.Key, "SPACE", true),
+            new("Nova Stop", VoiceActionKind.Key, "s", true),
+            new("Nova Mute", VoiceActionKind.Key, "m", true),
+            new("Nova Fullscreen", VoiceActionKind.Key, "f", true),
+            new("Nova Back", VoiceActionKind.Key, "ESC", true),
+            new("Nova Skip Forward", VoiceActionKind.Key, "Alt+RIGHT", true),
+            new("Nova Skip Back", VoiceActionKind.Key, "Alt+LEFT", true),
+            new("Nova Volume Up", VoiceActionKind.Key, "Ctrl+UP", true),
+            new("Nova Volume Down", VoiceActionKind.Key, "Ctrl+DOWN", true),
+            new("Nova Next", VoiceActionKind.Key, "n", true),
+            new("Nova Previous", VoiceActionKind.Key, "p", true),
+            new("Nova Subtitle", VoiceActionKind.Key, "v", true),
+            new("Nova Audio", VoiceActionKind.Key, "b", true),
         },
         "mpc-hc" or "mpc-be" => new VoiceCommand[]
         {
-            new("Nora Pause", VoiceActionKind.Key, "SPACE", true),
-            new("Nora Play", VoiceActionKind.Key, "SPACE", true),
-            new("Nora Mute", VoiceActionKind.Key, "Ctrl+m", true),
-            new("Nora Fullscreen", VoiceActionKind.Key, "Alt+ENTER", true),
-            new("Nora Back", VoiceActionKind.Key, "ESC", true),
-            new("Nora Skip Forward", VoiceActionKind.Key, "RIGHT", true),
-            new("Nora Skip Back", VoiceActionKind.Key, "LEFT", true),
-            new("Nora Volume Up", VoiceActionKind.Key, "UP", true),
-            new("Nora Volume Down", VoiceActionKind.Key, "DOWN", true),
-            new("Nora Next", VoiceActionKind.Key, "Ctrl+PGDWN", true),
-            new("Nora Previous", VoiceActionKind.Key, "Ctrl+PGUP", true),
-            new("Nora Subtitle", VoiceActionKind.Key, "s", true),
-            new("Nora Audio", VoiceActionKind.Key, "a", true),
-            new("Nora Stop", VoiceActionKind.Key, "Alt+x", true),
+            new("Nova Pause", VoiceActionKind.Key, "SPACE", true),
+            new("Nova Play", VoiceActionKind.Key, "SPACE", true),
+            new("Nova Mute", VoiceActionKind.Key, "Ctrl+m", true),
+            new("Nova Fullscreen", VoiceActionKind.Key, "Alt+ENTER", true),
+            new("Nova Back", VoiceActionKind.Key, "ESC", true),
+            new("Nova Skip Forward", VoiceActionKind.Key, "RIGHT", true),
+            new("Nova Skip Back", VoiceActionKind.Key, "LEFT", true),
+            new("Nova Volume Up", VoiceActionKind.Key, "UP", true),
+            new("Nova Volume Down", VoiceActionKind.Key, "DOWN", true),
+            new("Nova Next", VoiceActionKind.Key, "Ctrl+PGDWN", true),
+            new("Nova Previous", VoiceActionKind.Key, "Ctrl+PGUP", true),
+            new("Nova Subtitle", VoiceActionKind.Key, "s", true),
+            new("Nova Audio", VoiceActionKind.Key, "a", true),
+            new("Nova Stop", VoiceActionKind.Key, "Alt+x", true),
         },
         "potplayer" => new VoiceCommand[]
         {
-            new("Nora Pause", VoiceActionKind.Key, "SPACE", true),
-            new("Nora Play", VoiceActionKind.Key, "SPACE", true),
-            new("Nora Mute", VoiceActionKind.Key, "m", true),
-            new("Nora Fullscreen", VoiceActionKind.Key, "Alt+ENTER", true),
-            new("Nora Back", VoiceActionKind.Key, "ESC", true),
-            new("Nora Skip Forward", VoiceActionKind.Key, "RIGHT", true),
-            new("Nora Skip Back", VoiceActionKind.Key, "LEFT", true),
-            new("Nora Volume Up", VoiceActionKind.Key, "UP", true),
-            new("Nora Volume Down", VoiceActionKind.Key, "DOWN", true),
-            new("Nora Next", VoiceActionKind.Key, "PGDWN", true),
-            new("Nora Previous", VoiceActionKind.Key, "PGUP", true),
-            new("Nora Subtitle", VoiceActionKind.Key, "l", true),
-            new("Nora Audio", VoiceActionKind.Key, "a", true),
-            new("Nora Stop", VoiceActionKind.Key, "F4", true),
+            new("Nova Pause", VoiceActionKind.Key, "SPACE", true),
+            new("Nova Play", VoiceActionKind.Key, "SPACE", true),
+            new("Nova Mute", VoiceActionKind.Key, "m", true),
+            new("Nova Fullscreen", VoiceActionKind.Key, "Alt+ENTER", true),
+            new("Nova Back", VoiceActionKind.Key, "ESC", true),
+            new("Nova Skip Forward", VoiceActionKind.Key, "RIGHT", true),
+            new("Nova Skip Back", VoiceActionKind.Key, "LEFT", true),
+            new("Nova Volume Up", VoiceActionKind.Key, "UP", true),
+            new("Nova Volume Down", VoiceActionKind.Key, "DOWN", true),
+            new("Nova Next", VoiceActionKind.Key, "PGDWN", true),
+            new("Nova Previous", VoiceActionKind.Key, "PGUP", true),
+            new("Nova Subtitle", VoiceActionKind.Key, "l", true),
+            new("Nova Audio", VoiceActionKind.Key, "a", true),
+            new("Nova Stop", VoiceActionKind.Key, "F4", true),
         },
         "mpv" or "mpvnet" => new VoiceCommand[]
         {
-            new("Nora Pause", VoiceActionKind.Key, "SPACE", true),
-            new("Nora Play", VoiceActionKind.Key, "SPACE", true),
-            new("Nora Mute", VoiceActionKind.Key, "m", true),
-            new("Nora Fullscreen", VoiceActionKind.Key, "f", true),
-            new("Nora Back", VoiceActionKind.Key, "ESC", true),
-            new("Nora Skip Forward", VoiceActionKind.Key, "RIGHT", true),
-            new("Nora Skip Back", VoiceActionKind.Key, "LEFT", true),
-            new("Nora Volume Up", VoiceActionKind.Key, "0", true),
-            new("Nora Volume Down", VoiceActionKind.Key, "9", true),
-            new("Nora Next", VoiceActionKind.Key, "Shift+.", true),
-            new("Nora Previous", VoiceActionKind.Key, "Shift+,", true),
-            new("Nora Subtitle", VoiceActionKind.Key, "j", true),
-            new("Nora Audio", VoiceActionKind.Key, "SHARP", true),
-            new("Nora Stop", VoiceActionKind.Key, "q", true),
+            new("Nova Pause", VoiceActionKind.Key, "SPACE", true),
+            new("Nova Play", VoiceActionKind.Key, "SPACE", true),
+            new("Nova Mute", VoiceActionKind.Key, "m", true),
+            new("Nova Fullscreen", VoiceActionKind.Key, "f", true),
+            new("Nova Back", VoiceActionKind.Key, "ESC", true),
+            new("Nova Skip Forward", VoiceActionKind.Key, "RIGHT", true),
+            new("Nova Skip Back", VoiceActionKind.Key, "LEFT", true),
+            new("Nova Volume Up", VoiceActionKind.Key, "0", true),
+            new("Nova Volume Down", VoiceActionKind.Key, "9", true),
+            new("Nova Next", VoiceActionKind.Key, "Shift+.", true),
+            new("Nova Previous", VoiceActionKind.Key, "Shift+,", true),
+            new("Nova Subtitle", VoiceActionKind.Key, "j", true),
+            new("Nova Audio", VoiceActionKind.Key, "SHARP", true),
+            new("Nova Stop", VoiceActionKind.Key, "q", true),
         },
         "custom" => new VoiceCommand[]
         {
-            new("Nora Pause", VoiceActionKind.Key, "SPACE", true),
-            new("Nora Play", VoiceActionKind.Key, "SPACE", true),
-            new("Nora Mute", VoiceActionKind.Key, "m", true),
-            new("Nora Fullscreen", VoiceActionKind.Key, "f", true),
-            new("Nora Back", VoiceActionKind.Key, "ESC", true),
-            new("Nora Skip Forward", VoiceActionKind.Key, "RIGHT", true),
-            new("Nora Skip Back", VoiceActionKind.Key, "LEFT", true),
-            new("Nora Volume Up", VoiceActionKind.Key, "UP", true),
-            new("Nora Volume Down", VoiceActionKind.Key, "DOWN", true),
+            new("Nova Pause", VoiceActionKind.Key, "SPACE", true),
+            new("Nova Play", VoiceActionKind.Key, "SPACE", true),
+            new("Nova Mute", VoiceActionKind.Key, "m", true),
+            new("Nova Fullscreen", VoiceActionKind.Key, "f", true),
+            new("Nova Back", VoiceActionKind.Key, "ESC", true),
+            new("Nova Skip Forward", VoiceActionKind.Key, "RIGHT", true),
+            new("Nova Skip Back", VoiceActionKind.Key, "LEFT", true),
+            new("Nova Volume Up", VoiceActionKind.Key, "UP", true),
+            new("Nova Volume Down", VoiceActionKind.Key, "DOWN", true),
         },
         _ => new VoiceCommand[]
         {
-            new("Nora Pause", VoiceActionKind.Key, "SPACE", true),
-            new("Nora Play", VoiceActionKind.Key, "SPACE", true),
-            new("Nora Mute", VoiceActionKind.Key, "m", true),
-            new("Nora Fullscreen", VoiceActionKind.Key, "f", true),
-            new("Nora Back", VoiceActionKind.Key, "ESC", true),
-            new("Nora Skip Forward", VoiceActionKind.Key, "RIGHT", true),
-            new("Nora Skip Back", VoiceActionKind.Key, "LEFT", true),
-            new("Nora Volume Up", VoiceActionKind.Key, "UP", true),
-            new("Nora Volume Down", VoiceActionKind.Key, "DOWN", true),
-            new("Nora Next", VoiceActionKind.Key, "N", true),
-            new("Nora Previous", VoiceActionKind.Key, "P", true),
-            new("Nora Subtitle", VoiceActionKind.Key, "v", true),
-            new("Nora Audio", VoiceActionKind.Key, "b", true),
-            new("Nora Stop", VoiceActionKind.Key, "q", true),
+            new("Nova Pause", VoiceActionKind.Key, "SPACE", true),
+            new("Nova Play", VoiceActionKind.Key, "SPACE", true),
+            new("Nova Mute", VoiceActionKind.Key, "m", true),
+            new("Nova Fullscreen", VoiceActionKind.Key, "f", true),
+            new("Nova Back", VoiceActionKind.Key, "ESC", true),
+            new("Nova Skip Forward", VoiceActionKind.Key, "RIGHT", true),
+            new("Nova Skip Back", VoiceActionKind.Key, "LEFT", true),
+            new("Nova Volume Up", VoiceActionKind.Key, "UP", true),
+            new("Nova Volume Down", VoiceActionKind.Key, "DOWN", true),
+            new("Nova Next", VoiceActionKind.Key, "N", true),
+            new("Nova Previous", VoiceActionKind.Key, "P", true),
+            new("Nova Subtitle", VoiceActionKind.Key, "v", true),
+            new("Nova Audio", VoiceActionKind.Key, "b", true),
+            new("Nova Stop", VoiceActionKind.Key, "q", true),
         },
     };
 
@@ -180,7 +187,7 @@ public static class VoiceCommands
         try
         {
             var list = JsonSerializer.Deserialize<List<VoiceCommand>>(json, JsonOpts);
-            return list is { Count: > 0 } ? list : Defaults.ToList();
+            return list is { Count: > 0 } ? list.Select(MigrateWakeWord).ToList() : Defaults.ToList();
         }
         catch { return Defaults.ToList(); }
     }

@@ -4384,9 +4384,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
                 edit.Click += (_, _) =>
                 {
-                    var phrase = ConfirmDialog.Prompt(this, actLabel, "Spoken command phrase (start with Nora):", "Save", "Nora ...", c.Phrase);
+                    var phrase = ConfirmDialog.Prompt(this, actLabel, "Spoken command phrase (start with Nova):", "Save", "Nova ...", c.Phrase);
                     if (phrase == null) return;
-                    if (!phrase.StartsWith("Nora ", StringComparison.OrdinalIgnoreCase)) phrase = "Nora " + phrase;
+                    if (!phrase.StartsWith("Nova ", StringComparison.OrdinalIgnoreCase)) phrase = "Nova " + phrase;
                     cmds[idx] = c with { Phrase = phrase };
                     SaveAndRefresh();
                     Build();
@@ -4404,7 +4404,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var phraseBox = new TextBox
         {
             Style = (Style)FindResource("Lumina.Input"),
-            Tag = "Spoken phrase (e.g. Nora Pause)",
+            Tag = "Spoken phrase (e.g. Nova Pause)",
             Text = existing?.Phrase ?? "",
         };
         var kindBox = new ComboBox { Margin = new Thickness(0, 12, 0, 0) };

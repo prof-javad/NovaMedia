@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path $PSScriptRoot -Parent
 $art = Join-Path $repo "artifacts"
 $fx = Join-Path $repo "scratch\fixtures"
-$appId = "{B6D1F5E2-6C1B-4B7D-9E64-6A1E5C0E5F10}_is1"
+$appId = "{8C4E9B21-3A6F-4D8E-9C12-5F7B4E2A9D30}_is1"
 $uninstKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$appId"
 
 $v1 = (Get-ChildItem $art -Filter "NovaMedia-*-win-x64-setup.exe" | Sort-Object Name | Select-Object -First 1)
@@ -121,15 +121,16 @@ try {
     $zip = Get-ChildItem $art -Filter "NovaMedia-$ver1-win-x64-portable.zip" | Select-Object -First 1
     $pdir = Join-Path $tmp "portable"
     Expand-Archive $zip.FullName $pdir
-    CheckTrue "zip holds the program, libmpv and the portable marker" ((Test-Path "$pdir\NovaMedia.exe") -and (Test-Path "$pdir\libmpv-2.dll") -and (Test-Path "$pdir\portable.txt"))
+    $proot = Join-Path $pdir "Nova Media"
+    CheckTrue "zip holds the program, libmpv and the portable marker" ((Test-Path "$proot\NovaMedia.exe") -and (Test-Path "$proot\libmpv-2.dll") -and (Test-Path "$proot\portable.txt"))
     # run it with NO data overrides: portable mode must keep everything beside the program
     foreach ($k in "LUMINA_DB", "LUMINA_ART", "LUMINA_CONFIG", "LUMINA_LOG", "LUMINA_SUBS", "LUMINA_INSTANCE", "LUMINA_PAGE", "LUMINA_SEED_ROOT") { Remove-Item "Env:\$k" -ErrorAction SilentlyContinue }
     $env:LUMINA_INSTANCE = "portable-" + [guid]::NewGuid().ToString("N").Substring(0, 6)
-    $pp = Start-Process "$pdir\NovaMedia.exe" -PassThru
+    $pp = Start-Process "$proot\NovaMedia.exe" -PassThru
     Start-Sleep -Seconds 4
-    $logs = Get-ChildItem "$pdir\data\logs" -Filter *.log -ErrorAction SilentlyContinue
+    $logs = Get-ChildItem "$proot\data\logs" -Filter *.log -ErrorAction SilentlyContinue
     CheckTrue "portable run wrote its log inside data\logs" ($logs -and (Get-Content $logs[0].FullName -Raw) -match "Lumina started")
-    CheckTrue "and its database inside data" (Test-Path "$pdir\data\lumina.db")
+    CheckTrue "and its database inside data" (Test-Path "$proot\data\lumina.db")
     if (-not $pp.HasExited) { Stop-Process $pp -Force }
 } finally {
     Get-Process NovaMedia -ErrorAction SilentlyContinue | Stop-Process -Force

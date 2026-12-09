@@ -47,7 +47,7 @@ PackageVersion: $Version
 InstallerType: inno
 Scope: user
 UpgradeBehavior: install
-ProductCode: '{B6D1F5E2-6C1B-4B7D-9E64-6A1E5C0E5F10}_is1'
+ProductCode: '{8C4E9B21-3A6F-4D8E-9C12-5F7B4E2A9D30}_is1'
 Installers:
 - Architecture: x64
   InstallerUrl: $base/$setup
@@ -89,6 +89,7 @@ $scoop = [ordered]@{
     homepage    = "https://github.com/$repo"
     license     = 'GPL-3.0-or-later'
     architecture = [ordered]@{ '64bit' = [ordered]@{ url = "$base/$zip"; hash = $sums[$zip].ToLower() } }
+    extract_dir = 'Nova Media'
     bin         = 'NovaMedia.exe'
     shortcuts   = @(, @('NovaMedia.exe', 'Nova Media'))
     persist     = 'data'

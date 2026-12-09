@@ -290,7 +290,7 @@ public partial class WelcomeWindow : Window
         var panel = new StackPanel();
         var playerLabel = VoiceCommands.Players.FirstOrDefault(p => string.Equals(p.Id, _selectedPlayer, StringComparison.OrdinalIgnoreCase))?.Label ?? "Nova Media";
         panel.Children.Add(StepHeader(
-            "Offline Voice Control (Nora)",
+            "Offline Voice Control (Nova)",
             "100% offline speech recognition on your PC. It stays completely off unless you enable it below."));
 
         // Master enable toggle

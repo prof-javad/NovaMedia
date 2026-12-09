@@ -30,13 +30,14 @@ if ($RequireVoiceModel -and -not (Test-Path (Join-Path $pub "voice-model\conf\mf
 # --- portable zip ---
 $zip = Join-Path $art "NovaMedia-$Version-win-x64-portable.zip"
 if (Test-Path $zip) { Remove-Item $zip }
-$stage = Join-Path $art "portable-stage"
-if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+$stageRoot = Join-Path $art "portable-stage"
+if (Test-Path $stageRoot) { Remove-Item $stageRoot -Recurse -Force }
+$stage = Join-Path $stageRoot "Nova Media"
 Copy-Item $pub $stage -Recurse
 Set-Content (Join-Path $stage "portable.txt") "Nova Media is running in portable mode: settings, library and logs are kept in the data folder next to NovaMedia.exe.`r`nDelete this file to use your Windows user profile instead." -Encoding ascii
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
-Remove-Item $stage -Recurse -Force
+[IO.Compression.ZipFile]::CreateFromDirectory($stageRoot, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
+Remove-Item $stageRoot -Recurse -Force
 
 # --- installer ---
 $setup = Join-Path $art "NovaMedia-$Version-win-x64-setup.exe"

@@ -1,4 +1,4 @@
-; Lumina installer. Per-user: no administrator rights, installs to %LOCALAPPDATA%\Programs\Lumina.
+; Nova Media installer. Per-user: no administrator rights, installs to %LOCALAPPDATA%\Programs\Nova Media.
 ; Build with scripts\package.ps1 (it publishes first and passes the version in).
 
 #ifndef AppVersion
@@ -8,7 +8,7 @@
   #define SourceDir "..\artifacts\publish"
 #endif
 
-#define AppId "{B6D1F5E2-6C1B-4B7D-9E64-6A1E5C0E5F10}"
+#define AppId "{8C4E9B21-3A6F-4D8E-9C12-5F7B4E2A9D30}"
 
 [Setup]
 AppId={{#AppId}
@@ -17,6 +17,7 @@ AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}
 AppPublisher=Nova Media
 DefaultDirName={autopf}\Nova Media
+DisableDirPage=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
