@@ -1,8 +1,23 @@
 # Changelog
 
-All notable changes to Lumina are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+All notable changes to **Nova Media** (formerly Lumina) are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-09
+
+### Added
+- **Nova Media rebrand & packaging**: Renamed application identity, executable (`NovaMedia.exe`), Windows installer (`NovaMedia-1.0.0-win-x64-setup.exe`, per-user `%LOCALAPPDATA%\Programs\Nova Media` with selectable install path), and portable archive (`NovaMedia-1.0.0-win-x64-portable.zip` extracting cleanly into `Nova Media\`).
+- **Neon Aurora theme**: Cosmic midnight-indigo theme with cyan/violet aurora accents alongside Dark, Light, and Match Windows.
+- **100% Offline Voice Control (`Nova ...`)**: Powered by Vosk + NAudio (zero cloud dependency) with Push-to-Talk and Open (RMS energy-gated) modes, microphone selector, player hotkeys for Nova Media, VLC, MPC-HC/BE, PotPlayer, mpv, mpv.net, and global App Control commands (`Nova Find Subtitles`, `Nova Rescan`, `Nova App Fullscreen`, `Nova Continue Watching`, `Nova Light/Dark/Neon`, navigation, and playback controls) with Toast notifications.
+- **5-step Quick Setup wizard**: Non-modal setup accessible anytime from the sidebar (`Quick Setup`), covering Library, Player, Voice, Keys & Subtitles, and Theme.
+- **Subsource subtitle provider**: Added Subsource alongside OpenSubtitles, with subtitle source and language selection in Quick Setup and Settings.
+- **Smart external player detection & fallback**: Auto-detects installed external players across App Paths, Program Files, `PATH`, and Uninstall registry; lets you browse for an `.exe` in Quick Setup or on playback failure (or fall back to the built-in player).
+- **Full Keyboard & D-Pad navigation**: Spatial navigation across Home, Library, Details, Settings, and modal dialogs with automatic cursor hiding.
+
+### Fixed
+- True borderless fullscreen startup over the Windows taskbar (preventing `WindowChrome` clamping to `WorkArea` and preserving `Topmost` when owned dialogs open).
+- Synthetic initial mouse-move handling so keyboard focus mode stays intact when opening the main window or modal dialogs.
 
 ## [0.4.0] - 2026-11-29
 
@@ -91,6 +106,7 @@ All notable changes to Lumina are listed here. The format follows [Keep a Change
 - Per-user installer and portable zip; file associations, jump list, taskbar progress, media keys, tray, start with Windows, single instance, an auto-hide taskbar that can be revealed in fullscreen.
 - Update check against a release feed (off by default), verified with a checksum.
 
+[1.0.0]: https://github.com/prof-javad/NovaMedia/releases/tag/v1.0.0
 [0.4.0]: https://github.com/nomoron28/lumina/releases/tag/v0.4.0
 [0.3.0]: https://github.com/nomoron28/lumina/releases/tag/v0.3.0
 [0.2.0]: https://github.com/nomoron28/lumina/releases/tag/v0.2.0

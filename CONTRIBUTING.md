@@ -1,12 +1,12 @@
-# Contributing to Lumina
+# Contributing to Nova Media
 
 Thank you for helping. Bug reports, ideas, documentation fixes and code are all welcome.
 
 ## Reporting a bug
 
-Open an [issue](https://github.com/nomoron28/lumina/issues/new/choose) and include:
+Open an [issue](https://github.com/prof-javad/NovaMedia/issues/new/choose) and include:
 
-- your Windows version and Lumina version (**Settings, Advanced, About Lumina**),
+- your Windows version and Nova Media version (**Settings, Advanced, About Nova Media**),
 - what you did, what you expected and what happened,
 - for playback problems: the file's format (**Playback panel, Media information**) and, if you can, the statistics from pressing `i` during playback,
 - the newest file from the log folder (**Settings, Advanced, Log files**), with anything private removed.
