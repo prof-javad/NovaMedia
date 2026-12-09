@@ -17,7 +17,7 @@ catch { Remove-Item $tmp -Recurse -Force; throw }
 $sums = @{}
 foreach ($line in Get-Content (Join-Path $tmp 'SHA256SUMS.txt')) { if ($line -match '^([0-9a-fA-F]{64})\s+\*?(\S+)$') { $sums[$Matches[2]] = $Matches[1].ToUpper() } }
 Remove-Item $tmp -Recurse -Force
-$setup = "Lumina-$Version-setup.exe"; $zip = "Lumina-$Version-portable.zip"
+$setup = "NovaMedia-$Version-win-x64-setup.exe"; $zip = "NovaMedia-$Version-win-x64-portable.zip"
 if (-not $sums[$setup] -or -not $sums[$zip]) { throw "SHA256SUMS.txt does not list $setup and $zip" }
 
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -89,12 +89,12 @@ $scoop = [ordered]@{
     homepage    = "https://github.com/$repo"
     license     = 'GPL-3.0-or-later'
     architecture = [ordered]@{ '64bit' = [ordered]@{ url = "$base/$zip"; hash = $sums[$zip].ToLower() } }
-    bin         = 'Lumina.exe'
-    shortcuts   = @(, @('Lumina.exe', 'Lumina'))
+    bin         = 'NovaMedia.exe'
+    shortcuts   = @(, @('NovaMedia.exe', 'Nova Media'))
     persist     = 'data'
     checkver    = 'github'
     autoupdate  = [ordered]@{
-        architecture = [ordered]@{ '64bit' = [ordered]@{ url = "https://github.com/$repo/releases/download/v`$version/Lumina-`$version-portable.zip" } }
+        architecture = [ordered]@{ '64bit' = [ordered]@{ url = "https://github.com/$repo/releases/download/v`$version/NovaMedia-`$version-win-x64-portable.zip" } }
         hash = [ordered]@{ url = "https://github.com/$repo/releases/download/v`$version/SHA256SUMS.txt" }
     }
 }

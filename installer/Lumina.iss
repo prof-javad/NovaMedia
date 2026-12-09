@@ -12,16 +12,16 @@
 
 [Setup]
 AppId={{#AppId}
-AppName=Lumina
+AppName=Nova Media
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}
-AppPublisher=Lumina
-DefaultDirName={autopf}\Lumina
+AppPublisher=Nova Media
+DefaultDirName={autopf}\Nova Media
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\artifacts
-OutputBaseFilename=Lumina-{#AppVersion}-setup
+OutputBaseFilename=NovaMedia-{#AppVersion}-win-x64-setup
 Compression=lzma2/max
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
@@ -29,29 +29,29 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 CloseApplications=yes
 RestartApplications=no
-UninstallDisplayIcon={app}\Lumina.exe
-UninstallDisplayName=Lumina
+UninstallDisplayIcon={app}\NovaMedia.exe
+UninstallDisplayName=Nova Media
 WizardStyle=modern
 SetupIconFile=..\assets\brand\app-icon\lumina.ico
 SetupLogging=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
-Name: "assoc"; Description: "Show Lumina in the Open with list for video files"
+Name: "assoc"; Description: "Show Nova Media in the Open with list for video files"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Lumina"; Filename: "{app}\Lumina.exe"
-Name: "{autodesktop}\Lumina"; Filename: "{app}\Lumina.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Nova Media"; Filename: "{app}\NovaMedia.exe"
+Name: "{autodesktop}\Nova Media"; Filename: "{app}\NovaMedia.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Lumina.exe"; Parameters: "--register-types"; Tasks: assoc; Flags: runhidden waituntilterminated
-Filename: "{app}\Lumina.exe"; Description: "Start Lumina"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\NovaMedia.exe"; Parameters: "--register-types"; Tasks: assoc; Flags: runhidden waituntilterminated
+Filename: "{app}\NovaMedia.exe"; Description: "Start Nova Media"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-Filename: "{app}\Lumina.exe"; Parameters: "--unregister-types"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterTypes"
+Filename: "{app}\NovaMedia.exe"; Parameters: "--unregister-types"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterTypes"
 
 [Code]
 var
@@ -118,7 +118,7 @@ begin
   if (Have <> '') and (CompareVersions(Have, '{#AppVersion}') > 0) then
   begin
     if not WizardSilent then
-      MsgBox('Lumina ' + Have + ' is already installed. This installer is for the older version {#AppVersion}, so it will not replace it.', mbInformation, MB_OK);
+      MsgBox('Nova Media ' + Have + ' is already installed. This installer is for the older version {#AppVersion}, so it will not replace it.', mbInformation, MB_OK);
     Result := False;
   end;
 end;
@@ -129,8 +129,8 @@ begin
   Result := True;
   PurgeData := ExpandConstant('{param:PURGE|0}') = '1';
   if (not PurgeData) and (not UninstallSilent) then
-    PurgeData := MsgBox('Also delete your Lumina settings, library, watch history and saved logins?' + #13#10 + #13#10 +
-      'Choose No to keep them in case you install Lumina again.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+    PurgeData := MsgBox('Also delete your Nova Media settings, library, watch history and saved logins?' + #13#10 + #13#10 +
+      'Choose No to keep them in case you install Nova Media again.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -142,7 +142,7 @@ begin
   begin
     // logins live in Windows Credential Manager, so the program has to remove them while it is still on disk
     if PurgeData then
-      Exec(ExpandConstant('{app}\Lumina.exe'), '--forget-logins', '', SW_HIDE, ewWaitUntilTerminated, Code);
+      Exec(ExpandConstant('{app}\NovaMedia.exe'), '--forget-logins', '', SW_HIDE, ewWaitUntilTerminated, Code);
   end;
   if (CurUninstallStep = usPostUninstall) and PurgeData then
   begin

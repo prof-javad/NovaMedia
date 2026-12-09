@@ -4,7 +4,7 @@
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
 $script:fails = New-Object System.Collections.Generic.List[string]
 $script:passes = 0
-$Exe = Join-Path (Split-Path $PSScriptRoot -Parent) "src\Lumina\bin\Debug\net10.0-windows\Lumina.exe"
+$Exe = Join-Path (Split-Path $PSScriptRoot -Parent) "src\Lumina\bin\Debug\net10.0-windows\NovaMedia.exe"
 
 function Check($name, $actual, $expected) {
     if ("$actual" -eq "$expected") { $script:passes++; Write-Host "  ok   $name" }

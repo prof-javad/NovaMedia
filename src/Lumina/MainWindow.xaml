@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:app="clr-namespace:Lumina"
-        Title="Nova Media" Icon="pack://application:,,,/Lumina;component/Assets/Brand/lumina.ico" Width="1366" Height="820" MinWidth="1000" MinHeight="640" AllowDrop="True"
+        Title="Nova Media" Icon="pack://application:,,,/NovaMedia;component/Assets/Brand/lumina.ico" Width="1366" Height="820" MinWidth="1000" MinHeight="640" AllowDrop="True"
         Background="{DynamicResource Lumina.Brush.Bg}" FontFamily="{StaticResource Lumina.Font.Text}" WindowBackdropType="None" ExtendsContentIntoTitleBar="True"
         WindowStartupLocation="CenterScreen" Drop="OnDrop">
 

@@ -428,7 +428,7 @@ function Part-Assoc {
         Click-Element $app "Show Lumina in Open with"
         Start-Sleep -Milliseconds 600
         $cmd = (Get-ItemProperty "HKCU:\$branch\Classes\Lumina.Video\shell\open\command" -ErrorAction SilentlyContinue).'(default)'
-        CheckTrue "Add writes the open command for this exe" ($cmd -and $cmd -like "*Lumina.exe*--*%1*")
+        CheckTrue "Add writes the open command for this exe" ($cmd -and $cmd -like "*NovaMedia.exe*--*%1*")
         $mkv = Get-Item "HKCU:\$branch\Classes\.mkv\OpenWithProgids" -ErrorAction SilentlyContinue
         CheckTrue "Add lists Lumina under .mkv Open with" ($mkv -and ($mkv.GetValueNames() -contains "Lumina.Video"))
         CheckTrue "Add registers for Default apps" ((Get-ItemProperty "HKCU:\$branch\Software\RegisteredApplications" -ErrorAction SilentlyContinue).Lumina)
@@ -844,11 +844,11 @@ function Part-Updates {
     $feedDir = Join-Path $fx "feed"
     New-Item -ItemType Directory -Force $feedDir | Out-Null
     $bytes = New-Object byte[] 200000; (New-Object Random 7).NextBytes($bytes)
-    [IO.File]::WriteAllBytes("$feedDir\Lumina-9.9.9-setup.exe", $bytes)
-    $sha = (Get-FileHash "$feedDir\Lumina-9.9.9-setup.exe" -Algorithm SHA256).Hash.ToLower()
-    $good = @{ version = "9.9.9"; file = "Lumina-9.9.9-setup.exe"; sha256 = $sha; size = $bytes.Length; notes = "Faster startup and a calmer library." } | ConvertTo-Json
-    $bad = @{ version = "9.9.9"; file = "Lumina-9.9.9-setup.exe"; sha256 = ("0" * 64); size = $bytes.Length; notes = "" } | ConvertTo-Json
-    $same = @{ version = "0.1.0"; file = "Lumina-9.9.9-setup.exe"; sha256 = $sha; size = $bytes.Length } | ConvertTo-Json
+    [IO.File]::WriteAllBytes("$feedDir\NovaMedia-9.9.9-win-x64-setup.exe", $bytes)
+    $sha = (Get-FileHash "$feedDir\NovaMedia-9.9.9-win-x64-setup.exe" -Algorithm SHA256).Hash.ToLower()
+    $good = @{ version = "9.9.9"; file = "NovaMedia-9.9.9-win-x64-setup.exe"; sha256 = $sha; size = $bytes.Length; notes = "Faster startup and a calmer library." } | ConvertTo-Json
+    $bad = @{ version = "9.9.9"; file = "NovaMedia-9.9.9-win-x64-setup.exe"; sha256 = ("0" * 64); size = $bytes.Length; notes = "" } | ConvertTo-Json
+    $same = @{ version = "0.1.0"; file = "NovaMedia-9.9.9-win-x64-setup.exe"; sha256 = $sha; size = $bytes.Length } | ConvertTo-Json
     Set-Content "$feedDir\good.json" $good -Encoding utf8; Set-Content "$feedDir\bad.json" $bad -Encoding utf8; Set-Content "$feedDir\same.json" $same -Encoding utf8
     $py = Start-Process python -ArgumentList "`"$PSScriptRoot\fake-server.py`" $port `"$fx`"" -PassThru -WindowStyle Hidden
     $dl = Join-Path $env:TEMP "LuminaUpdate"
@@ -867,8 +867,8 @@ function Part-Updates {
 
             Click-Element $app "Advanced"
             Click-Element $app "Check for updates now"
-            CheckTrue "a newer version is announced" (Find-Element $app "Lumina 9.9.9 is available" 5000 -Text)
-            CheckTrue "with the notes from the feed" (Find-Element $app "You have $appVersion. Lumina downloads it, checks it against its checksum, then closes and installs it.`r`n`r`nFaster startup and a calmer library." 2000 -Text)
+            CheckTrue "a newer version is announced" (Find-Element $app "Nova Media 9.9.9 is available" 5000 -Text)
+            CheckTrue "with the notes from the feed" (Find-Element $app "You have $appVersion. Nova Media downloads it, checks it against its checksum, then closes and installs it.`r`n`r`nFaster startup and a calmer library." 2000 -Text)
             Click-Element $app "Cancel"
             Start-Sleep -Milliseconds 500
             Check "cancelling downloads nothing" (Test-Path $dl) $false
@@ -878,7 +878,7 @@ function Part-Updates {
             Click-Element $app "Download and install"
             CheckTrue "the verified download is reported" (Find-Element $app "Update ready" 15000 -Text)
             Click-Element $app "OK"
-            $got = Get-ChildItem $dl -Filter "Lumina-9.9.9-setup.exe" -ErrorAction SilentlyContinue
+            $got = Get-ChildItem $dl -Filter "NovaMedia-9.9.9-win-x64-setup.exe" -ErrorAction SilentlyContinue
             CheckTrue "the file is in the temp folder" ($null -ne $got)
             Check "and is byte-for-byte what the feed promised" ((Get-FileHash $got.FullName -Algorithm SHA256).Hash.ToLower()) $sha
             Check "no half-downloaded file is left" @(Get-ChildItem $dl -Filter *.part -ErrorAction SilentlyContinue).Count 0

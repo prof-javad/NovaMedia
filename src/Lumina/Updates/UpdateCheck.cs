@@ -82,7 +82,7 @@ public static class UpdateCheck
         if (!IsAcceptable(info.Download)) throw new UpdateException("The installer must be offered over https.");
         Directory.CreateDirectory(folder);
         var name = Path.GetFileName(info.Download.LocalPath);
-        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) name = $"Lumina-{info.Version}-setup.exe";
+        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) name = $"NovaMedia-{info.Version}-win-x64-setup.exe";
         var final = Path.Combine(folder, name);
         var part = final + ".part";
         using var client = handler == null ? new HttpClient { Timeout = Timeout.InfiniteTimeSpan } : new HttpClient(handler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
