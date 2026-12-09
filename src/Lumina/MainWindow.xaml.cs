@@ -3155,6 +3155,38 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         {
             Status.Text = e.Message;
             Lumina.Diagnostics.Log.Info("Play with " + player + " failed: " + e.Message);
+
+            var playerName = ExternalPlayer.Get(player)?.Name ?? (player == "custom" ? "External player" : player);
+            var body = new TextBlock
+            {
+                Text = $"{e.Message}\n\nChoose how you want to proceed:",
+                Style = (Style)FindResource("Lumina.Text.Muted"),
+                TextWrapping = TextWrapping.Wrap,
+                LineHeight = 20,
+                Margin = new Thickness(0, 0, 0, 14),
+            };
+            var pickExe = new RadioButton { Content = $"Locate {playerName} (.exe)...", IsChecked = true, GroupName = "MissingPlayer", Margin = new Thickness(0, 0, 0, 8) };
+            var useBuiltin = new RadioButton { Content = "Play with Nova Media's built-in player", GroupName = "MissingPlayer" };
+            var form = new StackPanel { Children = { body, pickExe, useBuiltin } };
+            var dlg = ConfirmDialog.Form(this, $"{playerName} was not found", "Continue", form, 480);
+            if (dlg.ShowDialog() != true) return;
+
+            if (useBuiltin.IsChecked == true)
+            {
+                Play(path, item, with: "lumina");
+                return;
+            }
+            var ofd = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = $"Locate {playerName}",
+                Filter = "Programs (*.exe)|*.exe|All files (*.*)|*.*",
+            };
+            if (ofd.ShowDialog(this) == true && File.Exists(ofd.FileName))
+            {
+                AppSettings.Set("player.external", player);
+                AppSettings.Set("player.externalPath", ofd.FileName);
+                PlayExternal(player, path, item);
+            }
             return;
         }
         RememberRecent(path);

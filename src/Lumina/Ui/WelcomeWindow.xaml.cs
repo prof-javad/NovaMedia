@@ -161,6 +161,48 @@ public partial class WelcomeWindow : Window
         var grid = new UniformGrid { Columns = 2 };
         var cards = new List<(string Id, Border Card, TextBlock Sub)>();
 
+        var pathLabel = new TextBlock
+        {
+            Style = S("Lumina.Text.Caption"),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        var browseBtn = new Button
+        {
+            Content = "Browse...",
+            Style = S("Lumina.Btn.Secondary"),
+            MinHeight = 32,
+            Padding = new Thickness(12, 4, 12, 4),
+            Margin = new Thickness(12, 0, 0, 0),
+        };
+        var pathGrid = new Grid();
+        pathGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        pathGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        pathGrid.Children.Add(pathLabel);
+        Grid.SetColumn(browseBtn, 1);
+        pathGrid.Children.Add(browseBtn);
+        var pathBar = new Border
+        {
+            Margin = new Thickness(0, 4, 10, 0),
+            Padding = new Thickness(14, 10, 14, 10),
+            CornerRadius = new CornerRadius(10),
+            BorderThickness = new Thickness(1),
+            Child = pathGrid,
+        };
+        pathBar.SetResourceReference(Border.BackgroundProperty, "Lumina.Brush.SurfaceRaised");
+        pathBar.SetResourceReference(Border.BorderBrushProperty, "Lumina.Brush.AuroraBorder");
+
+        string? ResolvePlayerPath(string id)
+        {
+            if (id == "lumina") return null;
+            if (string.Equals(id, _selectedPlayer, StringComparison.OrdinalIgnoreCase))
+            {
+                var custom = AppSettings.Get("player.externalPath");
+                if (!string.IsNullOrWhiteSpace(custom) && System.IO.File.Exists(custom)) return custom;
+            }
+            return ExternalPlayer.Get(id) is { } k ? ExternalPlayer.Locate(k) : null;
+        }
+
         void RefreshSelection()
         {
             foreach (var (id, card, sub) in cards)
@@ -169,9 +211,48 @@ public partial class WelcomeWindow : Window
                 card.SetResourceReference(Border.BorderBrushProperty, sel ? "Lumina.Brush.AccentGradient" : "Lumina.Brush.AuroraBorder");
                 card.SetResourceReference(Border.BackgroundProperty, sel ? "Lumina.Brush.AccentDim" : "Lumina.Brush.SurfaceRaised");
                 card.BorderThickness = new Thickness(sel ? 2 : 1);
-                sub.Text = sel ? "Selected" : id == "lumina" ? "Built-in player (recommended)" : "External player";
+                if (id == "lumina")
+                {
+                    sub.Text = sel ? "Selected · Built-in" : "Built-in player (recommended)";
+                }
+                else
+                {
+                    var found = ResolvePlayerPath(id);
+                    if (sel)
+                        sub.Text = found != null ? "Selected · Ready" : (id == "custom" ? "Selected · Choose .exe below" : "Selected · Not found (browse below)");
+                    else
+                        sub.Text = found != null ? "Installed" : (id == "custom" ? "Choose any .exe" : "Not detected");
+                }
+            }
+            if (_selectedPlayer == "lumina")
+            {
+                pathBar.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                pathBar.Visibility = Visibility.Visible;
+                var resolved = ResolvePlayerPath(_selectedPlayer);
+                var playerName = VoiceCommands.Players.FirstOrDefault(p => string.Equals(p.Id, _selectedPlayer, StringComparison.OrdinalIgnoreCase))?.Label ?? _selectedPlayer;
+                pathLabel.Text = resolved != null
+                    ? $"{playerName}: {resolved}"
+                    : $"{playerName} was not found automatically. Choose its .exe file:";
+                pathLabel.ToolTip = resolved;
             }
         }
+
+        browseBtn.Click += (_, _) =>
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Choose player program",
+                Filter = "Programs (*.exe)|*.exe|All files (*.*)|*.*",
+            };
+            if (dlg.ShowDialog(this) == true && System.IO.File.Exists(dlg.FileName))
+            {
+                AppSettings.Set("player.externalPath", dlg.FileName);
+                RefreshSelection();
+            }
+        };
 
         foreach (var p in VoiceCommands.Players)
         {
@@ -187,6 +268,8 @@ public partial class WelcomeWindow : Window
             };
             card.MouseLeftButtonUp += (_, _) =>
             {
+                if (!string.Equals(_selectedPlayer, p.Id, StringComparison.OrdinalIgnoreCase))
+                    AppSettings.Set("player.externalPath", "");
                 _selectedPlayer = p.Id;
                 AppSettings.Set("player.external", p.Id);
                 AppSettings.Set("voice.player", p.Id);
@@ -198,6 +281,7 @@ public partial class WelcomeWindow : Window
         }
         RefreshSelection();
         panel.Children.Add(grid);
+        panel.Children.Add(pathBar);
         return panel;
     }
 

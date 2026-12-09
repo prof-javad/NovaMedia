@@ -26,7 +26,7 @@ public static class ExternalPlayer
         new("vlc", "VLC", new[] { "vlc.exe" }, new[] { @"VideoLAN\VLC" }, Report.Vlc),
         new("mpc-hc", "MPC-HC", new[] { "mpc-hc64.exe", "mpc-hc.exe" }, new[] { "MPC-HC", @"K-Lite Codec Pack\MPC-HC64" }, Report.None),
         new("mpc-be", "MPC-BE", new[] { "mpc-be64.exe", "mpc-be.exe" }, new[] { "MPC-BE x64", "MPC-BE" }, Report.None),
-        new("potplayer", "PotPlayer", new[] { "PotPlayerMini64.exe", "PotPlayerMini.exe" }, new[] { @"DAUM\PotPlayer", "PotPlayer" }, Report.None),
+        new("potplayer", "PotPlayer", new[] { "PotPlayerMini64.exe", "PotPlayerMini.exe", "PotPlayer64.exe", "PotPlayer.exe" }, new[] { @"DAUM\PotPlayer", "PotPlayer" }, Report.None),
         new("mpv", "mpv", new[] { "mpv.exe" }, new[] { "mpv" }, Report.Mpv),
         new("mpvnet", "mpv.net", new[] { "mpvnet.exe" }, new[] { "mpv.net" }, Report.Mpv),
     };
@@ -56,6 +56,39 @@ public static class ExternalPlayer
                 string p;
                 try { p = Path.Combine(dir, exe); } catch (ArgumentException) { continue; }   // a malformed PATH entry
                 if (exists(p)) return p;
+            }
+        return RegistryUninstallPath(k, exists);
+    }
+
+    static string? RegistryUninstallPath(Kind k, Func<string, bool> exists)
+    {
+        var roots = new[]
+        {
+            @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+            @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+        };
+        foreach (var hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
+            foreach (var root in roots)
+            {
+                using var uninst = hive.OpenSubKey(root);
+                if (uninst == null) continue;
+                foreach (var name in uninst.GetSubKeyNames())
+                {
+                    using var sub = uninst.OpenSubKey(name);
+                    if (sub == null) continue;
+                    if (sub.GetValue("DisplayIcon") is string icon)
+                    {
+                        var clean = icon.Trim().Trim('"').Split(',')[0].Trim().Trim('"');
+                        if (k.Exes.Any(e => string.Equals(Path.GetFileName(clean), e, StringComparison.OrdinalIgnoreCase)) && exists(clean))
+                            return clean;
+                    }
+                    if (sub.GetValue("InstallLocation") is string loc && !string.IsNullOrWhiteSpace(loc))
+                    {
+                        var dir = loc.Trim().Trim('"');
+                        foreach (var exe in k.Exes)
+                            try { if (Path.Combine(dir, exe) is var p && exists(p)) return p; } catch (ArgumentException) { }
+                    }
+                }
             }
         return null;
     }
