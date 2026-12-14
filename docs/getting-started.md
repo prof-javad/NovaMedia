@@ -13,7 +13,7 @@ The installer is not code-signed yet. Windows SmartScreen will say "Windows prot
 
 ## First run
 
-**Quick Setup** (also reachable anytime from the bottom-left sidebar) offers five optional steps:
+**Quick Setup** (also reachable anytime from the menu button at the right end of the top bar) offers five optional steps:
 
 1. **Library:** Choose the folder or network share (`\\nas\media`) where your films and shows live. Nova Media only reads it.
 2. **Player:** Use the built-in `libmpv` player or pick an auto-detected external player (with **Browse...** if needed).

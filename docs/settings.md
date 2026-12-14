@@ -1,12 +1,12 @@
 # Settings reference
 
-Open **Settings** from the sidebar. The search box at the top finds any setting by name. Every change applies immediately, and settings are stored in `config.json` (see [data locations](troubleshooting.md#where-lumina-keeps-its-data)).
+Open **Settings** from the menu button at the right end of the top bar. The search box at the top finds any setting by name. Every change applies immediately, and settings are stored in `config.json` (see [data locations](troubleshooting.md#where-lumina-keeps-its-data)).
 
 ## App
 
 **General**: theme (dark, light, or match Windows); accent colour (nine named swatches; the Lumina logo keeps its amber); the welcome tour; confirm before removing things; keep Lumina in the tray when the window closes; start with Windows; taskbar progress and jump list; **Open with** registration and default-player choice; open videos in the running Lumina; scan folders on start.
 
-**Interface**: frosted-glass sidebar (a blurred translucent sidebar; switch it off if graphics performance matters; it is automatically off while a video plays); compact sidebar; library sort, view and poster size; remember window size and position; keep the window on top; show the file name in the title bar; hide the player controls after a delay; **seek-bar preview**; **controller style** (Modern, VLC, Classic, Floating) and which buttons the controller shows.
+**Interface**: frosted glass (a blurred translucent top bar and status strip; switch it off if graphics performance matters; it is automatically off while a video plays); library sort, view and poster size; remember window size and position; keep the window on top; show the file name in the title bar; hide the player controls after a delay; **seek-bar preview**; **controller style** (Modern, VLC, Classic, Floating) and which buttons the controller shows.
 
 **Privacy**: parental PIN and folder locks; remember where you stopped and clear history; whether to fetch artwork from TMDB and whether to send what you watch to Trakt.
 

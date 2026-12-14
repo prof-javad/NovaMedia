@@ -152,8 +152,8 @@ public class KeyboardNavTests : IDisposable
                 Assert.True(FocusMode.GetKeyboard(win));
                 Assert.Equal("NavHome", (Keyboard.FocusedElement as FrameworkElement)?.Name);
 
-                Press(win, Key.Right);
-                report.Add("After Right (into Home): " + Desc());
+                Press(win, Key.Down);
+                report.Add("After Down (into Home): " + Desc());
                 Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
                 Assert.Equal(Cursors.None, Mouse.OverrideCursor);
 
@@ -177,31 +177,30 @@ public class KeyboardNavTests : IDisposable
                 report.Add("After Up1: " + Desc());
                 Assert.Same(firstItem, Keyboard.FocusedElement);
 
-                // Up from top shelf -> Rescan folders; Up again stays on Rescan folders; Right moves across header buttons.
+                // Up from the top shelf reaches the top bar; Up again stays there; Right moves to the next pill; Down drops back into the page.
                 Press(win, Key.Up);
-                if (Keyboard.FocusedElement is ListBoxItem) Press(win, Key.Up); // if hoverTarget was on shelf 1, one more Up reaches top header
-                Assert.IsType<Button>(Keyboard.FocusedElement);
-                var rescanBtn = Keyboard.FocusedElement;
+                if (Keyboard.FocusedElement is ListBoxItem) Press(win, Key.Up); // if hoverTarget was on shelf 1, one more Up reaches the bar
+                Assert.IsType<RadioButton>(Keyboard.FocusedElement);
+                var currentPill = Keyboard.FocusedElement;
                 Press(win, Key.Up);
-                Assert.Same(rescanBtn, Keyboard.FocusedElement);
+                Assert.Same(currentPill, Keyboard.FocusedElement);
                 Press(win, Key.Right);
-                Assert.NotSame(rescanBtn, Keyboard.FocusedElement);
-                var openFileBtn = Keyboard.FocusedElement;
-                Press(win, Key.Right);
-                Assert.NotSame(openFileBtn, Keyboard.FocusedElement);
+                Assert.NotSame(currentPill, Keyboard.FocusedElement);
+                var nextPill = Keyboard.FocusedElement;
+                Assert.IsType<RadioButton>(nextPill);
                 Press(win, Key.Down);
                 Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
 
                 Press(win, Key.Left);
-                report.Add("After Left (to sidebar): " + Desc());
-                Assert.IsType<RadioButton>(Keyboard.FocusedElement);
-
-                Press(win, Key.Down);
-                report.Add("After Down in sidebar: " + Desc());
+                report.Add("After Left (to the top bar): " + Desc());
                 Assert.IsType<RadioButton>(Keyboard.FocusedElement);
 
                 Press(win, Key.Right);
-                report.Add("After Right (back to page): " + Desc());
+                report.Add("After Right along the top bar: " + Desc());
+                Assert.IsType<RadioButton>(Keyboard.FocusedElement);
+
+                Press(win, Key.Down);
+                report.Add("After Down (back into the page): " + Desc());
                 Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
 
                 Press(win, Key.Enter);
@@ -222,10 +221,10 @@ public class KeyboardNavTests : IDisposable
                 report.Add("After Escape (Back to Home): " + Desc());
                 Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
 
-                // Navigate to TV Show ("Show") via Sidebar -> TV shows -> Enter -> Down into Episodes
-                Press(win, Key.Left);
-                Press(win, Key.Down); // Movies
-                Press(win, Key.Down); // TV shows
+                // Navigate to TV Show ("Show") via the top bar -> TV shows -> Enter -> Down into Episodes
+                Press(win, Key.Left); // top bar (Home is current)
+                Press(win, Key.Right); // Movies
+                Press(win, Key.Right); // TV shows
                 Press(win, Key.Enter); // Activate TV shows
                 Pump(150);
                 Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
@@ -248,8 +247,8 @@ public class KeyboardNavTests : IDisposable
                 // Navigate to a Movie with Cast -> verify Cast row D-Pad navigation and clamping
                 Press(win, Key.Escape); // back to TV shows library
                 Pump(150);
-                Press(win, Key.Left); // Sidebar
-                Press(win, Key.Up); // NavMovies
+                Press(win, Key.Left); // top bar (TV shows is current)
+                Press(win, Key.Left); // Movies
                 Press(win, Key.Enter); // Activate Movies
                 Pump(150);
                 Press(win, Key.Enter); // Details of Movie One
@@ -276,7 +275,7 @@ public class KeyboardNavTests : IDisposable
                 Assert.Same(secondActor, Keyboard.FocusedElement);
                 Assert.Equal(1, dCast.SelectedIndex);
 
-                // Left back to first actor, then Left again to Sidebar
+                // Left back to first actor, then Left again to the top bar
                 Press(win, Key.Left);
                 Assert.Equal(0, dCast.SelectedIndex);
                 Press(win, Key.Left);
@@ -305,12 +304,21 @@ public class KeyboardNavTests : IDisposable
                 Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
 
                 // Folders page -> test CheckBox row, action buttons row, folder row, and Up/Down clamping
-                Press(win, Key.Left); // Sidebar
-                Press(win, Key.Down); // NavShows
-                Press(win, Key.Down); // NavUnwatched
-                Press(win, Key.Down); // NavPlaylists
-                Press(win, Key.Down); // NavFolders
-                Assert.Equal("NavFolders", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                // Folders lives behind the overflow menu now: Left to the top bar, Right along it to More, then pick Folders.
+                Press(win, Key.Left); // top bar
+                Assert.IsType<RadioButton>(Keyboard.FocusedElement);
+                Press(win, Key.Right); // TV shows
+                Press(win, Key.Right); // Unwatched
+                Press(win, Key.Right); // Search
+                Press(win, Key.Right); // More
+                Assert.Equal("MenuBtn", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Enter); // opens the menu
+                Pump(250);
+                Assert.IsType<ContextMenu>(Keyboard.FocusedElement);
+                string FocusName() => Keyboard.FocusedElement is DependencyObject d ? System.Windows.Automation.AutomationProperties.GetName(d) : "";
+                Press(win, Key.Down); // step into the menu
+                for (int i = 0; i < 4 && FocusName() != "Folders"; i++) Press(win, Key.Down);
+                Assert.Equal("Folders", FocusName());
                 Press(win, Key.Enter);
                 Pump(150);
                 Assert.Equal("FolderShowMovies", (Keyboard.FocusedElement as FrameworkElement)?.Name);

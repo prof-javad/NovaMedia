@@ -4,11 +4,12 @@
 
 Lumina uses **WPF (`FluentWindow` from `WPF-UI` `4.2.0`)** with **code-behind and imperative C# UI builders** (no MVVM framework, no `Frame`/`NavigationService` page router).
 
-- **Main Shell**: [MainWindow.xaml](../../src/Lumina/MainWindow.xaml) defines a 2-column, 2-row grid:
-  - Row 0 (`TitleRow`, height `0` in browse mode, `32` in windowed playback): hosts `ui:TitleBar` (`Bar`), `BarTitle`, and `DragStrip`.
-  - Column 0 (`Sidebar`, `248 px` expanded / `76 px` compact via `SidebarMode.IsCompact`): navigation rail, search box, scan indicator, status text, and Trakt button.
-  - Column 1 (`Pages`): contains **6 mutually exclusive page panels** toggled via `ShowPage(Page)` in [MainWindow.xaml.cs](../../src/Lumina/MainWindow.xaml.cs).
-  - Overlay Layer (`Panel.ZIndex="2"` & `"3"`): `Stage` (hosts native `MpvHost` child HWND across both columns during playback) and `MirrorHost` (invisible accessibility twin `PlayerMirror`).
+- **Main Shell**: [MainWindow.xaml](../../src/Lumina/MainWindow.xaml) defines a single-column, 4-row grid:
+  - Row 0 (`TitleRow`, height `0` in browse mode, `32` in windowed playback): hosts `BarTitle` (the file name during windowed playback) and `DragStrip` (the top 12 px that move the window). There is no `TitleBar` control: the window's own commands live in the top bar's menu.
+  - Row 1 (`TopBar`, `64 px`): the horizontal navigation bar, three columns `* / Auto / *` so the pill row is centred on the window itself. The Nova Media mark and wordmark sit on the left; the four everyday sections are pills (`NavHome`, `NavMovies`, `NavShows`, `NavUnwatched`, style `Lumina.Nav.Pill`, exactly one checked) in the middle; the search field (`SearchBox`) and the menu button (`MenuBtn`) own the right edge. The window carries no caption buttons of its own: the menu button opens a `ContextMenu` with the sections that have no pill (Playlists, Folders, Settings), the file and library actions (Open file, Open stream, Rescan folders, Find missing subtitles, Quick Setup) and the window commands (Full screen, Minimize, Maximize/Restore, Close), marking the current section with the accent. `FitTopBar()` drops the wordmark and the pill icons and narrows the search field below `1200 px` window width so the four names still fit.
+  - Row 2 (`Pages`): contains **6 mutually exclusive page panels** toggled via `ShowPage(Page)` in [MainWindow.xaml.cs](../../src/Lumina/MainWindow.xaml.cs).
+  - Row 3 (`StatusBar`): a slim status strip carrying the scan sweep (`ScanBar`) and the `Status` message; it collapses itself when there is no text.
+  - Overlay Layer (`Panel.ZIndex="2"` & `"3"`): `Stage` (hosts native `MpvHost` child HWND over rows 1-3 during playback) and `MirrorHost` (invisible accessibility twin `PlayerMirror`).
 
 ---
 
@@ -16,11 +17,11 @@ Lumina uses **WPF (`FluentWindow` from `WPF-UI` `4.2.0`)** with **code-behind an
 
 | # | Screen Name | File Path | ViewModel | Purpose & Key Elements | Entry Point(s) | Services / Data Used |
 |---|---|---|---|---|---|---|
-| 1 | **MainWindow** | [MainWindow.xaml](../../src/Lumina/MainWindow.xaml), [MainWindow.xaml.cs](../../src/Lumina/MainWindow.xaml.cs) | None (code-behind) | Primary application shell hosting Sidebar, 6 browse pages, playback `Stage`, `MirrorHost`, and `TaskbarItemInfo`. | `App.xaml` `StartupUri` | All services (`Db`, `Tmdb`, `Trakt`, `Mpv`, `AppSettings`, `TrayIcon`, etc.) |
+| 1 | **MainWindow** | [MainWindow.xaml](../../src/Lumina/MainWindow.xaml), [MainWindow.xaml.cs](../../src/Lumina/MainWindow.xaml.cs) | None (code-behind) | Primary application shell hosting `TopBar`, 6 browse pages, playback `Stage`, `MirrorHost`, and `TaskbarItemInfo`. | `App.xaml` `StartupUri` | All services (`Db`, `Tmdb`, `Trakt`, `Mpv`, `AppSettings`, `TrayIcon`, etc.) |
 | 2 | **WelcomeWindow** | [WelcomeWindow.xaml](../../src/Lumina/Ui/WelcomeWindow.xaml), [WelcomeWindow.xaml.cs](../../src/Lumina/Ui/WelcomeWindow.xaml.cs) | None (code-behind) | Borderless 3-step first-run onboarding modal (width 760): (1) Add folder picker, (2) API keys for TMDB/OpenSubtitles/OMDb with `PasswordBox`, `Test`, and signup links, (3) Theme (`dark`/`light`/`system`) + 9 accent swatches. | `MainWindow.Loaded` via `Onboarding.Show` when `general.tour` is true and no media args | `Onboarding`, `KeyCheck`, `Config`, `AppSettings`, `ThemeManager`, `SettingsView.AccentRow` |
 | 3 | **ConfirmDialog** | [ConfirmDialog.xaml](../../src/Lumina/Ui/ConfirmDialog.xaml), [ConfirmDialog.xaml.cs](../../src/Lumina/Ui/ConfirmDialog.xaml.cs) | None (code-behind) | Shared borderless transparent modal factory (`Question`, `Ask`, `Prompt`, `Choose`, `AskPin`, `CaptureKey`, `SignIn`, `PromptWithRecents`, `Form`, `ShowContent`, `Tell`). | Context menus, buttons, settings actions, playback shortcuts, error handler | `AppSettings`, `MpvKeys`, `CredentialStore` (via callers), hosted forms |
 | 4 | **MetadataPicker** | [MetadataPicker.xaml](../../src/Lumina/Ui/MetadataPicker.xaml), [MetadataPicker.xaml.cs](../../src/Lumina/Ui/MetadataPicker.xaml.cs) | Inner `Row` (`INotifyPropertyChanged`) | Borderless modal (660×720) to search TMDB with 380 ms debounce, preview `w92` posters, pick a match, or clear match (`"None, use the file's own information"`). | Context menu (`Fix match...` / `Edit metadata`), or `LUMINA_EDIT` env var | `Tmdb.SearchMany`, `Tmdb.SmallPosterAsync` |
-| 5 | **TraktConnectWindow** | [TraktConnectWindow.xaml](../../src/Lumina/Sync/TraktConnectWindow.xaml), [TraktConnectWindow.xaml.cs](../../src/Lumina/Sync/TraktConnectWindow.xaml.cs) | None (code-behind) | Borderless modal (width 480) showing Trakt device code, opening `https://trakt.tv/activate`, and polling for OAuth completion. | Sidebar `TraktBtn` (`OnTrakt`) when disconnected and client ID exists | `Trakt.StartDeviceAuth`, `Trakt.WaitForDeviceAuth` |
+| 5 | **TraktConnectWindow** | [TraktConnectWindow.xaml](../../src/Lumina/Sync/TraktConnectWindow.xaml), [TraktConnectWindow.xaml.cs](../../src/Lumina/Sync/TraktConnectWindow.xaml.cs) | None (code-behind) | Borderless modal (width 480) showing Trakt device code, opening `https://trakt.tv/activate`, and polling for OAuth completion. | `OnTrakt` (Trakt sign-in) | `Trakt.StartDeviceAuth`, `Trakt.WaitForDeviceAuth` |
 | 6 | **SeekPreview** | [SeekPreview.cs](../../src/Lumina/Ui/SeekPreview.cs) | None (imperative `Window`) | Non-activating click-through transparent `Window` (`WS_EX_TRANSPARENT \| WS_EX_NOACTIVATE \| WS_EX_TOOLWINDOW`) floating thumbnail + timecode over `MpvHost`. | `lumina-osc.lua` `lumina-thumb <t> <x> <y>` message | `Thumbnails`, `Timecode` |
 | 7 | **SplashScreen** | [App.xaml.cs](../../src/Lumina/App.xaml.cs) | N/A (`System.Windows.SplashScreen`) | Displays `Assets/Brand/splash.png` (`splash-680x420.png`) during startup unless `--background`. | `App.OnStartup` | Embedded WPF resource |
 | 8 | **TrayIcon Host** | [TrayIcon.cs](../../src/Lumina/Windows/TrayIcon.cs) | N/A (`HwndSource`) | Hidden `HWND_MESSAGE` window owning Win32 `Shell_NotifyIcon`, balloon notifications, and native context menu (`Open Lumina`, `Quit`). | Close-to-tray (`general.tray`) or `--background` launch | `BrandIcons`, Win32 `shell32`/`user32` |
@@ -34,24 +35,24 @@ Lumina uses **WPF (`FluentWindow` from `WPF-UI` `4.2.0`)** with **code-behind an
 ### Page 1: `HomePage` (`MainWindow.xaml:222`)
 - **ViewModel**: None (`MainWindow.xaml.cs`).
 - **Purpose**: Personalized landing dashboard with media shelves and quick actions.
-- **Key Elements**: Header buttons (`Rescan folders`, `Open file`, `Open stream`), `KeyBanner` (missing TMDB key alert), `EmptyState` (when `_entries.Count == 0`, supports drag-and-drop), `HomeRows` hosting 10 `Shelf` controls (`ShelfContinue` using `Lumina.HeroCard`, `ShelfFavourites`, `ShelfCollections` using `Lumina.GenreCard`, `ShelfRecent`, `ShelfFilmGenres`, `ShelfShowGenres`, `ShelfUnwatched`, `ShelfTopRated`, `ShelfMovies`, `ShelfShows`), and `"Customise Home"` link.
+- **Key Elements**: Header buttons (`Rescan folders`, `Open file`, `Open stream`) moved to the top bar's menu; `KeyBanner` (missing TMDB key alert), `EmptyState` (when `_entries.Count == 0`, supports drag-and-drop), `HomeRows` hosting 10 `Shelf` controls (`ShelfContinue` using `Lumina.HeroCard`, `ShelfFavourites`, `ShelfCollections` using `Lumina.GenreCard`, `ShelfRecent`, `ShelfFilmGenres`, `ShelfShowGenres`, `ShelfUnwatched`, `ShelfTopRated`, `ShelfMovies`, `ShelfShows`), and `"Customise Home"` link.
 - **Note on Dead XAML**: `UniformGrid x:Name="Tiles"` (`MainWindow.xaml:250`) is permanently `Visibility="Collapsed"` and never shown, though code-behind still updates its labels/visibility.
 - **Interactions**: Click shelf card → `ShowDetails` or `OpenGenre`/`OpenCollection`; click shelf `See all` → `Navigate(...)`; customize row order/visibility via `interface.homeRows`.
-- **Entry Points**: Startup default, Sidebar `NavHome`, empty Search box exit.
+- **Entry Points**: Startup default, top bar `NavHome`, empty Search box exit.
 - **Services/Data**: `Db.List()`, `HomeShelves`, `Collections.All()`, `Config.TmdbKey`, `AppSettings`.
 
 ### Page 2: `LibraryPage` (`MainWindow.xaml:327`) — 9 Shared Modes
 - **ViewModel**: None (`MainWindow.xaml.cs`).
 - **Purpose**: Unified browsing, filtering, sorting, and search view controlled by `_libMode`:
-  1. `"movies"` — All movies (Sidebar `NavMovies` / `ShelfMovies` See all)
-  2. `"shows"` — All TV shows (Sidebar `NavShows` / `ShelfShows` See all)
-  3. `"unwatched"` — Unwatched titles (Sidebar `NavUnwatched` / `ShelfUnwatched` See all)
+  1. `"movies"` — All movies (top bar `NavMovies` / `ShelfMovies` See all)
+  2. `"shows"` — All TV shows (top bar `NavShows` / `ShelfShows` See all)
+  3. `"unwatched"` — Unwatched titles (top bar `NavUnwatched` / `ShelfUnwatched` See all)
   4. `"favourites"` — Starred items (`ShelfFavourites` See all)
   5. `"toprated"` — Rated titles sorted by score (`ShelfTopRated` See all)
   6. `"genre"` — Filtered by selected genre (`_activeGenre`, from `GenreTile` click)
   7. `"collection"` — Custom collection or TMDB box set (`_activeCollection`, from `ShelfCollections`)
   8. `"person"` — Filmography + bio for a cast/crew person (`_activePersonId`/`Name`, from `DetailsPage` cast click)
-  9. `"search"` — Live search results from Sidebar `SearchBox` (`SearchBox.TextChanged`)
+  9. `"search"` — Live search results from the top bar `SearchBox` (`SearchBox.TextChanged`)
 - **Key Elements**: `LibTitle`, `LibCount`, `LibAbout` (person bio via `People.About`), filter pills (`FilterAll`, `FilterUnwatched`, `FilterProgress`), `SortBox` (`LibrarySort.Choices`), `ViewGrid`/`ViewList` toggle, `SizeS`/`SizeM`/`SizeL` poster zoom (`0.82x`, `1.0x`, `1.2x`), `LibGrid` (`JustifiedWrapPanel` + `Lumina.PosterCard`), `LibList` (`Lumina.EntryRow`), `LibEmpty`.
 - **Interactions**: Click card/row → `ShowDetails`; right-click / `Apps` / `Shift+F10` → `ShowItemMenu` context menu.
 
@@ -110,7 +111,7 @@ Lumina uses **WPF (`FluentWindow` from `WPF-UI` `4.2.0`)** with **code-behind an
 - **`JustifiedWrapPanel`** ([JustifiedWrapPanel.cs](../../src/Lumina/Ui/JustifiedWrapPanel.cs)): Custom layout `Panel` stretching row items evenly across width while keeping the last row left-aligned. *(Not virtualized.)*
 - **`PlayerMirror`** ([PlayerMirror.cs](../../src/Lumina/Ui/PlayerMirror.cs)): Zero-opacity accessibility overlay exposing real WPF `Button`s and `Slider`s with `AutomationProperties` backed by 400 ms `mpv` polling.
 - **`SmoothScroll` & `ScrollForward`** ([SmoothScroll.cs](../../src/Lumina/Ui/SmoothScroll.cs), [ScrollForward.cs](../../src/Lumina/Ui/ScrollForward.cs)): Smooth vertical/horizontal wheel scrolling (`CompositionTarget.Rendering` easing + `WM_MOUSEHWEL`) and nested scroll forwarding.
-- **`FocusMode`**, **`SidebarMode`**, **`TextDirection`**, **`DragZone`**, **`Conv`**: Attached properties, RTL/LTR detection, top-72 px drag hit-testing, and visibility converters.
+- **`FocusMode`**, **`TextDirection`**, **`DragZone`**, **`Conv`**: Attached properties, RTL/LTR detection, top-72 px drag hit-testing, and visibility converters.
 - **Theme Resources**: [Tokens.xaml](../../src/Lumina/Theme/Tokens.xaml) (generated), [Controls.xaml](../../src/Lumina/Theme/Controls.xaml) (612 lines), [Templates.xaml](../../src/Lumina/Theme/Templates.xaml) (290 lines), [BrandMark.xaml](../../src/Lumina/Theme/BrandMark.xaml), [RatingLogos.xaml](../../src/Lumina/Theme/RatingLogos.xaml).
 
 ---
@@ -126,7 +127,7 @@ flowchart TD
     Main -->|"First Run (general.tour && !HasMedia)"| Tour["WelcomeWindow (Modal)"]
     Main -->|"Launch.HasMedia"| PlayStage["Playback Stage (MpvHost + lumina-osc.lua)"]
 
-    subgraph BrowseMode["MainWindow Browse Mode (Sidebar Visible, Stage Collapsed)"]
+    subgraph BrowseMode["MainWindow Browse Mode (TopBar Visible, Stage Collapsed)"]
         Home["HomePage"]
         LibMovies["LibraryPage (movies)"]
         LibShows["LibraryPage (shows)"]
@@ -149,8 +150,8 @@ flowchart TD
     Details -->|"CastCard click"| LibPerson
     Details -->|"Back button"| Home
     Details -->|"Context / DMore"| EditModals["EditDetailsForm / MetadataPicker / ConfirmDialog"]
-    Sidebar["Sidebar Nav / SearchBox"] --> Home & LibMovies & LibShows & LibUnwatched & Playlists & Folders & Settings & LibSearch
-    Sidebar -->|"TraktBtn"| TraktWin["TraktConnectWindow (Modal)"]
+    TopBar["TopBar pills + SearchBox + More menu"] --> Home & LibMovies & LibShows & LibUnwatched & Playlists & Folders & Settings & LibSearch
+    TopBar -->|"OnTrakt"| TraktWin["TraktConnectWindow (Modal)"]
     Settings -->|"Action Buttons"| SettingsModals["Profiles / Logins / Keys / Shortcuts / Layout / About / PIN"]
 
     Home & Details & Playlists -->|"Play / Open File / Open Stream"| PlayChoice{"External Player?"}

@@ -2,6 +2,7 @@ bin/
 obj/
 .vs/
 scratch/
+backups/
 third_party/libmpv/
 third_party/vosk-model/
 VLC Redesign (Community)/

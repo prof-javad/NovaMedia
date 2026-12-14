@@ -25,7 +25,7 @@ Most media apps are either a bare video window or a heavy background server. **N
 - **Built on `libmpv`.** Hardware decoding (zero-copy D3D11), HDR-to-SDR tone mapping, bit-perfect WASAPI audio, and smooth playback on modest hardware.
 - **Neon Aurora & 3 more themes.** Switch between **Neon Aurora**, **Dark**, **Light**, or **Match Windows**, plus nine accent colours and translucent acrylic chrome.
 - **100% Offline Voice Control (`Nova ...`).** Control playback or trigger app-wide actions from anywhere in Windows using bundled offline speech recognition — zero cloud, zero audio ever leaves your PC.
-- **Full Keyboard & D-Pad Navigation.** Built for 10-foot / couch use: navigate from the sidebar across shelves, details, settings, and dialogs using only Arrow keys, Enter, and Esc, with automatic cursor hiding.
+- **Full Keyboard & D-Pad Navigation.** Built for 10-foot / couch use: navigate from the top navigation bar across shelves, details, settings, and dialogs using only Arrow keys, Enter, and Esc, with automatic cursor hiding.
 - **Private by default.** No accounts, no telemetry, no tracking. Metadata and subtitle services (TMDB, OMDb, OpenSubtitles, Subsource, Trakt) are completely optional and use your own keys.
 
 ---
@@ -52,7 +52,7 @@ Powered by **Vosk + NAudio**, Nova Media's voice engine stays completely off (ze
 
 <p align="center"><img src="docs/images/quick-setup.jpg" alt="Nova Media 5-step Quick Setup wizard" /></p>
 
-Accessible anytime from **Quick Setup** in the bottom-left sidebar (runs non-modally so you can still minimize or use the main window):
+Accessible anytime from **Quick Setup** in the top bar's menu (runs non-modally so you can still minimize or use the main window):
 
 1. **Library:** Point Nova Media at your local or NAS media folders.
 2. **Player:** Choose the built-in player or an external player — Nova Media **auto-detects** installed players (via App Paths, Program Files, `PATH`, and Uninstall registry) and lets you **Browse** for an `.exe` right inside the wizard.

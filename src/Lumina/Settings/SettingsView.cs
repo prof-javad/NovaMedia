@@ -35,7 +35,7 @@ public sealed class SettingsView : UserControl
         _search = new System.Windows.Controls.TextBox { Style = Res<Style>("Lumina.Search"), Tag = "Search settings", Margin = new Thickness(0, 0, 0, 14) };
         System.Windows.Automation.AutomationProperties.SetName(_search, "Search settings");
         _search.TextChanged += (_, _) => Rebuild();
-        // same field as the sidebar search: Lumina.Search leaves a slot on the left for the magnifier
+        // same field as the top-bar search: Lumina.Search leaves a slot on the left for the magnifier
         var glass = new Wpf.Ui.Controls.SymbolIcon
         {
             Symbol = Wpf.Ui.Controls.SymbolRegular.Search20, FontSize = 16, HorizontalAlignment = HorizontalAlignment.Left,

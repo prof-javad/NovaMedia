@@ -138,44 +138,79 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         { Lumina.Diagnostics.Log.Error("Could not update the jump list", e); }
     }
 
-    // ================= sidebar =================
+    // ================= top bar =================
 
-    const double SidebarFull = 248, SidebarCompact = 76;
+    /// <summary>Every control the arrow keys walk along in the top bar, left to right.</summary>
+    FrameworkElement[] HeaderItems => new FrameworkElement[] { NavHome, NavMovies, NavShows, NavUnwatched, SearchBox, MenuBtn }
+        .Where(x => x.IsVisible && x.IsEnabled).ToArray();
 
-    void ApplyCompactSidebar(bool compact, bool animate = false)
+    /// <summary>Moves the arrow keys along the top bar, one control at a time.</summary>
+    void HeaderTraverse(FrameworkElement current, bool right)
     {
-        SidebarMode.SetIsCompact(Sidebar, compact);
-        var width = compact ? SidebarCompact : SidebarFull;
-        SidebarCol.Width = new GridLength(width);
-        SidebarGrid.Margin = compact ? new Thickness(10, 12, 10, 14) : new Thickness(14, 12, 14, 14);
-        Wordmark.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        SearchField.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        SearchCompact.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
-        Status.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        QuickSetupText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        QuickSetupIcon.Margin = compact ? new Thickness(0) : new Thickness(0, 0, 8, 0);
-        BrandBtn.HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left;
-        BrandRow.Margin = compact ? new Thickness(0, 4, 0, 16) : new Thickness(6, 4, 0, 16);
-        var label = compact ? "Expand sidebar" : "Collapse sidebar";
-        BrandBtn.ToolTip = label;
-        System.Windows.Automation.AutomationProperties.SetName(BrandBtn, label);
-        // Icons alone need names on hover.
-        foreach (var r in new[] { NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists, NavFolders, NavSettings }) r.ToolTip = compact ? r.Content : null;
-        QuickSetupBtn.ToolTip = compact ? QuickSetupText.Text : null;
+        var items = HeaderItems;
+        var idx = Array.FindIndex(items, x => ReferenceEquals(x, current) || x.IsKeyboardFocusWithin);
+        if (idx < 0) idx = 0;
+        items[Math.Clamp(idx + (right ? 1 : -1), 0, items.Length - 1)].Focus();
     }
 
-    void OnCompactToggle(object sender, RoutedEventArgs e)
+    /// <summary>The overflow button opens the menu of the sections that do not have a pill of their own.</summary>
+    void OnMenu(object sender, RoutedEventArgs e)
     {
-        var on = !SidebarMode.GetIsCompact(Sidebar);
-        AppSettings.Set("interface.compactSidebar", on ? "true" : "false");
-        ApplyCompactSidebar(on);
+        if (MenuBtn.ContextMenu is not { } menu) return;
+        // The menu has no tick boxes of its own, so the current section and the window state are said in words and the accent.
+        var here = new[] { "playlists", "folders", "settings" }.Contains(_navKey) ? _navKey : null;
+        foreach (var mi in MenuItems)
+        {
+            bool current = here != null && (string?)mi.CommandParameter == here;
+            mi.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, current ? "Lumina.Brush.Accent" : "Lumina.Brush.Text");
+            mi.FontWeight = current ? FontWeights.SemiBold : FontWeights.Normal;
+        }
+        bool full = _fs.On;
+        MenuFullScreenText.Text = full ? "Leave full screen" : "Full screen";
+        System.Windows.Automation.AutomationProperties.SetName(MenuFullScreen, full ? "Leave full screen" : "Full screen");
+        bool maximized = WindowState == WindowState.Maximized;
+        MenuMaximizeText.Text = maximized ? "Restore" : "Maximize";
+        System.Windows.Automation.AutomationProperties.SetName(MenuMaximize, maximized ? "Restore" : "Maximize");
+        // Subtitles need a provider key; the row says so by going quiet rather than failing after the click.
+        MenuSubtitles.IsEnabled = SubtitleSource.HasActiveKey;
+        menu.PlacementTarget = MenuBtn;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
     }
 
-    void OnSearchCompact(object sender, RoutedEventArgs e)
+    /// <summary>A menu entry behaves exactly like a pill: same page, same highlight.</summary>
+    void OnMenuNav(object sender, RoutedEventArgs e)
     {
-        AppSettings.Set("interface.compactSidebar", "false");
-        ApplyCompactSidebar(false);
-        SearchBox.Focus();                       // the search field needs the room, so open the sidebar and type
+        if (sender is MenuItem { CommandParameter: string key }) Navigate(key);
+    }
+
+    // ================= window commands =================
+    // The bar carries no caption buttons, so these are the window's own controls.
+
+    void OnMenuFullScreen(object sender, RoutedEventArgs e)
+    {
+        if (_fs.On) _fs.Exit(); else _fs.Enter();
+        UpdateTitleRow();
+    }
+
+    void OnMenuMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    void OnMenuMaximize(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    void OnMenuClose(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>
+    /// A narrow window cannot hold the wordmark, four pills, search and the window buttons at once. The section names matter most,
+    /// so the wordmark and the pill icons step aside; growing the window brings them back.
+    /// </summary>
+    void FitTopBar()
+    {
+        bool room = ActualWidth >= 1200;
+        Wordmark.Visibility = room ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var icon in new[] { NavHomeIcon, NavMoviesIcon, NavShowsIcon, NavUnwatchedIcon })
+            icon.Visibility = room ? Visibility.Visible : Visibility.Collapsed;
+        SearchField.Width = room ? 280 : 220;   // the section names come first; the field gives up the room they need
     }
 
     // ================= right-click menus =================
@@ -571,11 +606,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     if (Config.Raw("tmdbKey") != tmdbBefore && Db.Roots().Count > 0) _ = Rescan();   // a key added after a folder: dress the library now
                 });
             }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        ApplyCompactSidebar(AppSettings.Bool("interface.compactSidebar"));
         Topmost = AppSettings.Bool("interface.keepOnTop");
         RestoreWindow();
         SourceInitialized += (_, _) => FitToScreen();
-        _fs = new Fullscreen(this, Bar);
+        _fs = new Fullscreen(this);
         _taskbarReveal = new Lumina.Windows.TaskbarReveal(this);
         SmoothScroll.Attach(this);
         // A maximized window with its own title bar hides an auto-hiding taskbar; let hovering the screen edge bring it up anyway.
@@ -584,8 +618,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Loaded += (_, _) => UpdateReveal();
         SourceInitialized += (_, _) => System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle)?.AddHook(TouchHook);
         Stage.IsVisibleChanged += (_, _) => { UpdateTitleRow(); Lumina.Windows.PlaybackPriority.Set(Stage.IsVisible); ApplyTranslucency(); };
+        SizeChanged += (_, _) => FitTopBar();
         Loaded += (_, _) => ApplyTranslucency();
-        Bar.IsVisibleChanged += (_, _) => UpdateTitleRow();
+        Loaded += (_, _) => FitTopBar();
         _mouse = new MouseForwarder(Stage, () => _mpv, () => _fs.On);
         Db.Init();
         // Test seam: lets the end-to-end tour start with a library folder without driving the folder picker.
@@ -647,11 +682,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         };
         Pages.AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, ev) =>
         {
-            if (FocusMode.GetKeyboard(this) && ev.NewFocus is FrameworkElement fe)
-            {
-                if (_page == Page.Home && HomeHeaderActions.IsKeyboardFocusWithin) HomePage.ScrollToTop();
-                else fe.BringIntoView();
-            }
+            if (FocusMode.GetKeyboard(this) && ev.NewFocus is FrameworkElement fe) fe.BringIntoView();
         }));
         Pages.PreviewMouseMove += (_, e) =>
         {
@@ -791,9 +822,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Dispatcher.BeginInvoke(() => FocusFirstSync(), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
-    bool FocusSidebar()
+    bool FocusHeader()
     {
-        var active = new[] { NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists, NavFolders, NavSettings }
+        var active = new[] { NavHome, NavMovies, NavShows, NavUnwatched }
             .FirstOrDefault(r => r.IsChecked == true && r.IsVisible)
             ?? NavHome;
         return active.Focus();
@@ -816,7 +847,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             }
             else if (e.Key == Key.Down && focused == SearchBox)
             {
-                NavHome.Focus();
+                FocusHeader();
+                e.Handled = true;
+            }
+            else if (e.Key is Key.Left or Key.Right && focused == SearchBox && TopBar.IsKeyboardFocusWithin)
+            {
+                // At either end of the text the arrow keys leave the field for the next top-bar control.
+                if (e.Key == Key.Left && (SearchBox.CaretIndex > 0 || SearchBox.SelectionLength > 0)) return;
+                if (e.Key == Key.Right && (SearchBox.CaretIndex < SearchBox.Text.Length || SearchBox.SelectionLength > 0)) return;
+                HeaderTraverse(SearchBox, e.Key == Key.Right);
                 e.Handled = true;
             }
             return;
@@ -845,7 +884,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             }
             else if (Pages.IsKeyboardFocusWithin)
             {
-                FocusSidebar();
+                FocusHeader();
                 e.Handled = true;
             }
             return;
@@ -880,31 +919,23 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (FocusFirstSync()) { e.Handled = true; return; }
         }
 
-        // Sidebar navigation: Up/Down between sidebar items, Right jumps into the active page.
-        if (Sidebar.IsKeyboardFocusWithin)
+        // Top bar: Left/Right walk the pills and the fields, Down drops into the active page.
+        if (TopBar.IsKeyboardFocusWithin)
         {
-            if (e.Key == Key.Right)
+            if (e.Key == Key.Down)
             {
                 FocusFirstInPage();
                 e.Handled = true;
             }
-            else if (e.Key == Key.Left)
+            else if (focused is FrameworkElement fe && e.Key is Key.Left or Key.Right)
             {
-                e.Handled = true;
-            }
-            else if (e.Key is Key.Up or Key.Down)
-            {
-                var items = new FrameworkElement[] { SearchBox, NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists, NavFolders, NavSettings, QuickSetupBtn }
-                    .Where(x => x.IsVisible && x.IsEnabled).ToList();
-                var cur = items.FindIndex(x => ReferenceEquals(x, focused) || x.IsKeyboardFocusWithin);
-                var next = cur < 0 ? 0 : Math.Clamp(cur + (e.Key == Key.Down ? 1 : -1), 0, items.Count - 1);
-                items[next].Focus();
+                HeaderTraverse(fe, e.Key == Key.Right);
                 e.Handled = true;
             }
             return;
         }
 
-        // Home page: Up/Down between header, visible shelves, and Customise Home button; Left from first card jumps to Sidebar.
+        // Home page: Up/Down between header, visible shelves, and Customise Home button; Left from first card jumps to the top bar.
         if (_page == Page.Home && focused != null)
         {
             if (FindAncestor<Shelf>(focused) is { } shelf)
@@ -921,7 +952,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     }
                     else if (e.Key == Key.Up)
                     {
-                        FirstFocusable(HomePage)?.Focus();
+                        FocusHeader();                        // the top bar sits above the first shelf
                         HomePage.ScrollToTop();
                     }
                     e.Handled = true;
@@ -929,44 +960,22 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 }
                 if (e.Key == Key.Left && shelf.List.SelectedIndex <= 0)
                 {
-                    FocusSidebar();
+                    FocusHeader();
                     e.Handled = true;
                     return;
                 }
             }
-            else if (focused is Button btn)
+            else if (focused is Button btn && HomeRows.Children.Contains(btn))
             {
-                if (FindAncestor<StackPanel>(btn) == HomeHeaderActions)
+                if (e.Key == Key.Up)
                 {
-                    var hdrBtns = HomeHeaderActions.Children.OfType<Button>().Where(b => b.IsVisible && b.IsEnabled).ToList();
-                    var hIdx = hdrBtns.IndexOf(btn);
-                    if (e.Key == Key.Up) { e.Handled = true; return; } // already at the very top of Home
-                    if (e.Key == Key.Right && hIdx >= 0 && hIdx < hdrBtns.Count - 1) { hdrBtns[hIdx + 1].Focus(); e.Handled = true; return; }
-                    if (e.Key == Key.Left)
-                    {
-                        if (hIdx > 0) hdrBtns[hIdx - 1].Focus();
-                        else FocusSidebar();
-                        e.Handled = true;
-                        return;
-                    }
-                    if (e.Key == Key.Down)
-                    {
-                        var firstShelf = HomeRows.Children.OfType<Shelf>().FirstOrDefault(s => s.IsVisible);
-                        if (firstShelf != null && FocusListItem(firstShelf.List)) { e.Handled = true; return; }
-                    }
+                    var lastShelf = HomeRows.Children.OfType<Shelf>().LastOrDefault(s => s.IsVisible);
+                    if (lastShelf != null) FocusListItem(lastShelf.List);
+                    e.Handled = true;
+                    return;
                 }
-                else if (HomeRows.Children.Contains(btn))
-                {
-                    if (e.Key == Key.Up)
-                    {
-                        var lastShelf = HomeRows.Children.OfType<Shelf>().LastOrDefault(s => s.IsVisible);
-                        if (lastShelf != null) FocusListItem(lastShelf.List);
-                        e.Handled = true;
-                        return;
-                    }
-                    if (e.Key == Key.Down) { e.Handled = true; return; } // already at the very bottom of Home
-                    if (e.Key == Key.Left) { FocusSidebar(); e.Handled = true; return; }
-                }
+                if (e.Key == Key.Down) { e.Handled = true; return; } // already at the very bottom of Home
+                if (e.Key == Key.Left) { FocusHeader(); e.Handled = true; return; }
             }
         }
 
@@ -993,7 +1002,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 }
                 if (e.Key == Key.Left && DEpisodes.SelectedIndex <= 0)
                 {
-                    FocusSidebar();
+                    FocusHeader();
                     e.Handled = true;
                     return;
                 }
@@ -1017,7 +1026,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 }
                 if (e.Key == Key.Left && DCast.SelectedIndex <= 0)
                 {
-                    FocusSidebar();
+                    FocusHeader();
                     e.Handled = true;
                     return;
                 }
@@ -1045,7 +1054,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                         return;
                     }
                     if (e.Key == Key.Up) { FirstFocusable(DHero)?.Focus(); e.Handled = true; return; }
-                    if (e.Key == Key.Left) { FocusSidebar(); e.Handled = true; return; }
+                    if (e.Key == Key.Left) { FocusHeader(); e.Handled = true; return; }
                     if (e.Key == Key.Right) { e.Handled = true; return; }
                 }
 
@@ -1056,7 +1065,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     if (e.Key == Key.Left)
                     {
                         if (smallIdx > 0) smallBtns[smallIdx - 1].Focus();
-                        else FocusSidebar();
+                        else FocusHeader();
                         e.Handled = true;
                         return;
                     }
@@ -1071,7 +1080,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     if (e.Key == Key.Left)
                     {
                         if (sIdx > 0) seasons[sIdx - 1].Focus();
-                        else FocusSidebar();
+                        else FocusHeader();
                         e.Handled = true;
                         return;
                     }
@@ -1132,7 +1141,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 if (e.Key == Key.Left)
                 {
                     if (hdrIdx > 0) libHdr[hdrIdx - 1].Focus();
-                    else FocusSidebar();
+                    else FocusHeader();
                     e.Handled = true;
                     return;
                 }
@@ -1154,13 +1163,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             {
                 if (LibList.IsVisible && LibList.IsKeyboardFocusWithin)
                 {
-                    FocusSidebar();
+                    FocusHeader();
                     e.Handled = true;
                     return;
                 }
                 if (LibGrid.IsVisible && LibGrid.IsKeyboardFocusWithin && lbi.TranslatePoint(new Point(0, 0), LibGrid).X < 40)
                 {
-                    FocusSidebar();
+                    FocusHeader();
                     e.Handled = true;
                     return;
                 }
@@ -1199,7 +1208,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 if (e.Key == Key.Left)
                 {
                     if (cIdx > 0) rows[rIdx][cIdx - 1].Focus();
-                    else FocusSidebar();
+                    else FocusHeader();
                     e.Handled = true;
                     return;
                 }
@@ -1313,12 +1322,18 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _navKey = key;
         var radio = key switch
         {
-            "home" => NavHome, "movies" => NavMovies, "shows" => NavShows,
-            "unwatched" => NavUnwatched, "playlists" => NavPlaylists, "folders" => NavFolders, "settings" => NavSettings, _ => null,
+            "home" => NavHome, "movies" => NavMovies, "shows" => NavShows, "unwatched" => NavUnwatched, _ => null,
         };
         if (radio != null) radio.IsChecked = true;
-        else foreach (var r in new[] { NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists, NavFolders, NavSettings }) r.IsChecked = false;
+        else foreach (var r in new[] { NavHome, NavMovies, NavShows, NavUnwatched }) r.IsChecked = false;
+
+        // The sections that live behind the menu wear the accent on the menu button, so the current place is never a mystery.
+        var inMenu = key is "playlists" or "folders" or "settings";
+        MenuBtn.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, inMenu ? "Lumina.Brush.Accent" : "Lumina.Brush.Text");
     }
+
+    /// <summary>The section entries inside the overflow menu.</summary>
+    IEnumerable<MenuItem> MenuItems => MenuBtn.ContextMenu?.Items.OfType<MenuItem>() ?? Enumerable.Empty<MenuItem>();
 
     void ClearSearchQuietly()
     {
@@ -2171,7 +2186,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     else _fs.Exit();
                 }
                 break;
-            case "interface.compactSidebar": ApplyCompactSidebar(AppSettings.Bool(key)); break;
             case "interface.homeSize": case "interface.homeContinueSize": case "interface.homeGenreSize": ApplyHomeSize(); break;
             case "voice.enabled": case "voice.mode": case "voice.pttKey": case "voice.micIndex": case "voice.commands": case "voice.appCommands": ApplyVoiceSettings(); break;
             case "interface.librarySort": case "interface.libraryView": case "interface.gridSize": ApplyLibraryView(); if (_page == Page.Library) RenderLibrary(); break;
@@ -2181,7 +2195,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             case "tmdbKey": case "openSubtitlesKey": case "subsourceKey": case "subtitles.source": Refresh(); break; // the missing-key banner may need to go
             case "traktClientId": case "traktClientSecret":
                 // Tokens belong to the Trakt app that issued them, so a different app means signing in again.
-                if (Trakt.IsConnected) { Trakt.Disconnect(); _settings?.Say("Trakt credentials changed. Connect again from the sidebar."); }
+                if (Trakt.IsConnected) { Trakt.Disconnect(); _settings?.Say("Trakt credentials changed. Connect again from the More menu."); }
                 UpdateTraktButton();
                 break;
         }
@@ -2274,7 +2288,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     // ================= folders =================
 
-    /// <summary>Sidebar entries and Home tiles for a kind the user turned off go away with it.</summary>
+    /// <summary>Top bar entries and Home tiles for a kind the user turned off go away with it.</summary>
     void ApplyKindVisibility()
     {
         var movies = AppSettings.Bool("library.showMovies"); var shows = AppSettings.Bool("library.showShows");
@@ -2376,35 +2390,21 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _appToastTimer.Start();
     }
 
-    void OnHomeSyncMenu(object sender, RoutedEventArgs e)
+    /// <summary>Scan the library again from the menu, then say what changed in the status strip.</summary>
+    async void OnMenuRescan(object sender, RoutedEventArgs e)
     {
-        var anchor = sender as FrameworkElement ?? HomeSyncBtn;
-        var menu = new ContextMenu
-        {
-            PlacementTarget = anchor,
-            Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom,
-            VerticalOffset = 8,
-        };
-        var subs = new MenuItem { Header = $"Find missing subtitles ({SubtitleSource.ActiveName})" };
-        System.Windows.Automation.AutomationProperties.SetName(subs, "Find missing subtitles");
-        subs.Click += (_, _) =>
-        {
-            var all = Db.List()
-                .Where(i => File.Exists(i.Path) && (!LockStore.HasPin || _unlocked || !LockStore.IsFolderLocked(i.Path)))
-                .Select(ToBulk)
-                .ToList();
-            _ = FindSubtitlesFor(all, "Everything in your library");
-        };
-        var rescan = new MenuItem { Header = "Rescan folders" };
-        System.Windows.Automation.AutomationProperties.SetName(rescan, "Rescan folders");
-        rescan.Click += async (_, _) =>
-        {
-            await Rescan();
-            ShowAppToast(Status.Text);
-        };
-        menu.Items.Add(subs);
-        menu.Items.Add(rescan);
-        menu.IsOpen = true;
+        await Rescan();
+        ShowAppToast(Status.Text);
+    }
+
+    /// <summary>Look for subtitles for everything in the library, from the menu.</summary>
+    void OnMenuSubtitles(object sender, RoutedEventArgs e)
+    {
+        var all = Db.List()
+            .Where(i => File.Exists(i.Path) && (!LockStore.HasPin || _unlocked || !LockStore.IsFolderLocked(i.Path)))
+            .Select(ToBulk)
+            .ToList();
+        _ = FindSubtitlesFor(all, "Everything in your library");
     }
 
     void OnOpen(object sender, RoutedEventArgs e)
@@ -4598,19 +4598,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     /// <summary>
-    /// While a video plays the title bar (minimize, maximize, close) gets its own strip above the picture: the video window would cover it,
-    /// and would also swallow clicks meant for the player's Back button. Out of fullscreen and not playing the pages run up to the top edge.
+    /// While a video plays in a window it gets its own strip above the picture for the file name: the picture would cover it, and
+    /// would also swallow clicks meant for the player's Back button. In fullscreen there is no strip, so the picture fills the window.
     /// </summary>
     void UpdateTitleRow()
     {
-        bool strip = Stage.IsVisible && Bar.IsVisible;
-        Bar.HorizontalAlignment = Stage.IsVisible ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
-        Bar.Width = Stage.IsVisible ? double.NaN : 170;
+        bool strip = Stage.IsVisible && !_fs.On;
         DragStrip.Visibility = Stage.IsVisible ? Visibility.Collapsed : Visibility.Visible;
         TitleRow.Height = new GridLength(strip ? 32 : 0);
         BarTitle.Visibility = strip ? Visibility.Visible : Visibility.Collapsed;
-        if (strip) Bar.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "Lumina.Brush.Bg");
-        else Bar.Background = System.Windows.Media.Brushes.Transparent;
     }
 
     // ---- touch on the video ----
@@ -4640,7 +4636,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     /// <summary>
-    /// The frosted-glass sidebar needs the window itself to blur what is behind it (Acrylic) and a clear window background. Off while a video plays:
+    /// The frosted-glass top bar needs the window itself to blur what is behind it (Acrylic) and a clear window background. Off while a video plays:
     /// the picture hides it anyway, and the blur would only cost graphics time.
     /// </summary>
     void ApplyTranslucency()
@@ -4667,11 +4663,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>Tear down the player without touching the page the user sees.</summary>
     void StopPlayback()
     {
-        if (_fs.On)
-        {
-            if (AppSettings.Bool("interface.startFullscreen")) _fs.SetChrome(true);
-            else _fs.Exit(); // the library UI has to be reachable again
-        }
+        if (_fs.On && !AppSettings.Bool("interface.startFullscreen")) _fs.Exit(); // the library UI has to be reachable again
         Stage.Cursor = null;
         _session?.Stop();
         _session = null;

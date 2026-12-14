@@ -4,6 +4,12 @@ All notable changes to **Nova Media** (formerly Lumina) are listed here. The for
 
 ## [Unreleased]
 
+### Changed
+- **Navigation moved into a top bar.** The left sidebar is gone: the Nova Media mark and wordmark anchor a 64 px bar, Home, Movies, TV shows and Unwatched are pills centred on the window, and the search field and menu button own the right edge. Playlists, Folders, Settings, Quick Setup, Open file, Open stream and Rescan folders live behind the menu button, which wears the accent while one of the menu's sections is open.
+- **The window has no caption buttons of its own.** Minimize, Maximize/Restore, Close and Full screen are the last group in the top bar's menu, so the bar can use the whole width. Dragging the bar (or double-clicking it) still moves and maximizes the window, and Esc, Alt+F4 and the taskbar keep working as before.
+- On a narrow window the wordmark and the pill icons step aside and the search field narrows, so the four section names keep fitting. Scan progress and status messages moved to a slim strip along the bottom, which only appears when there is something to say.
+- Searching, the current section highlight, D-Pad focus movement and screen-reader names all follow the new bar. The `interface.compactSidebar` setting and the sidebar's collapse button were removed with the sidebar.
+
 ## [1.0.0] - 2026-12-09
 
 ### Added

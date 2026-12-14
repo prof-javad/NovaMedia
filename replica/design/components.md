@@ -36,13 +36,22 @@ Tile                Lumina.Btn.Tile
 ## Navigation and selection
 
 ```
-Sidebar item        Lumina.Nav.Item (RadioButton, exactly one checked)
+Top bar pill        Lumina.Nav.Pill (RadioButton, exactly one checked)
+  anatomy      icon, label, 38px tall, pill radius, 14px side padding
+  states       default muted, hover raised bg + text, checked accent-dim bg + accent border + accent icon, keyboard focus ring
+  used on      the four everyday sections (Home, Movies, TV shows, Unwatched)
+  narrow       below 1220px window width the icons are dropped so the four names still fit
+Nav item            Lumina.Nav.Item (RadioButton, exactly one checked)
   anatomy      24px glyph, label, 38px tall, radius 10
   states       default (muted), hover (raised bg, text), checked (surface-hover bg, text), keyboard focus ring
-  used on      every page
+  used on      the Settings category rail
 Segmented item      Lumina.Seg.Item (RadioButton)
   use          library filter (All, Unwatched, In progress), sort (A to Z, Newest), season switcher
   states       default muted, checked bg surface-hover + text
+Top bar menu        MenuBtn (38px icon button) + ContextMenu
+  rows         glyph + label, separated into sections / file and library actions / window commands
+  current      the open section wears the accent and semibold; the button's icon is accent while one is open
+  window       Full screen, Minimize, Maximize-or-Restore, Close — the window has no caption buttons
 Search field        Lumina.Search
   anatomy      magnifier at left, placeholder "Search", live filter; clears itself when you navigate
 ```

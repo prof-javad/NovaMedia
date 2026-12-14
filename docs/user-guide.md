@@ -4,6 +4,8 @@
 
 **Home** shows what to watch next: *Continue watching*, favourites, *Recently added*, film and TV genres, unwatched and top rated. Each row has a **See all** link. **Customise Home**, at the bottom of Home or in Settings, Interface, hides rows and changes their order.
 
+**The bar at the top** holds everything. The Nova Media mark is on the left, the four everyday sections are pills in the middle (**Home**, **Movies**, **TV shows**, **Unwatched**), and the search field and the menu button are on the right. The menu has the rest: **Playlists**, **Folders**, **Settings**, then **Open file...**, **Open stream...**, **Rescan folders**, **Find missing subtitles** and **Quick Setup**, then the window's own commands: **Full screen**, **Minimize**, **Maximize** (or **Restore**), **Close**. The window has no separate buttons in its corner, so drag the bar (or double-click it) to move or maximise it; the section you are in is marked in the menu with the accent colour. On a narrow window the wordmark and the pill icons step aside so all four section names still fit, and the last message from Lumina appears in a slim strip along the bottom.
+
 **Collections** group titles your way, such as every Terminator film. Right-click a film or show, **Add to collection**, then pick one or make a **New collection**. Collections appear as a row on Home, in release order inside; right-click one to rename or delete it (the titles stay in your library).
 
 **Metadata language.** Settings, Library, **Metadata language** chooses the language of what TMDB says about your titles: names, summaries, taglines, genres, episode names, and the language of posters and logos. Pick a language and region such as Portuguese (Brazil) or Chinese (traditional); English is the default. Whatever TMDB has not translated (a summary or an episode name, often) is filled in in English, and a title TMDB has no translation for keeps its original or English name. Changing the language fetches every title's details again, so it takes a while on a big library (episode names stay as they were until their new ones arrive); your matches, favourites, watch progress, collections and anything you typed with **Edit details...** stay. It needs a TMDB key. Genre names follow the language too (Comedy becomes Comédia), so a smart playlist's genre rule must be written in the language in use, and genres you typed with **Edit details...** stay as you typed them. Lumina's own menus and buttons are still in English; the interface language comes in a later version.
@@ -12,7 +14,7 @@
 
 **Movies** and **TV shows** list your titles as posters. A small dot in the corner means you have not started it yet. Use the filter chips (All, Unwatched, In progress), the sort menu (A to Z, recently added or watched, year, rating, file size), and the grid or list and S, M, L size buttons.
 
-**Search** (top of the sidebar) finds titles as you type.
+**Search** (top right of the bar) finds titles as you type.
 
 **Folders** lists the folders Lumina watches, with counts, a **Scan now** button, **Refresh metadata**, and per-folder **Subtitles** and **Lock** (a PIN) buttons. Turn the Movies and TV shows sections on or off here.
 

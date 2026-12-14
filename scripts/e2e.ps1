@@ -1,6 +1,6 @@
-﻿# End-to-end tour with real mouse and keyboard on scratch data. Exit code 0 only if every check passes.
+# End-to-end tour with real mouse and keyboard on scratch data. Exit code 0 only if every check passes.
 # Run: powershell -File scripts\e2e.ps1   (needs a built Debug app and fixtures; run scripts\make-fixtures.ps1 first)
-param([ValidateSet("all", "settings", "player", "queue", "playlists", "folder", "essentials", "tracks", "launch", "taskbar", "assoc", "media", "library", "view", "sidebar", "audio", "network", "updates", "keys", "theme", "profiles", "tour", "controller", "details", "tvdetails", "home", "overview", "visual", "floating", "vlc", "scrub", "editmeta", "thumbs", "bookmarks", "sleep", "lock", "access", "record", "hdr", "mini", "subs")][string]$Part = "all")
+param([ValidateSet("all", "settings", "player", "queue", "playlists", "folder", "essentials", "tracks", "launch", "taskbar", "assoc", "media", "library", "view", "topbar", "audio", "network", "updates", "keys", "theme", "profiles", "tour", "controller", "details", "tvdetails", "home", "overview", "visual", "floating", "vlc", "scrub", "editmeta", "thumbs", "bookmarks", "sleep", "lock", "access", "record", "hdr", "mini", "subs")][string]$Part = "all")
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\e2e-lib.ps1"
 $fx = Join-Path (Split-Path $PSScriptRoot -Parent) "scratch\fixtures"
@@ -17,11 +17,13 @@ function Part-Settings {
             Check "every control on '$cat' has a name" ($bad -join "; ") ""
         }
         Click-Element $app "General"
-        foreach ($nav in "Home", "Movies", "TV shows", "Unwatched", "Folders") {
+        foreach ($nav in "Home", "Movies", "TV shows", "Unwatched") {
             Click-Element $app $nav
             Check "every control on '$nav' has a name" ((Audit-Names $app) -join "; ") ""
         }
-        Click-Element $app "Settings"
+        Click-Menu $app "Folders"
+        Check "every control on 'Folders' has a name" ((Audit-Names $app) -join "; ") ""
+        Click-Menu $app "Settings"
         Click-Element $app "Subtitles"
         CheckTrue "Subtitles page shows Bold" (Find-Element $app "Bold")
         Click-Element $app "Bold"
@@ -212,8 +214,8 @@ function Part-Playlists {
         Type-Text "Weekend{ENTER}"
         Start-Sleep -Milliseconds 600
         Mpv-Ipc $app @{ command = @('quit') } | Out-Null          # leave the player
-        CheckTrue "back on the library after quitting" (Find-Element $app "Playlists")
-        Click-Element $app "Playlists"
+        CheckTrue "back on the library after quitting" (Find-Element $app "Menu")
+        Click-Menu $app "Playlists"
         CheckTrue "saved playlist is listed" (Find-Element $app "Weekend" -Text)
         Click-Element $app "Rename Weekend"
         Type-Text "Friday{ENTER}"
@@ -222,7 +224,7 @@ function Part-Playlists {
         CheckTrue "Play starts the saved queue" (Wait-Path $app 'S01E01')
         CheckTrue "with both items" ((Mpv-Wait $app 'user-data/lumina/queue_count' '2') -eq "2")
         Mpv-Ipc $app @{ command = @('quit') } | Out-Null
-        Click-Element $app "Home"; Click-Element $app "Playlists"
+        Click-Element $app "Home"; Click-Menu $app "Playlists"
         Click-Element $app "Delete Friday"
         Click-Element $app "Delete"
         Check "delete removes it" ($null -eq (Find-Element $app "Friday" 800 -Text)) $true
@@ -572,7 +574,7 @@ function Part-Library {
         CheckTrue "hiding asks first" (Find-Element $app "Hide from library?" 2000 -Text)
         Click-Element $app "Hide"
         Check "hidden movie is gone" (Gone $app "Film Title" 1500) $true
-        Click-Element $app "Settings"; Click-Element $app "Library"
+        Click-Menu $app "Settings"; Click-Element $app "Library"
         Click-Element $app "Show hidden titles again"
         Start-Sleep -Milliseconds 1500
         Click-Element $app "Movies"
@@ -621,7 +623,7 @@ function Part-View {
         Check "size is saved" (Config-Value $app "interface.gridSize") "large"
 
         # the Settings page edits the same values
-        Click-Element $app "Settings"; Click-Element $app "Interface"
+        Click-Menu $app "Settings"; Click-Element $app "Interface"
         CheckTrue "Settings shows the library layout rows" (Find-Element $app "Poster size" 2000 -Text)
         Click-Element $app "Medium"
         Click-Element $app "Movies"
@@ -631,46 +633,89 @@ function Part-View {
     } finally { Stop-Lumina $app }
 }
 
-function Part-Sidebar {
-    Write-Host "Collapsible sidebar"
+function Part-TopBar {
+    Write-Host "Top bar navigation"
     $app = Start-Lumina "" @{} "movies" "" @() "" "$fx\library"
-    function NavWidth($app) { (Find-Element $app "Movies" 3000).Current.BoundingRectangle.Width }
     try {
         CheckTrue "library loads" (Find-Element $app "Zulu Movie" 8000)
-        $wide = NavWidth $app
-        Click-Element $app "Collapse sidebar"
-        Start-Sleep -Milliseconds 500
-        $narrow = NavWidth $app
-        CheckTrue "collapsing narrows the nav ($wide to $narrow)" ($narrow -lt $wide / 2)
-        Check "collapsed state is saved" (Config-Value $app "interface.compactSidebar") "true"
-        CheckTrue "the toggle now offers to expand" (Find-Element $app "Expand sidebar" 1500)
-        CheckTrue "nav items keep their names for screen readers" ((Find-Element $app "Settings" 1500) -ne $null)
-        Check "no controls lose their names while collapsed" ((Audit-Names $app) -join "; ") ""
 
-        Click-Element $app "TV shows"
-        CheckTrue "navigating works while collapsed" (Find-Element $app "Show Name" 4000)
+        # The old rail is gone, so is its collapse button.
+        CheckTrue "there is no sidebar to collapse any more" (Gone $app "Collapse sidebar")
+
+        # The logo anchors the bar, and the four everyday sections run across it as pills.
+        $logo = Find-Element $app "Nova Media logo" 3000
+        CheckTrue "the logo is in the bar" ($null -ne $logo)
+        $centre = $logo.Current.BoundingRectangle.Top + $logo.Current.BoundingRectangle.Height / 2
+        function In-Bar($name) {
+            Elements-Named $app $name | Where-Object {
+                [math]::Abs($_.Current.BoundingRectangle.Top + $_.Current.BoundingRectangle.Height / 2 - $centre) -le 8
+            } | Select-Object -First 1
+        }
+        $homePill = In-Bar "Home"; $movies = In-Bar "Movies"; $shows = In-Bar "TV shows"; $unwatched = In-Bar "Unwatched"
+        CheckTrue "Home, Movies, TV shows and Unwatched are pills in the bar" ($homePill -and $movies -and $shows -and $unwatched)
+        CheckTrue "the pills run left to right" (($homePill.Current.BoundingRectangle.Left -lt $movies.Current.BoundingRectangle.Left) -and
+                                              ($movies.Current.BoundingRectangle.Left -lt $shows.Current.BoundingRectangle.Left) -and
+                                              ($shows.Current.BoundingRectangle.Left -lt $unwatched.Current.BoundingRectangle.Left))
+        CheckTrue "the bar is above the page" ($homePill.Current.BoundingRectangle.Bottom -lt (Find-Element $app "Zulu Movie").Current.BoundingRectangle.Top)
+
+        # The pill row is centred on the window itself, not on the space the brand leaves over.
+        $wr = New-Object In+RECT; [In]::GetWindowRect($app.Hwnd, [ref]$wr) | Out-Null
+        $pillMid = ($homePill.Current.BoundingRectangle.Left + $unwatched.Current.BoundingRectangle.Right) / 2
+        $winMid = ($wr.L + $wr.R) / 2
+        CheckTrue "the pill row is centred on the window ($pillMid vs $winMid)" ([math]::Abs($pillMid - $winMid) -le 12)
+
+        # Search moved up there too, at the right edge beside the menu.
+        $search = In-Bar "Search your library"
+        CheckTrue "the search field is in the bar" ($null -ne $search)
+        CheckTrue "and sits after the pills" ($search.Current.BoundingRectangle.Left -gt $unwatched.Current.BoundingRectangle.Right)
+        $menuBtn = In-Bar "Menu"
+        CheckTrue "the menu button is beside it" ($null -ne $menuBtn)
+        CheckTrue "and owns the right edge of the window" (($wr.R - $menuBtn.Current.BoundingRectangle.Right) -le 40)
+
+        # Exactly one pill is the current section.
+        $p = $null
+        $selected = $movies.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p) -and $p.Current.IsSelected
+        CheckTrue "the Movies pill is the current one" $selected
+        Check "no control in the bar lost its name" ((Audit-Names $app) -join "; ") ""
+
+        # Search still filters the library from its new home.
         Click-Element $app "Search your library"
-        Start-Sleep -Milliseconds 600
-        CheckTrue "the search icon opens the sidebar again" ((NavWidth $app) -gt $narrow * 2)
-        Check "and saves that" (Config-Value $app "interface.compactSidebar") $null
         Type-Text "Zulu"
-        Check "search found the movie" ($null -ne (Find-Element $app "Zulu Movie" 3000)) $true
+        Check "search finds the movie from the bar" ($null -ne (Find-Element $app "Zulu Movie" 3000)) $true
+        Send-Keys "{ESC}"
+        Start-Sleep -Milliseconds 400
 
-        # Settings flips it live
-        Click-Element $app "Settings"; Click-Element $app "Interface"
-        Click-Element $app "Use the compact sidebar"
+        # The sections without a pill, the file actions and the window commands all live behind the menu button.
+        CheckTrue "Home no longer carries its own action buttons" (Gone $app "Open stream")
+        Click-Element $app "Menu"
+        Start-Sleep -Milliseconds 400
+        CheckTrue "the menu lists the rest of the sections" ((Find-Element $app "Playlists" 2000) -and (Find-Element $app "Folders" 2000) -and (Find-Element $app "Settings" 2000))
+        CheckTrue "the file and library actions moved in too" ((Find-Element $app "Open file" 2000) -and (Find-Element $app "Open stream" 2000) -and (Find-Element $app "Rescan folders" 2000))
+        CheckTrue "and so did the window buttons" ((Find-Element $app "Minimize" 2000) -and (Find-Element $app "Maximize" 2000) -and (Find-Element $app "Close" 2000))
+        Click-Element $app "Folders"
+        Start-Sleep -Milliseconds 600
+        CheckTrue "Folders opens from the menu" (Find-Element $app "Add folder" 4000)
+
+        # A pill brings you back, and the current section is always visible.
+        Click-Element $app "Home"
         Start-Sleep -Milliseconds 500
-        CheckTrue "the Settings toggle collapses it at once" ((NavWidth $app) -lt $wide / 2)
-        Click-Element $app "Use the compact sidebar"
-        Start-Sleep -Milliseconds 500
-        CheckTrue "and turning it off restores it" ((NavWidth $app) -gt $narrow * 2)
-        Check "no errors in the log after the sidebar tour" (Error-Count $app) 0
+        CheckTrue "a pill brings you back to Home" (Find-Element $app "Customise Home" 4000)
+        $hp = $null
+        $homeSelected = $homePill.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern, [ref]$hp) -and $hp.Current.IsSelected
+        CheckTrue "and it is the pill that shows as current" $homeSelected
+        $widePill = $movies.Current.BoundingRectangle.Width
+        Check "no errors in the log after the top bar tour" (Error-Count $app) 0
     } finally { Stop-Lumina $app }
 
-    # starts collapsed when saved
-    $app = Start-Lumina "" @{ "interface.compactSidebar" = "true" } "movies" "" @() "" "$fx\library"
+    # A saved small window opens with the tidied bar: the four section names stay, the wordmark and the icons give way.
+    $app = Start-Lumina "" @{ "interface.startFullscreen" = "false"; "interface.rememberWindow" = "true"; "window" = "120,80,700,600,0" } "movies" "" @() "" "$fx\library"
     try {
-        CheckTrue "a saved collapsed sidebar starts collapsed" ((Find-Element $app "Movies" 5000).Current.BoundingRectangle.Width -lt 200)
+        CheckTrue "the library loads in the small window" (Find-Element $app "Zulu Movie" 8000)
+        $smallPill = Find-Element $app "Movies" 4000
+        CheckTrue "the pills drop their icons on a narrow window ($widePill to $($smallPill.Current.BoundingRectangle.Width))" ($smallPill.Current.BoundingRectangle.Width -lt $widePill - 10)
+        CheckTrue "the last pill still fits inside the window" (Inside-Window $app "Unwatched")
+        CheckTrue "so does the overflow button" (Inside-Window $app "Menu")
+        Check "no control loses its name in the small window" ((Audit-Names $app) -join "; ") ""
     } finally { Stop-Lumina $app }
 }
 
@@ -719,7 +764,7 @@ function Part-Audio {
         Click-Region $app "gear"
         Mpv-Ipc $app @{ command = @('quit') } | Out-Null
         Start-Sleep -Milliseconds 800
-        Click-Element $app "Settings"; Click-Element $app "Audio"
+        Click-Menu $app "Settings"; Click-Element $app "Audio"
         $cb = Find-Element $app "Preset" 3000
         CheckTrue "Settings Audio shows the equalizer preset" ($null -ne $cb)
         Click-Screen ([int]($cb.Current.BoundingRectangle.X + 40)) ([int]($cb.Current.BoundingRectangle.Y + 20))
@@ -749,21 +794,21 @@ function Part-Network {
         $app = Start-Lumina "" @{} "" "" @() "" "" $prefix
         try {
             # --- a plain open stream ---
-            Click-Element $app "Open stream"
+            Click-Menu $app "Open stream"
             CheckTrue "the stream dialog appears" (Find-Element $app "Open a network stream" 3000 -Text)
             Click-Element $app "https://example.com/video.m3u8"
             Type-Text "$base/multi.mkv{ENTER}"
             CheckTrue "an open server plays" (Wait-Path $app 'multi\.mkv')
             Mpv-Ipc $app @{ command = @('quit') } | Out-Null
-            CheckTrue "quitting returns to the library" (Find-Element $app "Open stream" 5000)
+            CheckTrue "quitting returns to the library" (Find-Element $app "Add a folder" 5000)
 
             # --- recents ---
-            Click-Element $app "Open stream"
+            Click-Menu $app "Open stream"
             CheckTrue "the address is listed under Recent" (Find-Element $app "$base/multi.mkv" 3000 -Text)
             Send-Keys ("{ESC}"); Start-Sleep -Milliseconds 400
 
             # --- a login wall: wrong, then right ---
-            Click-Element $app "Open stream"
+            Click-Menu $app "Open stream"
             Click-Element $app "https://example.com/video.m3u8"
             Type-Text "$base/private/multi.mkv{ENTER}"
             CheckTrue "a login wall asks to sign in" (Find-Element $app "Sign in to 127.0.0.1" 5000 -Text)
@@ -782,7 +827,7 @@ function Part-Network {
             Start-Sleep -Milliseconds 800
 
             # --- remembered: no dialog the second time ---
-            Click-Element $app "Open stream"
+            Click-Menu $app "Open stream"
             Click-Element $app "https://example.com/video.m3u8"
             Type-Text "$base/private/multi.mkv{ENTER}"
             CheckTrue "a remembered login plays without asking" (Wait-Path $app 'multi\.mkv' 12000)
@@ -798,19 +843,19 @@ function Part-Network {
             Check "no password in config, database or log (found in: $($leaks.Name -join ', '))" $leaks.Count 0
 
             # --- errors in plain words ---
-            Click-Element $app "Open stream"
+            Click-Menu $app "Open stream"
             Click-Element $app "https://example.com/video.m3u8"
             Type-Text "$base/missing.mkv{ENTER}"
             CheckTrue "a 404 is explained" (Find-Element $app "127.0.0.1 says that address does not exist (404). Check it for typos." 5000 -Text)
             Click-Element $app "OK"
-            Click-Element $app "Open stream"
+            Click-Menu $app "Open stream"
             Click-Element $app "https://example.com/video.m3u8"
             Type-Text "http://127.0.0.1:1/x.mkv{ENTER}"
             CheckTrue "an unreachable server is explained" (Find-Element $app "Lumina could not reach 127.0.0.1. Check the address and your connection." 9000 -Text)
             Click-Element $app "OK"
 
             # --- saved logins ---
-            Click-Element $app "Settings"; Click-Element $app "Network"
+            Click-Menu $app "Settings"; Click-Element $app "Network"
             Click-Element $app "Saved logins"
             CheckTrue "the saved login is listed" (Find-Element $app "http://127.0.0.1:$port    alice" 3000)
             Click-Element $app "http://127.0.0.1:$port    alice"
@@ -827,7 +872,7 @@ function Part-Network {
         try {
             CheckTrue "a broken file says why instead of hanging" (Find-Element $app "Could not play broken.mkv" 8000 -Text)
             Click-Element $app "OK"
-            CheckTrue "and Lumina is back on the library" (Find-Element $app "Open stream" 4000)
+            CheckTrue "and Lumina is back on the library" (Find-Element $app "Add a folder" 4000)
         } finally { Stop-Lumina $app }
     } finally {
         if ($py -and -not $py.HasExited) { Stop-Process $py -Force }
@@ -1082,7 +1127,7 @@ function Part-Details {
             Click-Element $app "New playlist..."
             Click-Element $app "Playlist name"; Type-Text "Night{ENTER}"
             Start-Sleep -Milliseconds 700
-            Click-Element $app "Playlists"
+            Click-Menu $app "Playlists"
             CheckTrue "the playlist was created with the movie" (Find-Element $app "Night" 4000)
             Click-Element $app "Movies"
             Click-Element $app "The End of Oak Street"
@@ -1244,26 +1289,26 @@ function Part-Overview {
         try {
             CheckTrue "the library fills in" (Find-Element $app "Recently added" 15000 -Text)
             Start-Sleep -Seconds 4
-            Click-Element $app "Folders"
+            Click-Menu $app "Folders"
             CheckTrue "the overview shows when it was last updated" (Find-Element $app "Last update: Today" 4000 -Text -Contains)
             CheckTrue "one film is counted" ((Find-Element $app "Films" 3000 -Text) -and (Find-Element $app "1" 1500 -Text))
             CheckTrue "two episodes are counted" ((Find-Element $app "TV episodes" 3000 -Text) -and (Find-Element $app "2" 1500 -Text))
             CheckTrue "the size on disk is shown" ((Find-Element $app "On disk" 3000 -Text) -and (Find-Element $app " MB" 1500 -Text -Contains))
             Save-Window $app.Hwnd "$env:TEMP/lumina-overview.png"
 
-            # turn TV shows off: the sidebar entry and the Home tile go, Movies stay
+            # turn TV shows off: the top bar pill and the Home tile go, Movies stay
             Click-Element $app "Show TV shows"
             Start-Sleep -Milliseconds 600
             Check "the setting is saved" (Config-Value $app "library.showShows") "false"
-            CheckTrue "TV shows leaves the sidebar" (Gone $app "TV shows")
+            CheckTrue "TV shows leaves the top bar" (Gone $app "TV shows")
             CheckTrue "Movies stays" (Find-Element $app "Movies" 2000)
             Click-Element $app "Home"
             CheckTrue "the show is gone from Home" (Gone $app "VisionQuest")
             CheckTrue "the film is still there" (Find-Element $app "The End of Oak Street" 3000)
-            Click-Element $app "Folders"
+            Click-Menu $app "Folders"
             Click-Element $app "Show TV shows"
             Start-Sleep -Milliseconds 600
-            CheckTrue "turning it on brings the sidebar entry back" (Find-Element $app "TV shows" 3000)
+            CheckTrue "turning it on brings the top bar pill back" (Find-Element $app "TV shows" 3000)
             Check "and is saved" (Config-Value $app "library.showShows") $null
 
             # refresh metadata runs the whole fill again and says so
@@ -1314,15 +1359,15 @@ function Part-Visual {
             Click-Element $app "VisionQuest"
             Start-Sleep -Milliseconds 1500
             Save-Window $app.Hwnd "$env:TEMP/lumina-visual-show.png"
-            Click-Element $app "Folders"
+            Click-Menu $app "Folders"
             Start-Sleep -Milliseconds 500
             Save-Window $app.Hwnd "$env:TEMP/lumina-visual-folders.png"
 
             # the smallest window: nothing is cut off at the right edge
             Resize-Main $app 600 600
             Click-Element $app "Home"
-            CheckTrue "Home at the smallest size: the last shortcut tile fits" (Inside-Window $app "Folders")
-            CheckTrue "Home: the Open stream button fits" (Inside-Window $app "Open stream")
+            CheckTrue "Home at the smallest size: the last top bar pill fits" (Inside-Window $app "Unwatched")
+            CheckTrue "Home: the recently added shelf fits" (Inside-Window $app "Recently added" -Text)
             Save-Window $app.Hwnd "$env:TEMP/lumina-visual-home-small.png"
             Click-Element $app "The End of Oak Street"
             Start-Sleep -Milliseconds 1200
@@ -1357,7 +1402,7 @@ function Part-Floating {
         Check "starts as the classic bar" (Mpv-Get $app 'user-data/lumina/style') "classic"
         Mpv-Ipc $app @{ command = @('quit') } | Out-Null
         Start-Sleep -Milliseconds 800
-        Click-Element $app "Settings"
+        Click-Menu $app "Settings"
         Click-Element $app "Interface"
         Click-Element $app "Floating pill"
         Start-Sleep -Milliseconds 500
@@ -1395,7 +1440,7 @@ function Part-Floating {
         Click-Region $app "speed"
 
         Click-Region $app "close"
-        CheckTrue "Close leaves the video and returns to the library" (Find-Element $app "Open stream" 6000)
+        CheckTrue "Close leaves the video and returns to the library" (Find-Element $app "Add a folder" 6000)
         CheckTrue "no errors in the log" ((Error-Count $app) -eq 0)
     } finally { Stop-Lumina $app }
 }
@@ -1625,7 +1670,7 @@ function Part-Sleep {
         try {
             CheckTrue "controller ready" (Mpv-Ready $app)
             Mpv-Ipc $app @{ command = @('script-message', 'lumina-do', 'sleep', '0.05') } | Out-Null
-            CheckTrue "with 'stop' the timer returns to the library" (Find-Element $app "Open stream" 12000)
+            CheckTrue "with 'stop' the timer returns to the library" (Find-Element $app "Add a folder" 12000)
         } finally { Stop-Lumina $app }
 
         # --- stop at the end of the file ---
@@ -1635,7 +1680,7 @@ function Part-Sleep {
             Mpv-Ipc $app @{ command = @('script-message', 'lumina-do', 'sleep', 'eof') } | Out-Null
             Check "end of file is shown" (Mpv-Wait $app 'user-data/lumina/sleep_label' 'End of file') "End of file"
             Seek-Near-End $app
-            CheckTrue "when the file ends it stops and returns to the library" (Find-Element $app "Open stream" 15000)
+            CheckTrue "when the file ends it stops and returns to the library" (Find-Element $app "Add a folder" 15000)
         } finally { Stop-Lumina $app }
 
         # --- the PC-level choices are only logged here ---
@@ -1721,7 +1766,7 @@ function Part-Lock {
         CheckTrue "Home has nothing to show" (Find-Element $app "Nothing here yet" 3000 -Text)
 
         # a wrong PIN is refused and asks again; the right one opens it
-        Click-Element $app "Folders"
+        Click-Menu $app "Folders"
         Click-Element $app "Unlock the locked folders"
         CheckTrue "unlocking asks for the PIN" (Find-Element $app "Enter your PIN" 4000 -Text)
         Type-Text "1111{ENTER}"
@@ -1733,7 +1778,7 @@ function Part-Lock {
         CheckTrue "the right PIN brings the movies back" (Find-Element $app "Film Title" 4000)
 
         # lock again from the page
-        Click-Element $app "Folders"
+        Click-Menu $app "Folders"
         Click-Element $app "Lock the locked folders now"
         Click-Element $app "Movies"
         CheckTrue "locking again hides them at once" (Gone $app "Film Title" 1500)
@@ -1752,16 +1797,16 @@ function Part-Lock {
         Type-Text "4821{ENTER}"
         CheckTrue "the right PIN plays it" (Wait-Path $app 'Film Title' 15000)
         Mpv-Ipc $app @{ command = @('quit') } | Out-Null
-        CheckTrue "back in the library" (Find-Element $app "Settings" 8000)   # the Movies page is shown again, which has no Open stream button
+        CheckTrue "back in the library" (Find-Element $app "Sort by" 8000)   # the Movies page is shown again
 
         # removing the PIN unlocks everything
-        Click-Element $app "Settings"
+        Click-Menu $app "Settings"
         Click-Element $app "Privacy"
         Click-Element $app "Remove the PIN"
         CheckTrue "removing asks for the PIN" (Find-Element $app "Enter your PIN" 4000 -Text)
         Type-Text "4821{ENTER}"
         CheckTrue "and says so" (Find-Element $app "PIN removed. No folder is locked." 5000 -Text)
-        Click-Element $app "Folders"
+        Click-Menu $app "Folders"
         CheckTrue "the folder can be locked again (it is unlocked now)" (Find-Element $app "Lock folder" 3000)
         Click-Element $app "Movies"
         CheckTrue "and its movies are back without a PIN" (Find-Element $app "Film Title" 4000)
@@ -1840,7 +1885,7 @@ function Part-Access {
         CheckTrue "leaving works" (Find-Element $app "Fullscreen" 3000)
 
         Press "Close video"
-        CheckTrue "Close video returns to the library" (Find-Element $app "Open stream" 6000)
+        CheckTrue "Close video returns to the library" (Find-Element $app "Add a folder" 6000)
         CheckTrue "and the player controls are gone from the tree" (Gone $app "Skip forward" 1200)
         CheckTrue "no errors in the log" ((Error-Count $app) -eq 0)
     } finally { Stop-Lumina $app }
@@ -1890,7 +1935,7 @@ function Part-Record {
             Check "recording starts" (Mpv-Wait $app 'user-data/lumina/recording' 'yes' 4000) "yes"
             Start-Sleep -Seconds 2
             Mpv-Ipc $app @{ command = @('quit') } | Out-Null
-            CheckTrue "back in the library" (Find-Element $app "Open stream" 8000)
+            CheckTrue "back in the library" (Find-Element $app "Add a folder" 8000)
             Start-Sleep -Seconds 1
             $files = @(Get-ChildItem $rec -Filter *.mkv -ErrorAction SilentlyContinue)
             Check "a second recording file exists and is not empty" (($files.Count -eq 2) -and (($files | Where-Object { $_.Length -gt 50000 }).Count -eq 2)) $true
@@ -1977,7 +2022,7 @@ function Part-Mini {
         # leaving the video while in the miniplayer restores the window too
         Send-Keys ("w"); Start-Sleep -Milliseconds 1500
         Mpv-Ipc $app @{ command = @('quit') } | Out-Null
-        CheckTrue "back in the library" (Find-Element $app "Open stream" 8000)
+        CheckTrue "back in the library" (Find-Element $app "Add a folder" 8000)
         $r3 = New-Object In+RECT; [In]::GetWindowRect($app.Hwnd, [ref]$r3) | Out-Null
         CheckTrue "the library window is the normal size, not the small one" ([math]::Abs(($r3.R - $r3.L) - $w0) -le 3)
         Check "and not on top" (Is-Topmost $app.Hwnd) $false
@@ -2020,7 +2065,7 @@ function Part-Subs {
             Click-Element $app "OK"
 
             # a folder, from the Folders page
-            Click-Element $app "Folders"
+            Click-Menu $app "Folders"
             CheckTrue "a folder has a subtitles button" (Find-Element $app "Find subtitles for this folder" 3000)
             Click-Element $app "Find subtitles for this folder"
             CheckTrue "it skips what already has them" (Find-Element $app "already had them" 15000 -Text -Contains)
@@ -2051,14 +2096,14 @@ function Part-Subs {
             Mpv-Ipc $app @{ command = @('script-message', 'lumina-do', 'sub-delay', '0.5') } | Out-Null
             Start-Sleep -Milliseconds 800
             Mpv-Ipc $app @{ command = @('quit') } | Out-Null
-            CheckTrue "back in the library" (Find-Element $app "Open stream" 8000)
+            CheckTrue "back in the library" (Find-Element $app "Add a folder" 8000)
             $env:LUMINA_INSTANCE = $app.Instance
             Start-Process $Exe -ArgumentList "`"$fx\multi.mkv`"" | Out-Null
             CheckTrue "playing it again" (Wait-Path $app 'multi' 15000)
             Check "its subtitle size came back" ([math]::Round([double](Mpv-Wait $app 'sub-scale' 1.2 5000), 2)) 1.2
             Check "and its delay" ([math]::Round([double](Mpv-Get $app 'sub-delay'), 2)) 0.5
             Mpv-Ipc $app @{ command = @('quit') } | Out-Null
-            CheckTrue "back in the library again" (Find-Element $app "Open stream" 8000)
+            CheckTrue "back in the library again" (Find-Element $app "Add a folder" 8000)
             Start-Process $Exe -ArgumentList "`"$fx\surround51.mkv`"" | Out-Null
             CheckTrue "another video plays" (Wait-Path $app 'surround51' 15000)
             Check "and has its own, normal, look" ([math]::Round([double](Mpv-Get $app 'sub-scale'), 2)) 1
@@ -2128,17 +2173,17 @@ function Part-Keys {
 function Part-Theme {
     Write-Host "Light and dark theme"
     $page = @(1700, 1300)      # empty page area on the Settings page
-    $side = @(100, 1000)       # empty sidebar area
+    $bar = @(8, 40)            # the top bar's left edge, beside the logo
     $app = Start-Lumina "" @{} "settings"
     try {
         CheckTrue "starts dark" ((Pixel-Luma $app $page[0] $page[1]) -lt 45)
-        CheckTrue "the sidebar is dark too" ((Pixel-Luma $app $side[0] $side[1]) -lt 45)
+        CheckTrue "the top bar is dark too" ((Pixel-Luma $app $bar[0] $bar[1]) -lt 45)
 
         Click-Element $app "Light"
         Start-Sleep -Milliseconds 500
         Check "Light is saved" (Config-Value $app "general.theme") "light"
         CheckTrue "the page turns light at once, with no restart" ((Pixel-Luma $app $page[0] $page[1]) -gt 220)
-        CheckTrue "so does the sidebar" ((Pixel-Luma $app $side[0] $side[1]) -gt 220)
+        CheckTrue "so does the top bar" ((Pixel-Luma $app $bar[0] $bar[1]) -gt 220)
         CheckTrue "settings text is still findable" (Find-Element $app "Accent colour" 2000 -Text)
         Check "every control still has a name in the light theme" ((Audit-Names $app) -join "; ") ""
         Save-Window $app.Hwnd "$env:TEMP\lumina-theme-light.png"
@@ -2218,7 +2263,7 @@ Run-Part "assoc" { Part-Assoc }
 Run-Part "media" { Part-Media }
 Run-Part "library" { Part-Library }
 Run-Part "view" { Part-View }
-Run-Part "sidebar" { Part-Sidebar }
+Run-Part "topbar" { Part-TopBar }
 Run-Part "audio" { Part-Audio }
 Run-Part "network" { Part-Network }
 Run-Part "updates" { Part-Updates }

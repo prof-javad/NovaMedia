@@ -95,6 +95,25 @@ function Invoke-Element($app, [string]$name, [int]$timeoutMs = 5000) {
     Start-Sleep -Milliseconds 500
 }
 
+# Every element with this name across the app's windows: one page can hold several controls with the same word.
+function Elements-Named($app, [string]$name) {
+    $out = @()
+    $cond = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty), $name
+    $pidCond = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ProcessIdProperty), $app.Proc.Id
+    foreach ($w in [Windows.Automation.AutomationElement]::RootElement.FindAll([Windows.Automation.TreeScope]::Children, $pidCond)) {
+        foreach ($e in $w.FindAll([Windows.Automation.TreeScope]::Descendants, $cond)) { $out += $e }
+    }
+    return $out
+}
+
+# Playlists, Folders and Settings sit behind the top bar's overflow button: reach them the way a user does.
+function Click-Menu($app, [string]$name) {
+    Click-Element $app "Menu"
+    Start-Sleep -Milliseconds 400
+    Click-Element $app $name
+    Start-Sleep -Milliseconds 500
+}
+
 function Click-Element($app, [string]$name, [switch]$Right) {
     $e = Find-Element $app $name
     if (-not $e) { throw "control '$name' not found" }

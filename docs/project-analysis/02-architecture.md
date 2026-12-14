@@ -68,7 +68,7 @@ flowchart TB
 ### Layer Responsibilities
 
 1. **Presentation Layer**:
-   - `MainWindow` hosts a collapsible `Sidebar`, a `Pages` container switching between 6 page `Visibility` states, a `Stage` container hosting `MpvHost`, and an invisible `MirrorHost` hosting `PlayerMirror` for UI Automation / screen readers.
+   - `MainWindow` hosts a horizontal `TopBar` (logo, section pills, search, overflow menu), a `Pages` container switching between 6 page `Visibility` states, a `Stage` container hosting `MpvHost`, and an invisible `MirrorHost` hosting `PlayerMirror` for UI Automation / screen readers.
    - `ThemeManager` ([ThemeManager.cs](../../src/Lumina/Theme/ThemeManager.cs)) swaps WPF-UI themes and mutates `SolidColorBrush` resources at runtime using `Palette.g.cs` and `Accent.cs`.
    - `lumina-osc.lua` draws all playback controls, menus, panels, toasts, and skip prompts directly into mpv's OSD layer.
 2. **Domain & Service Layer**:

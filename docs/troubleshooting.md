@@ -7,7 +7,7 @@ Lumina is tuned for smooth playback on modest graphics hardware, but a few setti
 1. **Settings, Performance, Keep the picture in step with**: leave it on *The sound* (the default). The *screen* option redraws on every refresh, which is five times the work on a 120 Hz display and cannot lock at 1.5x speed.
 2. **Hardware decoding**: leave it on *Direct3D 11, zero-copy (recommended)*. If a driver has trouble, choose *copy*.
 3. **Settings, Video, Picture scaling**: *Fast* (default) keeps playback smooth while other programs are busy. *High quality* looks sharper but can stutter on integrated graphics.
-4. **Settings, Interface, Frosted-glass sidebar**: off if you suspect it. It is switched off by itself while a video plays.
+4. **Settings, Interface, Frosted glass**: off if you suspect it. It is switched off by itself while a video plays.
 5. Smooth motion (frame blending) costs graphics time; keep it off on integrated graphics.
 
 Press `i` during playback for statistics (dropped frames, decoder, and so on) when reporting a problem.
@@ -63,6 +63,6 @@ Delete `lumina.db` to start the library afresh (your files are never touched). L
 
 **Does it support HDR displays?** Yes. With Windows HDR switched on, HDR video is passed to the display; on a normal display it is tone mapped (choose the method under Settings, Video).
 
-**Can I make it look different?** Nine accents, dark or light, four controller styles, a compact sidebar and adjustable poster sizes.
+**Can I make it look different?** Nine accents, dark or light, four controller styles, a navigation bar that tidies itself on narrow windows and adjustable poster sizes.
 
 **Windows 7, 8, macOS or Linux?** Not supported. Lumina needs Windows 10 version 1809 or newer.

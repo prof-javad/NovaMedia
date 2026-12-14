@@ -30,6 +30,8 @@ dotnet run --project src/Lumina -c Release
 powershell -File scripts\gate.ps1 -SkipUi
 ```
 
+Commits go through `backup-and-commit.bat` (double-click it, or pass the message as an argument): it first zips the source and the `.git` history into the git-ignored `backups\` folder, then asks for a message and commits with the GitHub identity set at the top of that file.
+
 ## Architecture & Technical Documentation
 
 Before modifying any subsystem, **read the relevant technical documentation** starting from the index:

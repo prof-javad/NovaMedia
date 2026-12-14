@@ -65,7 +65,7 @@ The single source is `replica/design/tokens.json`; `build_wpf.py` generates `Tok
 | Window and taskbar | `assets/brand/app-icon/lumina.ico` |
 | Executable and installer | the same `.ico` |
 | Tray | `assets/brand/tray-icon/lumina-tray-dark.ico` / `-light.ico` |
-| Sidebar | the full mark as vector (`Theme/BrandMark.xaml`, generated) beside the Garet Heavy wordmark; the mark alone when the sidebar is collapsed |
+| Sidebar | the full mark as vector (`Theme/BrandMark.xaml`, generated) beside the Garet Heavy wordmark; the mark alone when the window is too narrow for both |
 | Marketing | the lockups in `assets/brand/logo/` |
 
 ## Brand lines

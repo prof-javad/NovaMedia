@@ -105,10 +105,8 @@ public static class Catalog
             "Percentage scale for Genres and Collections tiles on Home (50 to 200, default 100).", "100"),
         Text("interface.homeRows", "interface", "Home", "Home rows (advanced)", "",
             "What Customise Home saves. Row names joined with +, top to bottom; a minus hides one.", "recent+continue+-unwatched"),
-        Toggle("interface.translucency", "interface", "Look", "Frosted-glass sidebar", true,
-            "Lets the desktop show through the sidebar, blurred, as in Windows 11. It is switched off by itself while a video plays. If anything stutters, turn it off here."),
-        Toggle("interface.compactSidebar", "interface", "Layout", "Use the compact sidebar", false,
-            "Icons only. The button at the top of the sidebar does the same."),
+        Toggle("interface.translucency", "interface", "Look", "Frosted glass", true,
+            "Lets the desktop show through the top bar and the status strip, blurred, as in Windows 11. It is switched off by itself while a video plays. If anything stutters, turn it off here."),
         Choice("interface.librarySort", "interface", "Library", "Sort titles by", "title",
             Lumina.Library.LibrarySort.Choices, "Also on the Movies and TV shows pages."),
         Choice("interface.libraryView", "interface", "Library", "Show titles as", "grid", Ch("grid|Posters", "list|List"), segmented: true),
@@ -290,8 +288,8 @@ public static class Catalog
         Slider("subtitles.position", "subtitles", "Appearance", "Position", 100, 0, 100, 1, "%", "0 is the top of the picture, 100 the bottom.", Opt("sub-pos")),
 
         // ---------------- Library ----------------
-        Toggle("library.showMovies", "library", "Show in library", "Show movies", true, "Off hides movies from Home, the sidebar and the lists. Your files stay and are still scanned."),
-        Toggle("library.showShows", "library", "Show in library", "Show TV shows", true, "Off hides TV shows from Home, the sidebar and the lists. Your files stay and are still scanned."),
+        Toggle("library.showMovies", "library", "Show in library", "Show movies", true, "Off hides movies from Home, the top bar and the lists. Your files stay and are still scanned."),
+        Toggle("library.showShows", "library", "Show in library", "Show TV shows", true, "Off hides TV shows from Home, the top bar and the lists. Your files stay and are still scanned."),
         Choice(Lumina.Metadata.MetadataLanguage.SettingKey, "library", "Metadata", "Metadata language", Lumina.Metadata.MetadataLanguage.Default, Lumina.Metadata.MetadataLanguage.Choices,
             "The language of titles, summaries, taglines, genres, episode names, posters and logos from TMDB. English fills in whatever TMDB has not translated. Changing it fetches your library's details again; your matches, favourites, watch progress and anything you typed with Edit details stay. Needs a TMDB key."),
         Button("library.folders", "library", "Folders", "Manage folders", "open-folders", "Add or remove the folders Nova Media scans."),

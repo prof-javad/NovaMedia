@@ -8,7 +8,7 @@ namespace Lumina.Player;
 /// Borderless fullscreen over the whole monitor, taskbar included, and back to exactly the previous placement.
 /// mpv's own fullscreen cannot be used: its window is a child of ours, so it would only fill our window.
 /// </summary>
-public sealed class Fullscreen(Window window, UIElement chrome)
+public sealed class Fullscreen(Window window, UIElement? chrome = null)
 {
     [StructLayout(LayoutKind.Sequential)]
     struct Point32 { public int X, Y; }
@@ -185,7 +185,10 @@ public sealed class Fullscreen(Window window, UIElement chrome)
         if (On) Exit(); else Enter(keepChrome);
     }
 
-    public void SetChrome(bool visible) => chrome.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    public void SetChrome(bool visible)
+    {
+        if (chrome != null) chrome.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     public void Enter(bool keepChrome = false)
     {
@@ -210,7 +213,7 @@ public sealed class Fullscreen(Window window, UIElement chrome)
         window.Deactivated += OnDeactivated;
         window.Activated += OnActivated;
         window.StateChanged += OnStateChanged;
-        chrome.Visibility = keepChrome ? Visibility.Visible : Visibility.Collapsed;
+        if (chrome != null) chrome.Visibility = keepChrome ? Visibility.Visible : Visibility.Collapsed;
 
         var hwnd = new WindowInteropHelper(window).Handle;
         var (x, y, w, h) = LeaveTaskbarEdge(MonitorBounds(hwnd));
@@ -232,7 +235,7 @@ public sealed class Fullscreen(Window window, UIElement chrome)
         window.Deactivated -= OnDeactivated;
         window.Activated -= OnActivated;
         window.StateChanged -= OnStateChanged;
-        chrome.Visibility = Visibility.Visible;
+        if (chrome != null) chrome.Visibility = Visibility.Visible;
         Frame(new WindowInteropHelper(window).Handle, false);
         window.Topmost = _topmost;
         window.ResizeMode = _resize;
