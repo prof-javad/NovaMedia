@@ -4,6 +4,9 @@ All notable changes to **Nova Media** (formerly Lumina) are listed here. The for
 
 ## [Unreleased]
 
+### Fixed
+- **Alt+Tab and Win+D work in fullscreen.** Fullscreen sits on top of the taskbar by being always on top, so Windows kept it over the window you switched to and the switch seemed to do nothing. It now steps behind whichever window comes to the front and comes back on top when you choose it again; Win+D brings the desktop up.
+
 ### Changed
 - **Navigation moved into a top bar.** The left sidebar is gone: the Nova Media mark and wordmark anchor a 64 px bar, Home, Movies, TV shows and Unwatched are pills centred on the window, and the search field and menu button own the right edge. Playlists, Folders, Settings, Quick Setup, Open file, Open stream and Rescan folders live behind the menu button, which wears the accent while one of the menu's sections is open.
 - **The window has no caption buttons of its own.** Minimize, Maximize/Restore, Close and Full screen are the last group in the top bar's menu, so the bar can use the whole width. Dragging the bar (or double-clicking it) still moves and maximizes the window, and Esc, Alt+F4 and the taskbar keep working as before.

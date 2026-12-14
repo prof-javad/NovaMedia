@@ -39,6 +39,12 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int max);
+    [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr module, WinEventProc proc, uint pid, uint tid, uint flags);
+    [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
+
+    delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
+    const uint EVENT_SYSTEM_FOREGROUND = 0x0003, WINEVENT_OUTOFCONTEXT = 0, OBJID_WINDOW = 0;
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
@@ -79,9 +85,9 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
     }
 
     const uint MONITOR_DEFAULTTONEAREST = 2;
-    const uint SWP_NOSIZE = 0x01, SWP_NOMOVE = 0x02, SWP_FRAMECHANGED = 0x20, SWP_SHOWWINDOW = 0x40;
+    const uint SWP_NOSIZE = 0x01, SWP_NOMOVE = 0x02, SWP_FRAMECHANGED = 0x20, SWP_SHOWWINDOW = 0x40, SWP_NOACTIVATE = 0x10;
     const int WM_GETMINMAXINFO = 0x0024, WM_WINDOWPOSCHANGING = 0x0046;
-    static readonly IntPtr HWND_TOPMOST = new(-1);
+    static readonly IntPtr HWND_TOPMOST = new(-1), HWND_BOTTOM = new(1);
 
     WindowState _state;
     WindowStyle _style;
@@ -89,30 +95,68 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
     bool _topmost;
     Rect _bounds;
     HwndSource? _source;
+    WinEventProc? _foregroundProc;    // the system holds only the pointer, so it must stay alive as a field
+    IntPtr _foregroundHook;
 
     readonly Lumina.Windows.TaskbarReveal _reveal = new(window);
 
     public bool On { get; private set; }
 
-    // Fullscreen sits above the taskbar by being topmost; while another window is chosen (Alt+Tab, a click elsewhere) it must stop being topmost,
-    // or the window that was switched to opens underneath it and the switch seems to do nothing. Keep topmost while an owned window of ours is active.
-    void OnDeactivated(object? s, EventArgs e)
+    // Fullscreen covers the taskbar by being topmost. A topmost window also stays over the window the user switches to (Alt+Tab, Win+D, a click),
+    // and dropping the topmost flag alone is not enough: Windows then keeps it above every ordinary window, so the switch still seems to do nothing.
+    // The window has to step down to the bottom of the order, and come back up when it is chosen again.
+    void OnDeactivated(object? s, EventArgs e) => Post(FollowForeground);
+    void OnForegroundEvent(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
+    {
+        if (ev == EVENT_SYSTEM_FOREGROUND && idObject == OBJID_WINDOW) Post(FollowForeground);
+    }
+
+    void Post(Action action) => window.Dispatcher.BeginInvoke(action, System.Windows.Threading.DispatcherPriority.Background);
+
+    /// <summary>Move with the window that is in front: our own windows put fullscreen back on top, another program's send it behind.</summary>
+    void FollowForeground()
     {
         if (!On) return;
-        window.Dispatcher.BeginInvoke(() =>
+        var fg = GetForegroundWindow();
+        if (fg == IntPtr.Zero) return;
+        GetWindowThreadProcessId(fg, out var pid);
+        var cls = new System.Text.StringBuilder(64);
+        GetClassName(fg, cls, cls.Capacity);
+        var name = cls.ToString();
+        if (pid == (uint)Environment.ProcessId)
         {
-            if (!On || window.IsActive) return;
-            foreach (Window owned in window.OwnedWindows)
-                if (owned.IsActive) return;
-            var fg = GetForegroundWindow();
-            if (fg != IntPtr.Zero)
-            {
-                GetWindowThreadProcessId(fg, out var pid);
-                if (pid == (uint)Environment.ProcessId) return;
-            }
-            window.Topmost = _topmost;
-        });
+            if (!window.Topmost) window.Topmost = true;
+            return;
+        }
+        // Win+D (show desktop) brings the desktop itself to the front. Windows lowers the other windows but not a topmost one, so the picture would
+        // keep the desktop covered; a fullscreen window steps aside the same way it does for any other program.
+        if (name is "Progman" or "WorkerW")
+        {
+            if (window.WindowState != WindowState.Minimized) window.WindowState = WindowState.Minimized;
+            return;
+        }
+        if (StepAsideFor(name)) StepBehind();
     }
+
+    /// <summary>
+    /// The taskbar and the desktop are not "another program": the taskbar reveal makes the taskbar the front window for a moment while the video keeps playing.
+    /// </summary>
+    public static bool IsShellSurface(string windowClass) => windowClass is
+        "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "Progman" or "WorkerW" or "TaskListThumbnailWnd" or
+        "Windows.UI.Core.CoreWindow" or "XamlExplorerHostIslandWindow" or "MultitaskingViewFrame" or "ForegroundStaging";
+
+    /// <summary>True when fullscreen must stop covering the screen because another program's window is in front.</summary>
+    public static bool StepAsideFor(string windowClass) => !IsShellSurface(windowClass);
+
+    /// <summary>Drop the topmost flag and put the window under every other window, so the window that was switched to is really visible.</summary>
+    void StepBehind()
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        if (window.Topmost) window.Topmost = false;
+        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
     void OnActivated(object? s, EventArgs e) { if (On) window.Topmost = true; }
     void OnStateChanged(object? s, EventArgs e)
     {
@@ -219,6 +263,8 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
         var (x, y, w, h) = LeaveTaskbarEdge(MonitorBounds(hwnd));
         _reveal.Start();
         On = true;
+        _foregroundProc = OnForegroundEvent;
+        _foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, _foregroundProc, 0, 0, WINEVENT_OUTOFCONTEXT);
         _source = HwndSource.FromHwnd(hwnd);
         _source?.AddHook(Hook);
         Frame(hwnd, true);
@@ -229,6 +275,8 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
     {
         if (!On) return;
         On = false;
+        if (_foregroundHook != IntPtr.Zero) { UnhookWinEvent(_foregroundHook); _foregroundHook = IntPtr.Zero; }
+        _foregroundProc = null;
         _source?.RemoveHook(Hook);
         _source = null;
         _reveal.Stop();

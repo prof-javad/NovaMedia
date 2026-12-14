@@ -165,6 +165,25 @@ public class FullscreenKeyTests
 }
 
 
+public class FullscreenFrontTests
+{
+    // The taskbar reveal makes the taskbar the front window for a moment while the video plays; the desktop comes to the front with Win+D.
+    [Theory]
+    [InlineData("Shell_TrayWnd")]
+    [InlineData("Shell_SecondaryTrayWnd")]
+    [InlineData("Progman")]
+    [InlineData("WorkerW")]
+    [InlineData("Windows.UI.Core.CoreWindow")]
+    public void TheTaskbarAndTheDesktopDoNotPushFullscreenAside(string cls) => Assert.False(Fullscreen.StepAsideFor(cls));
+
+    [Theory]
+    [InlineData("Notepad")]
+    [InlineData("Chrome_WidgetWin_1")]
+    [InlineData("TaskSwitcherWnd")]   // the Alt+Tab switcher itself: it is how the user looks, not where the user goes
+    [InlineData("CabinetWClass")]
+    public void AnotherProgramsWindowPushesFullscreenAside(string cls) => Assert.True(Fullscreen.StepAsideFor(cls));
+}
+
 public class MouseForwarderMathTests
 {
     [Theory]

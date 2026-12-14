@@ -38,6 +38,10 @@ Get-FileHash .\Lumina-0.1.0-setup.exe -Algorithm SHA256
 
 Rest the pointer at the screen edge where the taskbar lives for a moment; Lumina brings it up and gives focus back when you move away.
 
+## Alt+Tab or Win+D in fullscreen
+
+Both work. Fullscreen covers the taskbar by staying on top of every window, so Lumina steps behind the window you switch to (Alt+Tab, a click on the taskbar, Win+D) and goes back on top when you choose it again. Win+D minimizes the video to the taskbar so the desktop is free; click the taskbar button to bring the fullscreen picture back.
+
 ## Where Lumina keeps its data
 
 | What | Installed | Portable build |
