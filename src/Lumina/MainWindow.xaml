@@ -5,7 +5,7 @@
         xmlns:app="clr-namespace:Lumina"
         Title="Nova Media" Icon="pack://application:,,,/NovaMedia;component/Assets/Brand/lumina.ico" Width="1366" Height="820" MinWidth="1000" MinHeight="640" AllowDrop="True"
         Background="{DynamicResource Lumina.Brush.Bg}" FontFamily="{StaticResource Lumina.Font.Text}" WindowBackdropType="None" ExtendsContentIntoTitleBar="True"
-        WindowStartupLocation="CenterScreen" Drop="OnDrop">
+        WindowStartupLocation="CenterScreen" Drop="OnDrop" BorderBrush="Transparent" BorderThickness="0">
 
     <Window.Resources>
         <!-- One row of the top bar's menu: a quiet glyph and its label. -->
@@ -146,8 +146,7 @@
         <Border x:Name="DragStrip" Grid.Row="0" Height="12" VerticalAlignment="Top" Background="Transparent" Panel.ZIndex="5" MouseLeftButtonDown="OnDragStrip" />
 
         <!-- ================= Top bar ================= -->
-        <Border x:Name="TopBar" Grid.Row="1" Height="64" Background="{DynamicResource Lumina.Brush.Sidebar}" BorderThickness="0,0,0,1"
-                BorderBrush="{DynamicResource Lumina.Brush.AuroraBorder}" MouseLeftButtonDown="OnDragStrip">
+        <Border x:Name="TopBar" Grid.Row="1" Height="64" Background="Transparent" BorderThickness="0" MouseLeftButtonDown="OnDragStrip">
             <Grid Margin="18,0,18,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -155,7 +154,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="18,0,0,0">
                     <Image Source="{StaticResource Lumina.Brand.Mark}" Width="30" Height="30" RenderOptions.BitmapScalingMode="HighQuality"
                            VerticalAlignment="Center" AutomationProperties.Name="Nova Media logo" />
                     <TextBlock x:Name="Wordmark" Text="Nova Media" Margin="10,0,0,0" FontFamily="{StaticResource Lumina.Font.Display}" FontSize="19"
@@ -199,15 +198,23 @@
                         </TextBlock>
                     </Grid>
                     <Button x:Name="MenuBtn" Style="{StaticResource Lumina.Btn.Icon}" Click="OnMenu"
-                            AutomationProperties.Name="Menu" ToolTip="Menu">
+                            AutomationProperties.Name="Menu">
                         <ui:SymbolIcon Symbol="Navigation24" FontSize="18" />
                         <Button.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Click="OnMenuNav" CommandParameter="playlists" AutomationProperties.Name="Playlists">
+                            <ContextMenu Opened="OnMenuOpened" Closed="OnMenuClosed">
+                                <MenuItem Click="OnMenuRescan" AutomationProperties.Name="Rescan folders">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="TextBulletListSquare24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock Text="Playlists" Style="{StaticResource MenuLabel}" />
+                                            <ui:SymbolIcon Symbol="ArrowSync24" Style="{StaticResource MenuGlyph}" />
+                                            <TextBlock Text="Rescan folders" Style="{StaticResource MenuLabel}" />
+                                        </StackPanel>
+                                    </MenuItem.Header>
+                                </MenuItem>
+                                <MenuItem x:Name="MenuSubtitles" Click="OnMenuSubtitles" AutomationProperties.Name="Find missing subtitles">
+                                    <MenuItem.Header>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="ClosedCaption24" Style="{StaticResource MenuGlyph}" />
+                                            <TextBlock Text="Find missing subtitles" Style="{StaticResource MenuLabel}" />
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
@@ -219,11 +226,19 @@
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
-                                <MenuItem Click="OnMenuNav" CommandParameter="settings" AutomationProperties.Name="Settings">
+                                <MenuItem Click="OnMenuNav" CommandParameter="playlists" AutomationProperties.Name="Playlists">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="Settings24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock Text="Settings" Style="{StaticResource MenuLabel}" />
+                                            <ui:SymbolIcon Symbol="TextBulletListSquare24" Style="{StaticResource MenuGlyph}" />
+                                            <TextBlock Text="Playlists" Style="{StaticResource MenuLabel}" />
+                                        </StackPanel>
+                                    </MenuItem.Header>
+                                </MenuItem>
+                                <MenuItem Click="OnQuickSetup" AutomationProperties.Name="Quick Setup">
+                                    <MenuItem.Header>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="Wand24" Style="{StaticResource MenuGlyph}" />
+                                            <TextBlock Text="Quick Setup" Style="{StaticResource MenuLabel}" />
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
@@ -244,27 +259,11 @@
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
-                                <MenuItem Click="OnMenuRescan" AutomationProperties.Name="Rescan folders">
+                                <MenuItem Click="OnMenuNav" CommandParameter="settings" AutomationProperties.Name="Settings">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="ArrowSync24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock Text="Rescan folders" Style="{StaticResource MenuLabel}" />
-                                        </StackPanel>
-                                    </MenuItem.Header>
-                                </MenuItem>
-                                <MenuItem x:Name="MenuSubtitles" Click="OnMenuSubtitles" AutomationProperties.Name="Find missing subtitles">
-                                    <MenuItem.Header>
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="ClosedCaption24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock Text="Find missing subtitles" Style="{StaticResource MenuLabel}" />
-                                        </StackPanel>
-                                    </MenuItem.Header>
-                                </MenuItem>
-                                <MenuItem Click="OnQuickSetup" AutomationProperties.Name="Quick Setup">
-                                    <MenuItem.Header>
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="Wand24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock Text="Quick Setup" Style="{StaticResource MenuLabel}" />
+                                            <ui:SymbolIcon Symbol="Settings24" Style="{StaticResource MenuGlyph}" />
+                                            <TextBlock Text="Settings" Style="{StaticResource MenuLabel}" />
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
@@ -310,8 +309,7 @@
 
         <!-- ================= Status strip ================= -->
         <!-- Only there when there is something to say: scan progress, a search count, a saved file. -->
-        <Border x:Name="StatusBar" Grid.Row="3" Background="{DynamicResource Lumina.Brush.Sidebar}" BorderThickness="0,1,0,0"
-                BorderBrush="{DynamicResource Lumina.Brush.Border}">
+        <Border x:Name="StatusBar" Grid.Row="3" Background="Transparent" BorderThickness="0">
             <Border.Style>
                 <Style TargetType="Border">
                     <Style.Triggers>

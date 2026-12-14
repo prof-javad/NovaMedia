@@ -157,6 +157,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnMenu(object sender, RoutedEventArgs e)
     {
         if (MenuBtn.ContextMenu is not { } menu) return;
+        // A second click on the button closes the menu again.
+        if (menu.IsOpen) { menu.IsOpen = false; return; }
         // The menu has no tick boxes of its own, so the current section and the window state are said in words and the accent.
         var here = new[] { "playlists", "folders", "settings" }.Contains(_navKey) ? _navKey : null;
         foreach (var mi in MenuItems)
@@ -173,9 +175,45 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         System.Windows.Automation.AutomationProperties.SetName(MenuMaximize, maximized ? "Restore" : "Maximize");
         // Subtitles need a provider key; the row says so by going quiet rather than failing after the click.
         MenuSubtitles.IsEnabled = SubtitleSource.HasActiveKey;
+        // It hangs below the bar and lines up with the button's right edge, clear of the window corner.
+        menu.StaysOpen = true;
         menu.PlacementTarget = MenuBtn;
-        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Custom;
+        menu.CustomPopupPlacementCallback = (popup, target, _) => new[]
+        {
+            new System.Windows.Controls.Primitives.CustomPopupPlacement(
+                new Point(target.Width - popup.Width, target.Height + 8),
+                System.Windows.Controls.Primitives.PopupPrimaryAxis.Horizontal)
+        };
         menu.IsOpen = true;
+    }
+
+    /// <summary>The menu waits for a click outside it, so that click has to close it here.</summary>
+    void OnMenuOpened(object sender, RoutedEventArgs e)
+    {
+        AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnMenuOutsideDown), true);
+        AddHandler(PreviewKeyDownEvent, new KeyEventHandler(OnMenuKeyClose), true);
+    }
+
+    void OnMenuClosed(object sender, RoutedEventArgs e)
+    {
+        RemoveHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnMenuOutsideDown));
+        RemoveHandler(PreviewKeyDownEvent, new KeyEventHandler(OnMenuKeyClose));
+    }
+
+    void OnMenuOutsideDown(object sender, MouseButtonEventArgs e)
+    {
+        if (MenuBtn.ContextMenu is not { IsOpen: true } open) return;
+        // A click on the button is the toggle's own click; anything else shuts the menu.
+        if (MenuBtn.IsMouseOver) return;
+        open.IsOpen = false;
+    }
+
+    void OnMenuKeyClose(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || MenuBtn.ContextMenu is not { IsOpen: true } open) return;
+        open.IsOpen = false;
+        e.Handled = true;
     }
 
     /// <summary>A menu entry behaves exactly like a pill: same page, same highlight.</summary>
