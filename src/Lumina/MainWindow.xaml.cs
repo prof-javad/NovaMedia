@@ -799,17 +799,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 {
                     lbi.RequestBringIntoView -= SuppressBringIntoView;
                 }
-                // Keep horizontal shelf/row auto-scroll on hover, but never scroll the outer vertical page.
-                if ((lb == DEpisodes || lb == DCast || FindAncestor<Shelf>(lb) != null)
-                    && ScrollForward.FindScroller(lb) is { ScrollableWidth: > 0 } sv)
-                {
-                    var topLeft = lbi.TransformToAncestor(sv).Transform(new Point(0, 0));
-                    var right = topLeft.X + lbi.ActualWidth;
-                    if (topLeft.X < 0)
-                        sv.ScrollToHorizontalOffset(Math.Max(0, sv.HorizontalOffset + topLeft.X));
-                    else if (right > sv.ViewportWidth)
-                        sv.ScrollToHorizontalOffset(Math.Min(sv.ScrollableWidth, sv.HorizontalOffset + (right - sv.ViewportWidth)));
-                }
             }
         };
         Loaded += (_, _) =>

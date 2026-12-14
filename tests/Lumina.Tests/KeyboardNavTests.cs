@@ -312,7 +312,9 @@ public class KeyboardNavTests : IDisposable
                 Press(win, Key.Left); // top bar
                 Assert.IsType<RadioButton>(Keyboard.FocusedElement);
                 Press(win, Key.Right); // TV shows
+                Press(win, Key.Right); // Resume
                 Press(win, Key.Right); // Unwatched
+                Press(win, Key.Right); // Playlists
                 Press(win, Key.Right); // Search
                 Press(win, Key.Right); // More
                 Assert.Equal("MenuBtn", (Keyboard.FocusedElement as FrameworkElement)?.Name);
@@ -390,6 +392,81 @@ public class KeyboardNavTests : IDisposable
         t.Start();
         t.Join();
         if (err != null) throw new Exception(string.Join(" | ", report), err);
+    }
+
+    [Fact]
+    public void HoveringClippedShelfCardDoesNotScrollHorizontally()
+    {
+        var mediaDir = Path.Combine(_dir, "media");
+        for (int i = 3; i <= 14; i++)
+            File.WriteAllBytes(Path.Combine(mediaDir, $"Extra Film {i:00} (2024).mkv"), new byte[32]);
+        Scanner.ScanAll();
+
+        Exception? err = null;
+        var t = new Thread(() =>
+        {
+            try
+            {
+                if (Application.Current == null)
+                {
+                    var app = new Application();
+                    app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary { Theme = Wpf.Ui.Appearance.ApplicationTheme.Dark });
+                    app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ControlsDictionary());
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Tokens.xaml") });
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/BrandMark.xaml") });
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/RatingLogos.xaml") });
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Controls.xaml") });
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Templates.xaml") });
+                }
+
+                var win = new MainWindow();
+                win.Width = 1000;
+                win.Height = 720;
+                win.Show();
+                Pump(800);
+
+                var shelf = Assert.IsType<Shelf>(win.FindName("ShelfRecent"));
+                var lb = Assert.IsType<ListBox>(shelf.FindName("List"));
+                lb.UpdateLayout();
+                var sv = ScrollForward.FindScroller(lb);
+                Assert.NotNull(sv);
+                Assert.True(sv!.ScrollableWidth > 0, "Expected shelf to overflow horizontally");
+                Assert.Equal(0, sv.HorizontalOffset);
+
+                // Find the first item whose right edge extends past the viewport (the partially visible card).
+                ListBoxItem? clipped = null;
+                for (int i = 0; i < lb.Items.Count; i++)
+                {
+                    if (lb.ItemContainerGenerator.ContainerFromIndex(i) is ListBoxItem lbi)
+                    {
+                        var x = lbi.TransformToAncestor(sv).Transform(new Point(0, 0)).X;
+                        if (x < sv.ViewportWidth && x + lbi.ActualWidth > sv.ViewportWidth)
+                        {
+                            clipped = lbi;
+                            break;
+                        }
+                    }
+                }
+                clipped ??= lb.ItemContainerGenerator.ContainerFromIndex(Math.Min(5, lb.Items.Count - 1)) as ListBoxItem;
+                Assert.NotNull(clipped);
+
+                // Simulate a real mouse hover over that partially clipped poster.
+                Mouse.OverrideCursor = null;
+                FocusMode.SetKeyboard(win, false);
+                var pages = Assert.IsType<Grid>(win.FindName("Pages"));
+                var move = new MouseEventArgs(Mouse.PrimaryDevice, 0) { RoutedEvent = UIElement.PreviewMouseMoveEvent, Source = clipped };
+                clipped!.RaiseEvent(move);
+                Pump(100);
+
+                Assert.Equal(0, sv.HorizontalOffset);
+                win.Close();
+            }
+            catch (Exception ex) { err = ex; }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        t.Join();
+        if (err != null) throw err;
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
