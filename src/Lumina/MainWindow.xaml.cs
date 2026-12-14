@@ -194,12 +194,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnMenuOutsideDown), true);
         AddHandler(PreviewKeyDownEvent, new KeyEventHandler(OnMenuKeyClose), true);
+        // The menu lives in its own popup, so it hears keys the window never sees.
+        if (MenuBtn.ContextMenu is { } menu)
+        {
+            menu.PreviewKeyDown -= OnMenuKeyClose;
+            menu.PreviewKeyDown += OnMenuKeyClose;
+        }
     }
 
     void OnMenuClosed(object sender, RoutedEventArgs e)
     {
         RemoveHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnMenuOutsideDown));
         RemoveHandler(PreviewKeyDownEvent, new KeyEventHandler(OnMenuKeyClose));
+        if (MenuBtn.ContextMenu is { } menu) menu.PreviewKeyDown -= OnMenuKeyClose;
     }
 
     void OnMenuOutsideDown(object sender, MouseButtonEventArgs e)
@@ -212,7 +219,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void OnMenuKeyClose(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || MenuBtn.ContextMenu is not { IsOpen: true } open) return;
+        if (e.Key is not (Key.Escape or Key.BrowserBack) || MenuBtn.ContextMenu is not { IsOpen: true } open) return;
         open.IsOpen = false;
         e.Handled = true;
     }
@@ -694,6 +701,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         bool mouseMoved = false;
         AddHandler(PreviewKeyDownEvent, new KeyEventHandler((_, e) =>
         {
+            // The back key of the air mouse and Escape close the keyboard first, before they move a page.
+            if (KeyPadHost.Visibility == Visibility.Visible && e.Key is Key.Escape or Key.BrowserBack)
+            {
+                HideKeyboard();
+                e.Handled = true;
+            }
             if (Stage.Visibility == Visibility.Visible) return;
             if (e.Key is Key.Tab or Key.Left or Key.Right or Key.Up or Key.Down or Key.Enter or Key.Space or Key.BrowserBack or Key.BrowserHome or Key.Apps)
             {
@@ -709,6 +722,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             mouseMoved = true;
             Mouse.OverrideCursor = null;
             FocusMode.SetKeyboard(this, false);
+            // A real click outside the field and the keyboard closes the keyboard; a hover does not.
+            if (KeyPadHost.Visibility == Visibility.Visible && !InSearchArea(e.OriginalSource)) HideKeyboard();
         };
         PreviewMouseMove += (_, e) =>
         {
@@ -726,6 +741,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Pages.PreviewMouseMove += (_, e) =>
         {
             if (!IsActive || Stage.Visibility == Visibility.Visible || Mouse.OverrideCursor == Cursors.None || (FocusMode.GetKeyboard(this) && !mouseMoved)) return;
+            // With the keyboard open the pointer travels from the field to the keys, so a hover must not take the focus away.
+            if (KeyPadHost.Visibility == Visibility.Visible) return;
             if (e.OriginalSource is DependencyObject d && FindAncestor<ListBoxItem>(d) is { } lbi && !lbi.IsKeyboardFocused
                 && FindAncestor<ListBox>(lbi) is { } lb && (lb == LibGrid || lb == LibList || lb == DEpisodes || lb == DCast || FindAncestor<Shelf>(lb) != null))
             {
@@ -858,7 +875,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void FocusFirstInPage()
     {
-        Dispatcher.BeginInvoke(() => FocusFirstSync(), System.Windows.Threading.DispatcherPriority.Loaded);
+        Dispatcher.BeginInvoke(() =>
+        {
+            // Typing in the field must not hand the focus to the page the search just rendered, and the keys of the
+            // in-app keyboard keep the focus while a page change renders behind them.
+            if (Keyboard.FocusedElement is DependencyObject d && (KeyPadHost.IsAncestorOf(d) || (d == SearchBox && SearchBox.Text.Length > 0))) return;
+            FocusFirstSync();
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     bool FocusHeader()
@@ -1489,17 +1512,31 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void OnBannerSettings(object sender, RoutedEventArgs e) => Navigate("settings");
 
-    // An air mouse has no keyboard, so a click in the search field opens the keyboard inside the window.
-    // Tab from a real keyboard does not open it.
+    // An air mouse has no keyboard, so a click or tap in the search field opens the keyboard inside the window.
+    // Arriving with the arrow keys does not open it by itself: Enter (the OK button of the air mouse) opens it.
     void OnSearchFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         if (InputManager.Current.MostRecentInputDevice is MouseDevice or StylusDevice or TouchDevice) ShowKeyboard(SearchBox);
     }
 
-    void OnSearchBlur(object sender, KeyboardFocusChangedEventArgs e) => HideKeyboard();
+    // A click in the field opens it again even when the field already has the focus, e.g. after Escape or the close key.
+    void OnSearchClick(object sender, MouseButtonEventArgs e) => ShowKeyboard(SearchBox);
+
+    // Enter opens it with the focus in the keys, so the arrow keys pick a key and Enter types it.
+    void OnSearchEnter(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        ShowKeyboard(SearchBox, keys: true);
+        e.Handled = true;
+    }
+
+    /// <summary>True when the click landed inside the search field or the keyboard, so the keyboard stays.</summary>
+    bool InSearchArea(object source) =>
+        source is DependencyObject d
+        && (d == SearchBox || SearchBox.IsAncestorOf(d) || d == KeyPadHost || (KeyPadHost.Child != null && KeyPadHost.IsAncestorOf(d)));
 
     // The keyboard is drawn with the app's own theme and writes into the field, so it needs no extra process.
-    void ShowKeyboard(TextBox target)
+    void ShowKeyboard(TextBox target, bool keys = false)
     {
         if (_keyboard == null)
         {
@@ -1508,12 +1545,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }
         KeyPadHost.Child = _keyboard;
         KeyPadHost.Visibility = Visibility.Visible;
+        _keyboard.FocusKeys(keys);
     }
 
     void HideKeyboard()
     {
+        // The field takes the focus back when the keys had it, so the arrow keys carry on from the search field.
+        var inKeys = Keyboard.FocusedElement is DependencyObject d && KeyPadHost.IsAncestorOf(d);
         KeyPadHost.Child = null;
         KeyPadHost.Visibility = Visibility.Collapsed;
+        // After the keys are gone the page may grab the focus; the field takes it back last.
+        if (inKeys) Dispatcher.BeginInvoke(() => SearchBox.Focus(), System.Windows.Threading.DispatcherPriority.Input);
     }
 
     void OnSearchChanged(object sender, TextChangedEventArgs e)

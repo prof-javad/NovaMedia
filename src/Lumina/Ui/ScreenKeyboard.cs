@@ -1,12 +1,14 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 
 namespace Lumina.Ui;
 
 /// <summary>
 /// A small keyboard drawn with the app's own theme, for an air mouse or a remote with no hardware keyboard.
 /// It writes straight into a TextBox, so it needs no window of its own, no key injection and no extra process.
-/// The keys are not focusable, so the text field keeps the caret and a click on a key does not close the keyboard.
+/// Opened by a click it leaves the caret in the field; opened by the arrow keys of a remote it takes the focus,
+/// and then the arrow keys walk the keys and Enter (the OK button of the remote) types the key under the focus.
 /// </summary>
 public sealed class ScreenKeyboard : Border
 {
@@ -14,6 +16,9 @@ public sealed class ScreenKeyboard : Border
     static readonly string[] KeyRows = { "1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm" };
 
     readonly TextBox _target;
+    readonly List<List<Button>> _rows = new();
+    Button? _lastKey;
+    bool _keysHaveFocus;   // true while the remote moves in the keys instead of the pointer
 
     /// <summary>Raised when the user presses the close key.</summary>
     public event Action? CloseRequested;
@@ -31,23 +36,50 @@ public sealed class ScreenKeyboard : Border
         foreach (var row in KeyRows) panel.Children.Add(KeyRow(row));
 
         var last = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
-        last.Children.Add(Key("Space", 236, () => Insert(" ")));
-        last.Children.Add(Key("Del", 92, Backspace));   // the ⌫ sign is missing from some UI fonts
-        last.Children.Add(Key("Clear", 92, ClearText));
-        last.Children.Add(Key("\u2715", 56, () => CloseRequested?.Invoke()));   // ✕
+        var lastRow = new List<Button>
+        {
+            MakeKey("Space", 236, () => Insert(" ")),
+            MakeKey("Del", 92, Backspace),                       // the ⌫ sign is missing from some UI fonts
+            MakeKey("Clear", 92, ClearText),
+            MakeKey("\u2715", 56, () => CloseRequested?.Invoke()),   // ✕
+        };
+        foreach (var key in lastRow) last.Children.Add(key);
+        _rows.Add(lastRow);
         panel.Children.Add(last);
 
         Child = panel;
+
+        // A pointer click hands the caret back to the field; the arrow keys of a remote stay in the keys.
+        PreviewMouseDown += (_, _) => _keysHaveFocus = false;
+        PreviewKeyDown += OnKeyDown;
+        Unloaded += (_, _) => _keysHaveFocus = false;
+    }
+
+    /// <summary>Puts the focus on the keys, or hands it back to the field.</summary>
+    public void FocusKeys(bool keys)
+    {
+        _keysHaveFocus = keys;
+        if (!keys) return;
+        var start = _lastKey is { IsVisible: true } ? _lastKey : _rows[1][0];   // the first letter row
+        start.Focus();
     }
 
     StackPanel KeyRow(string keys)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) };
-        foreach (var key in keys) row.Children.Add(Key(key.ToString(), 56, () => Insert(key.ToString())));
+        var buttons = new List<Button>();
+        foreach (var key in keys)
+        {
+            var text = key.ToString();
+            var button = MakeKey(text, 56, () => Insert(text));
+            buttons.Add(button);
+            row.Children.Add(button);
+        }
+        _rows.Add(buttons);
         return row;
     }
 
-    Button Key(string label, double width, Action press)
+    Button MakeKey(string label, double width, Action press)
     {
         var key = new Button
         {
@@ -59,8 +91,54 @@ public sealed class ScreenKeyboard : Border
             Style = (Style)Application.Current.FindResource("Lumina.Key"),
         };
         key.Click += (_, _) => press();
+        key.GotKeyboardFocus += (s, _) => _lastKey = (Button)s;   // remembered, so the next Enter starts there
         return key;
     }
+
+    void OnKeyDown(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Left: Step(-1, 0); e.Handled = true; break;
+            case Key.Right: Step(1, 0); e.Handled = true; break;
+            case Key.Up: Step(0, -1); e.Handled = true; break;
+            case Key.Down: Step(0, 1); e.Handled = true; break;
+            case Key.Escape or Key.BrowserBack:
+                CloseRequested?.Invoke();
+                e.Handled = true;
+                break;
+        }
+    }
+
+    /// <summary>Moves the focus one key along a row, or to the nearest key of the row above or below.</summary>
+    void Step(int dx, int dy)
+    {
+        if (Keyboard.FocusedElement is not Button current) { FocusKeys(true); return; }
+        var (r, c) = Locate(current);
+        if (r < 0) { FocusKeys(true); return; }
+        if (dx != 0)
+        {
+            _rows[r][Math.Clamp(c + dx, 0, _rows[r].Count - 1)].Focus();
+            return;
+        }
+        var next = Math.Clamp(r + dy, 0, _rows.Count - 1);
+        if (next == r) return;
+        var from = CenterX(current);
+        _rows[next].OrderBy(k => Math.Abs(CenterX(k) - from)).First().Focus();
+    }
+
+    (int Row, int Col) Locate(Button key)
+    {
+        for (var r = 0; r < _rows.Count; r++)
+        {
+            var c = _rows[r].IndexOf(key);
+            if (c >= 0) return (r, c);
+        }
+        return (-1, -1);
+    }
+
+    double CenterX(Button key) =>
+        key.ActualWidth > 0 ? key.TranslatePoint(new Point(key.ActualWidth / 2, 0), this).X : key.Margin.Left;
 
     void Insert(string text)
     {
@@ -70,7 +148,7 @@ public sealed class ScreenKeyboard : Border
         if (box.SelectionLength > 0) current = current.Remove(at, box.SelectionLength);
         box.Text = current.Insert(at, text);
         box.CaretIndex = at + text.Length;
-        box.Focus();
+        KeepFocus();
     }
 
     void Backspace()
@@ -85,12 +163,19 @@ public sealed class ScreenKeyboard : Border
             at--;
         }
         box.CaretIndex = Math.Clamp(at, 0, box.Text.Length);
-        box.Focus();
+        KeepFocus();
     }
 
     void ClearText()
     {
         _target.Clear();
+        KeepFocus();
+    }
+
+    // In the keys, the focus stays on the key under it so the arrow keys keep working; otherwise the caret returns to the field.
+    void KeepFocus()
+    {
+        if (_keysHaveFocus) return;
         _target.Focus();
     }
 }
