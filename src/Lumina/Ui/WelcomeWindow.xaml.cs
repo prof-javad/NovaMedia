@@ -5,6 +5,7 @@ using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Linq;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Lumina.Player;
@@ -851,9 +852,10 @@ public partial class WelcomeWindow : Window
         var origin = Bounds(from);
         if (origin.IsEmpty) return;
         var originCentre = new Point(origin.Left + origin.Width / 2, origin.Top + origin.Height / 2);
+        bool horizontal = key is Key.Left or Key.Right;
 
-        FrameworkElement? best = null;
-        double bestScore = double.MaxValue;
+        // Only the controls on the pressed side, nearest first.
+        var candidates = new List<(FrameworkElement Item, double Score)>();
         foreach (var item in items)
         {
             if (ReferenceEquals(item, from)) continue;
@@ -880,12 +882,72 @@ public partial class WelcomeWindow : Window
                     primary = Math.Abs(centre.Y - originCentre.Y); secondary = Math.Abs(centre.X - originCentre.X);
                     break;
             }
-            var score = primary + secondary * 2;
+            candidates.Add((item, primary + secondary * 2));
+        }
+
+        // A row of choices (a horizontal StackPanel) keeps Left and Right to itself, so the arrows walk the row
+        // and never jump sideways into another group. Up and Down leave the row.
+        if (horizontal)
+        {
+            var row = HorizontalRow(from);
+            if (row != null)
+            {
+                var inside = candidates.Where(c => IsInside(c.Item, row)).ToList();
+                candidates = inside.Count > 0 ? inside : new List<(FrameworkElement, double)>();
+            }
+        }
+        else
+        {
+            // Up and Down stay in the step content while it has a control in that direction, so the tab bar and the
+            // footer buttons are only reached at the edges.
+            var inStep = candidates.Where(c => IsInside(c.Item, StepHost)).ToList();
+            if (inStep.Count > 0)
+            {
+                // Coming from the tab bar or the footer, land on the nearest edge line of the step, so the
+                // arrows walk the content in reading order instead of jumping to a far corner.
+                if (!IsInside(from, StepHost))
+                {
+                    double Edge(Rect r) => key == Key.Down ? r.Top : r.Bottom;
+                    var edge = key == Key.Down ? inStep.Min(c => Edge(Bounds(c.Item))) : inStep.Max(c => Edge(Bounds(c.Item)));
+                    var line = inStep.Where(c => Math.Abs(Edge(Bounds(c.Item)) - edge) <= 10).ToList();
+                    if (line.Count > 0) inStep = line;
+                }
+                candidates = inStep;
+            }
+        }
+
+        FrameworkElement? best = null;
+        double bestScore = double.MaxValue;
+        foreach (var (item, score) in candidates)
+        {
             if (score < bestScore) { bestScore = score; best = item; }
         }
         if (best == null) return;
         best.Focus();
         best.BringIntoView();
+    }
+
+    /// <summary>The horizontal panel that holds the control, when that panel is a row of choices.</summary>
+    static StackPanel? HorizontalRow(DependencyObject? from)
+    {
+        var d = from;
+        while (d != null)
+        {
+            var parent = VisualTreeHelper.GetParent(d);
+            if (parent is StackPanel sp && sp.Orientation == Orientation.Horizontal && sp.Children.Count > 1) return sp;
+            d = parent;
+        }
+        return null;
+    }
+
+    static bool IsInside(DependencyObject? child, DependencyObject? container)
+    {
+        while (child != null)
+        {
+            if (ReferenceEquals(child, container)) return true;
+            child = VisualTreeHelper.GetParent(child);
+        }
+        return false;
     }
 
     Rect Bounds(FrameworkElement fe)
