@@ -288,7 +288,11 @@ public class KeyboardNavTests : IDisposable
                 Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
                 Press(win, Key.Up); // into Library header (FilterAll)
                 Assert.Equal("FilterAll", (Keyboard.FocusedElement as FrameworkElement)?.Name);
-                Press(win, Key.Up); // clamped at top of Library header
+                Press(win, Key.Up); // Up from Library header returns to top bar
+                Assert.Equal("NavMovies", (Keyboard.FocusedElement as FrameworkElement)?.Name);
+                Press(win, Key.Down); // back into LibGrid
+                Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+                Press(win, Key.Up); // back into Library header (FilterAll)
                 Assert.Equal("FilterAll", (Keyboard.FocusedElement as FrameworkElement)?.Name);
                 Press(win, Key.Right);
                 Assert.Equal("FilterUnwatched", (Keyboard.FocusedElement as FrameworkElement)?.Name);
@@ -322,7 +326,9 @@ public class KeyboardNavTests : IDisposable
                 Press(win, Key.Enter);
                 Pump(150);
                 Assert.Equal("FolderShowMovies", (Keyboard.FocusedElement as FrameworkElement)?.Name);
-                Press(win, Key.Up); // clamped at top of Folders
+                Press(win, Key.Up); // Up from top of Folders returns to top bar
+                Assert.IsType<RadioButton>(Keyboard.FocusedElement);
+                Press(win, Key.Down); // back into Folders
                 Assert.Equal("FolderShowMovies", (Keyboard.FocusedElement as FrameworkElement)?.Name);
                 Press(win, Key.Right);
                 Assert.Equal("FolderShowShows", (Keyboard.FocusedElement as FrameworkElement)?.Name);

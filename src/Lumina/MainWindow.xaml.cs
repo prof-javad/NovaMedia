@@ -917,9 +917,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             {
                 e.Handled = true;
             }
-            else if (e.Key == Key.Down && focused == SearchBox)
+            else if (e.Key == Key.Up && focused == SizeBox)
             {
                 FocusHeader();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Down && focused == SearchBox)
+            {
+                FocusFirstInPage();
                 e.Handled = true;
             }
             else if (e.Key is Key.Left or Key.Right && focused == SearchBox && TopBar.IsKeyboardFocusWithin)
@@ -1185,7 +1190,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             }
         }
 
-        // Library header + grid/list: full D-Pad traversal across header controls and items, clamped at top.
+        // Library header + grid/list: full D-Pad traversal across header controls and items; Up from library header returns to top bar.
         if (_page == Page.Library && focused != null)
         {
             var libHdr = new FrameworkElement[] { FilterAll, FilterUnwatched, FilterProgress, SortBox, ViewGrid, ViewList, SizeBox }
@@ -1200,7 +1205,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     if (e.Key == Key.Left && (SizeBox.CaretIndex > 0 || SizeBox.SelectionLength > 0)) return;
                     if (e.Key == Key.Right && (SizeBox.CaretIndex < SizeBox.Text.Length || SizeBox.SelectionLength > 0)) return;
                 }
-                if (e.Key == Key.Up) { e.Handled = true; return; }
+                if (e.Key == Key.Up) { FocusHeader(); e.Handled = true; return; }
                 if (e.Key == Key.Down)
                 {
                     if (LibGrid.IsVisible) FocusListItem(LibGrid);
@@ -1295,6 +1300,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                         var target = rows[rIdx - 1][Math.Min(cIdx, rows[rIdx - 1].Count - 1)];
                         target.Focus();
                         target.BringIntoView();
+                    }
+                    else
+                    {
+                        FocusHeader();
                     }
                     e.Handled = true;
                     return;
