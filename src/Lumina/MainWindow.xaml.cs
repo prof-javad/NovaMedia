@@ -154,14 +154,28 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         items[Math.Clamp(idx + (right ? 1 : -1), 0, items.Length - 1)].Focus();
     }
 
-    bool _menuClosingByButton;
+    bool _menuOpen;
+    bool _menuButtonPressClosed;
+
+    /// <summary>
+    /// The menu closes on the press outside its popup, before the button under the press raises Click.
+    /// When that press lands on the menu button, the press closes the menu and the Click must not open it again.
+    /// </summary>
+    void OnMenuButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_menuOpen) { _menuButtonPressClosed = false; return; }
+        _menuOpen = false;
+        _menuButtonPressClosed = true;
+        if (MenuBtn.ContextMenu is { IsOpen: true } menu) menu.IsOpen = false;
+        e.Handled = true;
+    }
 
     /// <summary>The overflow button opens the menu of the sections that do not have a pill of their own.</summary>
     void OnMenu(object sender, RoutedEventArgs e)
     {
         if (MenuBtn.ContextMenu is not { } menu) return;
-        if (_menuClosingByButton) { _menuClosingByButton = false; return; }
-        if (menu.IsOpen) { menu.IsOpen = false; return; }
+        if (_menuButtonPressClosed) { _menuButtonPressClosed = false; return; }
+        if (menu.IsOpen) { menu.IsOpen = false; _menuOpen = false; return; }
         // The menu has no tick boxes of its own, so the current section and the window state are said in words and the accent.
         var here = new[] { "playlists", "folders", "settings" }.Contains(_navKey) ? _navKey : null;
         foreach (var mi in MenuItems)
@@ -185,67 +199,23 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 new Point(target.Width - popup.Width, target.Height + 8),
                 System.Windows.Controls.Primitives.PopupPrimaryAxis.Horizontal)
         };
+        _menuOpen = true;
         menu.IsOpen = true;
     }
 
-    /// <summary>The menu waits for a click outside it, so that click has to close it here.</summary>
     void OnMenuOpened(object sender, RoutedEventArgs e)
     {
-        _menuClosingByButton = false;
-        AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnMenuOutsideDown), true);
+        _menuOpen = true;
         AddHandler(PreviewKeyDownEvent, new KeyEventHandler(OnMenuKeyClose), true);
-        // The menu lives in its own popup and captures the mouse, so it receives clicks and keys the window never sees.
-        if (MenuBtn.ContextMenu is { } menu)
-        {
-            menu.PreviewKeyDown -= OnMenuKeyClose;
-            menu.PreviewKeyDown += OnMenuKeyClose;
-            menu.PreviewMouseDown -= OnMenuPopupDown;
-            menu.PreviewMouseDown += OnMenuPopupDown;
-        }
+        // The menu lives in its own popup and captures the mouse, so it receives keys the window never sees.
+        if (MenuBtn.ContextMenu is { } menu) menu.PreviewKeyDown += OnMenuKeyClose;
     }
 
     void OnMenuClosed(object sender, RoutedEventArgs e)
     {
-        RemoveHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnMenuOutsideDown));
         RemoveHandler(PreviewKeyDownEvent, new KeyEventHandler(OnMenuKeyClose));
-        if (MenuBtn.ContextMenu is { } menu)
-        {
-            menu.PreviewKeyDown -= OnMenuKeyClose;
-            menu.PreviewMouseDown -= OnMenuPopupDown;
-        }
-    }
-
-    bool IsOverMenuButton(MouseButtonEventArgs e, UIElement relative)
-    {
-        if (PresentationSource.FromVisual(MenuBtn) == null || PresentationSource.FromVisual(relative) == null) return false;
-        var screen = relative.PointToScreen(e.GetPosition(relative));
-        var tl = MenuBtn.PointToScreen(new Point(0, 0));
-        var br = MenuBtn.PointToScreen(new Point(MenuBtn.ActualWidth, MenuBtn.ActualHeight));
-        return screen.X >= tl.X && screen.X <= br.X && screen.Y >= tl.Y && screen.Y <= br.Y;
-    }
-
-    void CloseMenuFromButton(System.Windows.Controls.ContextMenu open, MouseButtonEventArgs e)
-    {
-        _menuClosingByButton = true;
-        open.IsOpen = false;
-        e.Handled = true;
-        Dispatcher.BeginInvoke(() => _menuClosingByButton = false, System.Windows.Threading.DispatcherPriority.Background);
-    }
-
-    void OnMenuPopupDown(object sender, MouseButtonEventArgs e)
-    {
-        if (MenuBtn.ContextMenu is not { IsOpen: true } open) return;
-        var inMenu = e.GetPosition(open);
-        if (inMenu.X >= 0 && inMenu.Y >= 0 && inMenu.X <= open.ActualWidth && inMenu.Y <= open.ActualHeight) return;
-        if (IsOverMenuButton(e, open)) { CloseMenuFromButton(open, e); return; }
-        open.IsOpen = false;
-    }
-
-    void OnMenuOutsideDown(object sender, MouseButtonEventArgs e)
-    {
-        if (MenuBtn.ContextMenu is not { IsOpen: true } open) return;
-        if (IsOverMenuButton(e, this)) { CloseMenuFromButton(open, e); return; }
-        open.IsOpen = false;
+        if (MenuBtn.ContextMenu is { } menu) menu.PreviewKeyDown -= OnMenuKeyClose;
+        _menuOpen = false;
     }
 
     void OnMenuKeyClose(object sender, KeyEventArgs e)

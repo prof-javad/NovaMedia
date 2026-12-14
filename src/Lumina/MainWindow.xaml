@@ -202,7 +202,7 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </Grid>
-                    <Button x:Name="MenuBtn" Style="{StaticResource Lumina.Btn.Icon}" Click="OnMenu"
+                    <Button x:Name="MenuBtn" Style="{StaticResource Lumina.Btn.Icon}" Click="OnMenu" PreviewMouseLeftButtonDown="OnMenuButtonDown"
                             AutomationProperties.Name="Menu">
                         <ui:SymbolIcon Symbol="Navigation24" FontSize="18" />
                         <Button.ContextMenu>
