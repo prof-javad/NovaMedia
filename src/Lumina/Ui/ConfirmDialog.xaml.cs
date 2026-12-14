@@ -116,6 +116,17 @@ public partial class ConfirmDialog : Window
     public static bool Question(Window? owner, string title, string body, string okText) =>
         new ConfirmDialog(title, body, okText, showCancel: true) { Owner = owner }.ShowDialog() == true;
 
+    /// <summary>Yes/No confirmation defaulting to No (for destructive actions such as Restart or Shut down).</summary>
+    public static bool ConfirmNo(Window? owner, string title, string body, string yesText = "Yes", string noText = "No")
+    {
+        var d = new ConfirmDialog(title, body, yesText, showCancel: true) { Owner = owner };
+        d.CancelBtn.Content = noText;
+        d.OkBtn.IsDefault = false;
+        d.CancelBtn.IsDefault = true;
+        d.Loaded += (_, _) => d.CancelBtn.Focus();
+        return d.ShowDialog() == true;
+    }
+
     public static bool Ask(Window? owner, string title, string body, string okText = "Remove")
     {
         if (!Lumina.Settings.AppSettings.Bool("general.confirm")) return true;

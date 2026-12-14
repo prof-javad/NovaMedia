@@ -171,9 +171,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         bool full = _fs.On;
         MenuFullScreenText.Text = full ? "Leave full screen" : "Full screen";
         System.Windows.Automation.AutomationProperties.SetName(MenuFullScreen, full ? "Leave full screen" : "Full screen");
-        bool maximized = WindowState == WindowState.Maximized;
-        MenuMaximizeText.Text = maximized ? "Restore" : "Maximize";
-        System.Windows.Automation.AutomationProperties.SetName(MenuMaximize, maximized ? "Restore" : "Maximize");
         // Subtitles need a provider key; the row says so by going quiet rather than failing after the click.
         MenuSubtitles.IsEnabled = SubtitleSource.HasActiveKey;
         // It hangs below the bar and lines up with the button's right edge, clear of the window corner.
@@ -241,8 +238,30 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void OnMenuMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
-    void OnMenuMaximize(object sender, RoutedEventArgs e) =>
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+    void OnMenuRestartPc(object sender, RoutedEventArgs e) =>
+        ConfirmPowerAction(MenuRestartPc, "Restart computer?", "Are you sure you want to restart your computer now?", "/r /t 0");
+
+    void OnMenuShutdownPc(object sender, RoutedEventArgs e) =>
+        ConfirmPowerAction(MenuShutdownPc, "Shut down computer?", "Are you sure you want to shut down your computer now?", "/s /t 0");
+
+    void ConfirmPowerAction(MenuItem item, string title, string body, string shutdownArgs)
+    {
+        if (!ConfirmDialog.ConfirmNo(this, title, body, "Yes", "No"))
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (MenuBtn.ContextMenu is not { } menu) return;
+                if (!menu.IsOpen) OnMenu(MenuBtn, new RoutedEventArgs());
+                item.Focus();
+            }, System.Windows.Threading.DispatcherPriority.Input);
+            return;
+        }
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("shutdown", shutdownArgs)
+        {
+            CreateNoWindow = true,
+            UseShellExecute = false,
+        });
+    }
 
     void OnMenuClose(object sender, RoutedEventArgs e) => Close();
 

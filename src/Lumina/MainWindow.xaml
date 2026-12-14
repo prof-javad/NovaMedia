@@ -285,14 +285,24 @@
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
-                                <MenuItem x:Name="MenuMaximize" Click="OnMenuMaximize" AutomationProperties.Name="Maximize">
+                                <Separator />
+                                <MenuItem x:Name="MenuRestartPc" Click="OnMenuRestartPc" AutomationProperties.Name="Restart computer">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="Square24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock x:Name="MenuMaximizeText" Text="Maximize" Style="{StaticResource MenuLabel}" />
+                                            <ui:SymbolIcon Symbol="ArrowCounterclockwise24" Style="{StaticResource MenuGlyph}" />
+                                            <TextBlock Text="Restart computer" Style="{StaticResource MenuLabel}" />
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
+                                <MenuItem x:Name="MenuShutdownPc" Click="OnMenuShutdownPc" AutomationProperties.Name="Shut down computer">
+                                    <MenuItem.Header>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="Power24" Style="{StaticResource MenuGlyph}" />
+                                            <TextBlock Text="Shut down computer" Style="{StaticResource MenuLabel}" />
+                                        </StackPanel>
+                                    </MenuItem.Header>
+                                </MenuItem>
+                                <Separator />
                                 <MenuItem Click="OnMenuClose" AutomationProperties.Name="Close">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
