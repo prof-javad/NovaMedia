@@ -142,7 +142,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     // ================= top bar =================
 
     /// <summary>Every control the arrow keys walk along in the top bar, left to right.</summary>
-    FrameworkElement[] HeaderItems => new FrameworkElement[] { NavHome, NavMovies, NavShows, NavUnwatched, SearchBox, MenuBtn }
+    FrameworkElement[] HeaderItems => new FrameworkElement[] { NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists, SearchBox, MenuBtn }
         .Where(x => x.IsVisible && x.IsEnabled).ToArray();
 
     /// <summary>Moves the arrow keys along the top bar, one control at a time.</summary>
@@ -177,7 +177,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (_menuButtonPressClosed) { _menuButtonPressClosed = false; return; }
         if (menu.IsOpen) { menu.IsOpen = false; _menuOpen = false; return; }
         // The menu has no tick boxes of its own, so the current section and the window state are said in words and the accent.
-        var here = new[] { "playlists", "folders", "settings" }.Contains(_navKey) ? _navKey : null;
+        var here = new[] { "folders", "settings" }.Contains(_navKey) ? _navKey : null;
         foreach (var mi in MenuItems)
         {
             bool current = here != null && (string?)mi.CommandParameter == here;
@@ -280,14 +280,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnMenuClose(object sender, RoutedEventArgs e) => Close();
 
     /// <summary>
-    /// A narrow window cannot hold the wordmark, four pills, search and the window buttons at once. The section names matter most,
-    /// so the wordmark and the pill icons step aside; growing the window brings them back.
+    /// A narrow window cannot hold the five pills with icons, search and the menu button at once. The section names matter most,
+    /// so the pill icons step aside; growing the window brings them back.
     /// </summary>
     void FitTopBar()
     {
         bool room = ActualWidth >= 1200;
         Wordmark.Visibility = room ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var icon in new[] { NavHomeIcon, NavMoviesIcon, NavShowsIcon, NavUnwatchedIcon })
+        foreach (var icon in new[] { NavHomeIcon, NavMoviesIcon, NavShowsIcon, NavUnwatchedIcon, NavPlaylistsIcon })
             icon.Visibility = room ? Visibility.Visible : Visibility.Collapsed;
         SearchField.Width = room ? 280 : 220;   // the section names come first; the field gives up the room they need
     }
@@ -939,7 +939,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     bool FocusHeader()
     {
-        var active = new[] { NavHome, NavMovies, NavShows, NavUnwatched }
+        var active = new[] { NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists }
             .FirstOrDefault(r => r.IsChecked == true && r.IsVisible)
             ?? NavHome;
         return active.Focus();
@@ -1460,13 +1460,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _navKey = key;
         var radio = key switch
         {
-            "home" => NavHome, "movies" => NavMovies, "shows" => NavShows, "unwatched" => NavUnwatched, _ => null,
+            "home" => NavHome, "movies" => NavMovies, "shows" => NavShows, "unwatched" => NavUnwatched, "playlists" => NavPlaylists, _ => null,
         };
         if (radio != null) radio.IsChecked = true;
-        else foreach (var r in new[] { NavHome, NavMovies, NavShows, NavUnwatched }) r.IsChecked = false;
+        else foreach (var r in new[] { NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists }) r.IsChecked = false;
 
         // The sections that live behind the menu wear the accent on the menu button, so the current place is never a mystery.
-        var inMenu = key is "playlists" or "folders" or "settings";
+        var inMenu = key is "folders" or "settings";
         MenuBtn.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, inMenu ? "Lumina.Brush.Accent" : "Lumina.Brush.Text");
     }
 

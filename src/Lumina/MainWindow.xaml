@@ -155,18 +155,18 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="18,0,0,0">
-                    <Image Source="{StaticResource Lumina.Brand.Mark}" Width="30" Height="30" RenderOptions.BitmapScalingMode="HighQuality"
-                           VerticalAlignment="Center" AutomationProperties.Name="Nova Media logo" />
-                    <TextBlock x:Name="Wordmark" Text="Nova Media" Margin="10,0,0,0" FontFamily="{StaticResource Lumina.Font.Display}" FontSize="19"
-                               FontWeight="SemiBold" Foreground="{DynamicResource Lumina.Brush.Text}" VerticalAlignment="Center" />
-                </StackPanel>
+                <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,22,0">
+                        <Image Source="{StaticResource Lumina.Brand.Mark}" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality"
+                               VerticalAlignment="Center" AutomationProperties.Name="Nova Media logo" />
+                        <TextBlock x:Name="Wordmark" Text="Nova" Margin="9,0,0,0" FontFamily="{StaticResource Lumina.Font.Display}" FontSize="19"
+                                   FontWeight="SemiBold" Foreground="{DynamicResource Lumina.Brush.Text}" VerticalAlignment="Center" />
+                    </StackPanel>
 
-                <!-- The four everyday sections as pills; exactly one is current. -->
-                <StackPanel x:Name="NavRow" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <!-- The five everyday sections as pills; exactly one is current. -->
+                    <StackPanel x:Name="NavRow" Orientation="Horizontal" VerticalAlignment="Center">
                     <RadioButton x:Name="NavHome" Content="Home" GroupName="nav" IsChecked="True" Style="{StaticResource Lumina.Nav.Pill}" Click="OnNav" CommandParameter="home">
                         <RadioButton.Tag><ui:SymbolIcon x:Name="NavHomeIcon" Symbol="Home24" FontSize="17" Margin="0,0,8,0" /></RadioButton.Tag>
                     </RadioButton>
@@ -179,10 +179,14 @@
                     <RadioButton x:Name="NavUnwatched" Content="Unwatched" GroupName="nav" Style="{StaticResource Lumina.Nav.Pill}" Click="OnNav" CommandParameter="unwatched">
                         <RadioButton.Tag><ui:SymbolIcon x:Name="NavUnwatchedIcon" Symbol="EyeOff24" FontSize="17" Margin="0,0,8,0" /></RadioButton.Tag>
                     </RadioButton>
+                    <RadioButton x:Name="NavPlaylists" Content="Playlists" GroupName="nav" Style="{StaticResource Lumina.Nav.Pill}" Click="OnNav" CommandParameter="playlists">
+                        <RadioButton.Tag><ui:SymbolIcon x:Name="NavPlaylistsIcon" Symbol="TextBulletListSquare24" FontSize="17" Margin="0,0,8,0" /></RadioButton.Tag>
+                    </RadioButton>
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Search and the menu. With the window buttons in the menu, this cluster owns the right edge. -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
                     <Grid x:Name="SearchField" Width="280" Margin="0,0,10,0">
                         <TextBox x:Name="SearchBox" Style="{StaticResource Lumina.Search}" TextChanged="OnSearchChanged"
                                  GotKeyboardFocus="OnSearchFocus" PreviewMouseDown="OnSearchClick" PreviewKeyDown="OnSearchEnter"
@@ -228,14 +232,6 @@
                                         <StackPanel Orientation="Horizontal">
                                             <ui:SymbolIcon Symbol="FolderOpen24" Style="{StaticResource MenuGlyph}" />
                                             <TextBlock Text="Folders" Style="{StaticResource MenuLabel}" />
-                                        </StackPanel>
-                                    </MenuItem.Header>
-                                </MenuItem>
-                                <MenuItem Click="OnMenuNav" CommandParameter="playlists" AutomationProperties.Name="Playlists">
-                                    <MenuItem.Header>
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="TextBulletListSquare24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock Text="Playlists" Style="{StaticResource MenuLabel}" />
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
