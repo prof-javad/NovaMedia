@@ -18,16 +18,16 @@ public class VoiceTests
     }
 
     [Fact]
-    public void DefaultCommandsIncludeNovaPauseAndPlayAndRoundTripThroughJson()
+    public void DefaultCommandsIncludePauseAndPlayAndRoundTripThroughJson()
     {
         var parsed = VoiceCommands.Parse(null);
-        Assert.Contains(parsed, c => c.Phrase == "Nova Pause" && c.Kind == VoiceActionKind.Key && c.Target == "SPACE");
-        Assert.Contains(parsed, c => c.Phrase == "Nova Play" && c.Kind == VoiceActionKind.Key && c.Target == "SPACE");
+        Assert.Contains(parsed, c => c.Phrase == "Pause" && c.Kind == VoiceActionKind.Key && c.Target == "SPACE");
+        Assert.Contains(parsed, c => c.Phrase == "Play" && c.Kind == VoiceActionKind.Key && c.Target == "SPACE");
 
         var custom = new[]
         {
-            new VoiceCommand("Nova Skip", VoiceActionKind.Lumina, "skipfwd", true),
-            new VoiceCommand("Nova Quiet", VoiceActionKind.Key, "m", false),
+            new VoiceCommand("Skip", VoiceActionKind.Lumina, "skipfwd", true),
+            new VoiceCommand("Quiet", VoiceActionKind.Key, "m", false),
         };
         var json = VoiceCommands.Serialize(custom);
         var back = VoiceCommands.Parse(json);
@@ -35,8 +35,14 @@ public class VoiceTests
         Assert.Equal(custom[0], back[0]);
         Assert.Equal(custom[1], back[1]);
 
-        var legacy = VoiceCommands.Serialize(new[] { new VoiceCommand("Nora Pause", VoiceActionKind.Key, "SPACE", true) });
-        Assert.Equal("Nova Pause", Assert.Single(VoiceCommands.Parse(legacy)).Phrase);
+        // Saved phrases from older builds keep their wake word; it is dropped on load.
+        var legacy = VoiceCommands.Serialize(new[]
+        {
+            new VoiceCommand("Nora Pause", VoiceActionKind.Key, "SPACE", true),
+            new VoiceCommand("Nova Skip", VoiceActionKind.Lumina, "skipfwd", true),
+        });
+        var migrated = VoiceCommands.Parse(legacy);
+        Assert.Equal(new[] { "Pause", "Skip" }, migrated.Select(c => c.Phrase));
     }
 
     [Fact]
@@ -44,18 +50,18 @@ public class VoiceTests
     {
         var cmds = new[]
         {
-            new VoiceCommand("Nova Pause", VoiceActionKind.Key, "SPACE", true),
-            new VoiceCommand("Nova Disabled", VoiceActionKind.Key, "m", false),
+            new VoiceCommand("Pause", VoiceActionKind.Key, "SPACE", true),
+            new VoiceCommand("Disabled", VoiceActionKind.Key, "m", false),
         };
         var grammar = VoiceCommands.BuildGrammarJson(cmds);
-        Assert.Contains("nova pause", grammar);
+        Assert.Contains("pause", grammar);
         Assert.Contains("[unk]", grammar);
-        Assert.DoesNotContain("nova disabled", grammar);
+        Assert.DoesNotContain("disabled", grammar);
 
-        Assert.Equal("Nova Pause", VoiceCommands.Match("  nova, pause! ", cmds)?.Phrase);
+        Assert.Equal("Pause", VoiceCommands.Match("  pause! ", cmds)?.Phrase);
         Assert.Null(VoiceCommands.Match("[unk]", cmds));
-        Assert.Null(VoiceCommands.Match("nova disabled", cmds));
-        Assert.Equal("nova pause", VoiceCommands.ExtractVoskText("""{"text":"nova pause"}"""));
+        Assert.Null(VoiceCommands.Match("disabled", cmds));
+        Assert.Equal("pause", VoiceCommands.ExtractVoskText("""{"text":"pause"}"""));
     }
 
     [Theory]
@@ -73,48 +79,48 @@ public class VoiceTests
     }
 
     [Theory]
-    [InlineData("lumina", "Nova Pause", "SPACE")]
-    [InlineData("vlc", "Nova Volume Up", "Ctrl+UP")]
-    [InlineData("mpc-hc", "Nova Fullscreen", "Alt+ENTER")]
-    [InlineData("mpc-be", "Nova Mute", "Ctrl+m")]
-    [InlineData("potplayer", "Nova Next", "PGDWN")]
-    [InlineData("mpv", "Nova Volume Down", "9")]
-    [InlineData("mpvnet", "Nova Audio", "SHARP")]
-    [InlineData("custom", "Nova Pause", "SPACE")]
-    public void PlayerPresetsStartWithNovaAndHaveValidHotkeys(string playerId, string expectedPhrase, string expectedKey)
+    [InlineData("lumina", "Pause", "SPACE")]
+    [InlineData("vlc", "Volume Up", "Ctrl+UP")]
+    [InlineData("mpc-hc", "Fullscreen", "Alt+ENTER")]
+    [InlineData("mpc-be", "Mute", "Ctrl+m")]
+    [InlineData("potplayer", "Next", "PGDWN")]
+    [InlineData("mpv", "Volume Down", "9")]
+    [InlineData("mpvnet", "Audio", "SHARP")]
+    [InlineData("custom", "Pause", "SPACE")]
+    public void PlayerPresetsHaveNoWakeWordAndValidHotkeys(string playerId, string expectedPhrase, string expectedKey)
     {
         var list = VoiceCommands.ForPlayer(playerId);
         Assert.NotEmpty(list);
         Assert.All(list, c =>
         {
-            Assert.StartsWith("Nova ", c.Phrase);
+            Assert.False(c.Phrase.StartsWith("Nova ", StringComparison.OrdinalIgnoreCase));
             Assert.True(VoiceInput.TryParseKey(c.Target, out _, out _, out _, out _), $"Unparseable key: {c.Target}");
         });
         Assert.Contains(list, c => c.Phrase == expectedPhrase && c.Target == expectedKey);
     }
 
     [Fact]
-    public void AppVoiceCommandsStartWithNovaExcludeLockAndRoundTrip()
+    public void AppVoiceCommandsHaveNoWakeWordExcludeLockAndRoundTrip()
     {
         var defaults = VoiceCommands.DefaultAppCommands;
-        Assert.Contains(defaults, c => c.Target == "find-subtitles" && c.Phrase == "Nova Find Subtitles");
-        Assert.Contains(defaults, c => c.Target == "rescan" && c.Phrase == "Nova Rescan");
-        Assert.Contains(defaults, c => c.Target == "app-fullscreen" && c.Phrase == "Nova App Fullscreen");
-        Assert.Contains(defaults, c => c.Target == "continue-watching" && c.Phrase == "Nova Continue Watching");
-        Assert.Contains(defaults, c => c.Target == "theme-light" && c.Phrase == "Nova Light");
-        Assert.Contains(defaults, c => c.Target == "theme-dark" && c.Phrase == "Nova Dark");
-        Assert.Contains(defaults, c => c.Target == "theme-neon" && c.Phrase == "Nova Neon");
+        Assert.Contains(defaults, c => c.Target == "find-subtitles" && c.Phrase == "Find Subtitles");
+        Assert.Contains(defaults, c => c.Target == "rescan" && c.Phrase == "Rescan");
+        Assert.Contains(defaults, c => c.Target == "app-fullscreen" && c.Phrase == "App Fullscreen");
+        Assert.Contains(defaults, c => c.Target == "continue-watching" && c.Phrase == "Continue Watching");
+        Assert.Contains(defaults, c => c.Target == "theme-light" && c.Phrase == "Light");
+        Assert.Contains(defaults, c => c.Target == "theme-dark" && c.Phrase == "Dark");
+        Assert.Contains(defaults, c => c.Target == "theme-neon" && c.Phrase == "Neon");
         Assert.DoesNotContain(defaults, c => c.Target.Contains("lock", StringComparison.OrdinalIgnoreCase));
         Assert.All(defaults, c =>
         {
             Assert.Equal(VoiceActionKind.App, c.Kind);
-            Assert.StartsWith("Nova ", c.Phrase);
+            Assert.False(c.Phrase.StartsWith("Nova ", StringComparison.OrdinalIgnoreCase));
         });
 
-        var edited = defaults.Select(c => c.Target == "rescan" ? c with { Phrase = "Nova Scan Now", Enabled = false } : c).ToList();
+        var edited = defaults.Select(c => c.Target == "rescan" ? c with { Phrase = "Scan Now", Enabled = false } : c).ToList();
         var back = VoiceCommands.ParseApp(VoiceCommands.Serialize(edited));
         var scan = Assert.Single(back, c => c.Target == "rescan");
-        Assert.Equal("Nova Scan Now", scan.Phrase);
+        Assert.Equal("Scan Now", scan.Phrase);
         Assert.False(scan.Enabled);
     }
 }

@@ -4538,10 +4538,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
                 edit.Click += (_, _) =>
                 {
-                    var phrase = ConfirmDialog.Prompt(this, actLabel, "Spoken command phrase (start with Nova):", "Save", "Nova ...", c.Phrase);
+                    var phrase = ConfirmDialog.Prompt(this, actLabel, "Spoken command phrase:", "Save", "e.g. Pause", c.Phrase);
                     if (phrase == null) return;
-                    if (!phrase.StartsWith("Nova ", StringComparison.OrdinalIgnoreCase)) phrase = "Nova " + phrase;
-                    cmds[idx] = c with { Phrase = phrase };
+                    cmds[idx] = c with { Phrase = phrase.Trim() };
                     SaveAndRefresh();
                     Build();
                 };
@@ -4558,7 +4557,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var phraseBox = new TextBox
         {
             Style = (Style)FindResource("Lumina.Input"),
-            Tag = "Spoken phrase (e.g. Nova Pause)",
+            Tag = "Spoken phrase (e.g. Pause)",
             Text = existing?.Phrase ?? "",
         };
         var kindBox = new ComboBox { Margin = new Thickness(0, 12, 0, 0) };
