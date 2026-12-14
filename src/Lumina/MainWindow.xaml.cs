@@ -205,12 +205,28 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         menu.IsOpen = true;
     }
 
+    int _menuCapIdx;
+
     void OnMenuOpened(object sender, RoutedEventArgs e)
     {
         _menuOpen = true;
+        _menuCapIdx = 0;
         AddHandler(PreviewKeyDownEvent, new KeyEventHandler(OnMenuKeyClose), true);
         // The menu lives in its own popup and captures the mouse, so it receives keys the window never sees.
-        if (MenuBtn.ContextMenu is { } menu) menu.PreviewKeyDown += OnMenuKeyClose;
+        if (MenuBtn.ContextMenu is { } menu)
+        {
+            menu.PreviewKeyDown -= OnMenuKeyClose;
+            menu.PreviewKeyDown += OnMenuKeyClose;
+            if (FocusMode.GetKeyboard(this))
+            {
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (!menu.IsOpen) return;
+                    var first = MenuItems.FirstOrDefault(m => m.IsVisible && m.IsEnabled);
+                    if (first != null) Keyboard.Focus(first);
+                }, System.Windows.Threading.DispatcherPriority.Input);
+            }
+        }
     }
 
     void OnMenuClosed(object sender, RoutedEventArgs e)
@@ -226,25 +242,42 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (e.Key is Key.Escape or Key.BrowserBack)
         {
             open.IsOpen = false;
+            if (FocusMode.GetKeyboard(this)) MenuBtn.Focus();
             e.Handled = true;
             return;
         }
+        if (e.Key == Key.Tab) { e.Handled = true; return; }
         if (e.Key is not (Key.Up or Key.Down or Key.Left or Key.Right)) return;
+
         var capBtns = new[] { MenuMinBtn, MenuFsBtn, MenuCloseBtn };
         var capIdx = Array.FindIndex(capBtns, b => b.IsKeyboardFocusWithin || ReferenceEquals(b, Keyboard.FocusedElement));
         var items = MenuItems.Where(m => m.IsVisible && m.IsEnabled).ToList();
+
         if (capIdx >= 0)
         {
-            if (e.Key == Key.Left) { capBtns[Math.Max(0, capIdx - 1)].Focus(); e.Handled = true; }
-            else if (e.Key == Key.Right) { capBtns[Math.Min(capBtns.Length - 1, capIdx + 1)].Focus(); e.Handled = true; }
-            else if (e.Key == Key.Down && items.Count > 0) { items[0].Focus(); e.Handled = true; }
-            else if (e.Key == Key.Up) e.Handled = true;
+            if (e.Key == Key.Left) _menuCapIdx = Math.Max(0, capIdx - 1);
+            else if (e.Key == Key.Right) _menuCapIdx = Math.Min(capBtns.Length - 1, capIdx + 1);
+            else if (e.Key == Key.Down && items.Count > 0) { Keyboard.Focus(items[0]); e.Handled = true; return; }
+            Keyboard.Focus(capBtns[_menuCapIdx]);
+            e.Handled = true;
             return;
         }
-        if (e.Key is not (Key.Up or Key.Down) || items.Count == 0) return;
-        var idx = items.FindIndex(m => m.IsHighlighted || m.IsKeyboardFocusWithin || ReferenceEquals(m, Keyboard.FocusedElement));
-        if (e.Key == Key.Down && idx == items.Count - 1) e.Handled = true;
-        else if (e.Key == Key.Up && idx == 0) { MenuMinBtn.Focus(); e.Handled = true; }
+
+        if (items.Count == 0) { e.Handled = true; return; }
+        if (e.Key is Key.Left or Key.Right) { e.Handled = true; return; }
+
+        var idx = items.FindIndex(m => m.IsKeyboardFocusWithin || ReferenceEquals(m, Keyboard.FocusedElement) || m.IsHighlighted);
+        if (e.Key == Key.Down)
+        {
+            var next = idx < 0 ? 0 : Math.Min(items.Count - 1, idx + 1);
+            Keyboard.Focus(items[next]);
+        }
+        else if (e.Key == Key.Up)
+        {
+            if (idx <= 0) Keyboard.Focus(capBtns[Math.Clamp(_menuCapIdx, 0, capBtns.Length - 1)]);
+            else Keyboard.Focus(items[idx - 1]);
+        }
+        e.Handled = true;
     }
 
     void OnMenuCaptionClick(object sender, RoutedEventArgs e)
@@ -1486,7 +1519,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     /// <summary>The section entries inside the overflow menu.</summary>
-    IEnumerable<MenuItem> MenuItems => MenuBtn.ContextMenu?.Items.OfType<MenuItem>() ?? Enumerable.Empty<MenuItem>();
+    IEnumerable<MenuItem> MenuItems => MenuBtn.ContextMenu?.Items.OfType<MenuItem>().Where(m => m.Focusable) ?? Enumerable.Empty<MenuItem>();
 
     void ClearSearchQuietly()
     {

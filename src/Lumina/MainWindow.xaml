@@ -99,6 +99,20 @@
             <Setter Property="Margin" Value="12,10,12,4" />
             <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
+        <Style x:Key="MenuChromeItem" TargetType="MenuItem">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <ContentPresenter ContentSource="Header" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="MenuCaptionBtn" TargetType="Button">
             <Setter Property="Height" Value="36" />
             <Setter Property="Cursor" Value="Hand" />
@@ -281,29 +295,35 @@
                         <ui:SymbolIcon Symbol="Navigation24" FontSize="18" />
                         <Button.ContextMenu>
                             <ContextMenu MinWidth="252" Opened="OnMenuOpened" Closed="OnMenuClosed">
-                                <Grid Margin="6,6,6,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="8" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="8" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Button x:Name="MenuMinBtn" Grid.Column="0" Style="{StaticResource MenuCaptionBtn}" Click="OnMenuCaptionClick" CommandParameter="min"
-                                            ToolTip="Minimize" AutomationProperties.Name="Minimize">
-                                        <ui:SymbolIcon Symbol="Subtract24" FontSize="17" />
-                                    </Button>
-                                    <Button x:Name="MenuFsBtn" Grid.Column="2" Style="{StaticResource MenuCaptionBtn}" Click="OnMenuCaptionClick" CommandParameter="fs"
-                                            ToolTip="Full screen" AutomationProperties.Name="Full screen">
-                                        <ui:SymbolIcon x:Name="MenuFsIcon" Symbol="FullScreenMaximize24" FontSize="17" />
-                                    </Button>
-                                    <Button x:Name="MenuCloseBtn" Grid.Column="4" Style="{StaticResource MenuCaptionBtn.Close}" Click="OnMenuCaptionClick" CommandParameter="close"
-                                            ToolTip="Close" AutomationProperties.Name="Close">
-                                        <ui:SymbolIcon Symbol="Dismiss24" FontSize="16" />
-                                    </Button>
-                                </Grid>
+                                <MenuItem Style="{StaticResource MenuChromeItem}" StaysOpenOnClick="True">
+                                    <MenuItem.Header>
+                                        <Grid Margin="6,6,6,4">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button x:Name="MenuMinBtn" Grid.Column="0" Style="{StaticResource MenuCaptionBtn}" Click="OnMenuCaptionClick" CommandParameter="min"
+                                                    ToolTip="Minimize" AutomationProperties.Name="Minimize">
+                                                <ui:SymbolIcon Symbol="Subtract24" FontSize="17" />
+                                            </Button>
+                                            <Button x:Name="MenuFsBtn" Grid.Column="2" Style="{StaticResource MenuCaptionBtn}" Click="OnMenuCaptionClick" CommandParameter="fs"
+                                                    ToolTip="Full screen" AutomationProperties.Name="Full screen">
+                                                <ui:SymbolIcon x:Name="MenuFsIcon" Symbol="FullScreenMaximize24" FontSize="17" />
+                                            </Button>
+                                            <Button x:Name="MenuCloseBtn" Grid.Column="4" Style="{StaticResource MenuCaptionBtn.Close}" Click="OnMenuCaptionClick" CommandParameter="close"
+                                                    ToolTip="Close" AutomationProperties.Name="Close">
+                                                <ui:SymbolIcon Symbol="Dismiss24" FontSize="16" />
+                                            </Button>
+                                        </Grid>
+                                    </MenuItem.Header>
+                                </MenuItem>
 
-                                <TextBlock Text="GENERAL" Style="{StaticResource MenuSection}" />
+                                <MenuItem Style="{StaticResource MenuChromeItem}" IsHitTestVisible="False">
+                                    <MenuItem.Header><TextBlock Text="GENERAL" Style="{StaticResource MenuSection}" /></MenuItem.Header>
+                                </MenuItem>
                                 <MenuItem Click="OnMenuRescan" AutomationProperties.Name="Rescan folders">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
@@ -345,8 +365,12 @@
                                     </MenuItem.Header>
                                 </MenuItem>
 
-                                <Border Height="1" Margin="8,8,8,2" Background="{DynamicResource Lumina.Brush.Border}" IsHitTestVisible="False" />
-                                <TextBlock Text="MEDIA &amp; PREFERENCES" Style="{StaticResource MenuSection}" />
+                                <MenuItem Style="{StaticResource MenuChromeItem}" IsHitTestVisible="False">
+                                    <MenuItem.Header><Border Height="1" Margin="8,8,8,2" Background="{DynamicResource Lumina.Brush.Border}" IsHitTestVisible="False" /></MenuItem.Header>
+                                </MenuItem>
+                                <MenuItem Style="{StaticResource MenuChromeItem}" IsHitTestVisible="False">
+                                    <MenuItem.Header><TextBlock Text="MEDIA &amp; PREFERENCES" Style="{StaticResource MenuSection}" /></MenuItem.Header>
+                                </MenuItem>
                                 <MenuItem Click="OnOpen" AutomationProperties.Name="Open file">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
@@ -372,8 +396,12 @@
                                     </MenuItem.Header>
                                 </MenuItem>
 
-                                <Border Height="1" Margin="8,8,8,2" Background="{DynamicResource Lumina.Brush.Border}" IsHitTestVisible="False" />
-                                <TextBlock Text="POWER" Style="{StaticResource MenuSection}" />
+                                <MenuItem Style="{StaticResource MenuChromeItem}" IsHitTestVisible="False">
+                                    <MenuItem.Header><Border Height="1" Margin="8,8,8,2" Background="{DynamicResource Lumina.Brush.Border}" IsHitTestVisible="False" /></MenuItem.Header>
+                                </MenuItem>
+                                <MenuItem Style="{StaticResource MenuChromeItem}" IsHitTestVisible="False">
+                                    <MenuItem.Header><TextBlock Text="POWER" Style="{StaticResource MenuSection}" /></MenuItem.Header>
+                                </MenuItem>
                                 <MenuItem x:Name="MenuRestartPc" Click="OnMenuRestartPc" AutomationProperties.Name="Restart">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">

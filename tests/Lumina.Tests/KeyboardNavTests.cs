@@ -469,6 +469,110 @@ public class KeyboardNavTests : IDisposable
         if (err != null) throw err;
     }
 
+    [Fact]
+    public void HamburgerMenuKeyboardNavigationWorksEndToEnd()
+    {
+        Exception? err = null;
+        var t = new Thread(() =>
+        {
+            try
+            {
+                if (Application.Current == null)
+                {
+                    var app = new Application();
+                    app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary { Theme = Wpf.Ui.Appearance.ApplicationTheme.Dark });
+                    app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ControlsDictionary());
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Tokens.xaml") });
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/BrandMark.xaml") });
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/RatingLogos.xaml") });
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Controls.xaml") });
+                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Templates.xaml") });
+                }
+
+                var win = new MainWindow();
+                win.Show();
+                Pump(400);
+
+                var menuBtn = Assert.IsType<Button>(win.FindName("MenuBtn"));
+                var menu = Assert.IsType<ContextMenu>(menuBtn.ContextMenu);
+                FocusMode.SetKeyboard(win, true);
+                Keyboard.Focus(menuBtn);
+                menuBtn.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Pump(200);
+                Assert.True(menu.IsOpen);
+
+                string NameOf(IInputElement? el) => el is DependencyObject d
+                    ? (el is FrameworkElement fe && !string.IsNullOrEmpty(fe.Name) ? fe.Name : System.Windows.Automation.AutomationProperties.GetName(d))
+                    : "";
+
+                // Helper to send a key directly into the open ContextMenu popup
+                void MenuKey(Key k)
+                {
+                    var src = PresentationSource.FromVisual(menu) ?? PresentationSource.FromVisual(win)!;
+                    var tgt = (Keyboard.FocusedElement as UIElement) ?? menu;
+                    tgt.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, src, 0, k) { RoutedEvent = UIElement.PreviewKeyDownEvent });
+                    Pump(50);
+                }
+
+                // 1. Opens directly on first enabled MenuItem ("Rescan folders")
+                Assert.Equal("Rescan folders", NameOf(Keyboard.FocusedElement));
+
+                // 2. Down walks to "Shut down" without wrapping
+                var seen = new List<string>();
+                for (int i = 0; i < 15; i++)
+                {
+                    seen.Add(NameOf(Keyboard.FocusedElement));
+                    MenuKey(Key.Down);
+                }
+                Assert.Equal("MenuShutdownPc", NameOf(Keyboard.FocusedElement));
+                MenuKey(Key.Down);
+                Assert.Equal("MenuShutdownPc", NameOf(Keyboard.FocusedElement)); // no wrap!
+                Assert.Contains("Quick Setup", seen);
+                Assert.Contains("Customise Home", seen);
+                Assert.True(seen.IndexOf("Quick Setup") < seen.IndexOf("Customise Home"));
+                Assert.DoesNotContain("Restart computer", seen);
+                Assert.DoesNotContain("Shut down computer", seen);
+
+                // 3. Up walks back to "Rescan folders", then up to top caption row (MenuMinBtn)
+                for (int i = 0; i < 15 && NameOf(Keyboard.FocusedElement) != "Rescan folders"; i++)
+                    MenuKey(Key.Up);
+                Assert.Equal("Rescan folders", NameOf(Keyboard.FocusedElement));
+                MenuKey(Key.Up);
+                Assert.Equal("MenuMinBtn", NameOf(Keyboard.FocusedElement));
+                MenuKey(Key.Up); // clamped on top row
+                Assert.Equal("MenuMinBtn", NameOf(Keyboard.FocusedElement));
+
+                // 4. Right/Left clamped on top caption row
+                MenuKey(Key.Left);
+                Assert.Equal("MenuMinBtn", NameOf(Keyboard.FocusedElement));
+                MenuKey(Key.Right);
+                Assert.Equal("MenuFsBtn", NameOf(Keyboard.FocusedElement));
+                MenuKey(Key.Right);
+                Assert.Equal("MenuCloseBtn", NameOf(Keyboard.FocusedElement));
+                MenuKey(Key.Right);
+                Assert.Equal("MenuCloseBtn", NameOf(Keyboard.FocusedElement));
+
+                // 5. Down from MenuCloseBtn lands on "Rescan folders"; Up remembers MenuCloseBtn
+                MenuKey(Key.Down);
+                Assert.Equal("Rescan folders", NameOf(Keyboard.FocusedElement));
+                MenuKey(Key.Up);
+                Assert.Equal("MenuCloseBtn", NameOf(Keyboard.FocusedElement));
+
+                // 6. Escape closes menu and returns focus to MenuBtn
+                MenuKey(Key.Escape);
+                Assert.False(menu.IsOpen);
+                Assert.Same(menuBtn, Keyboard.FocusedElement);
+
+                win.Close();
+            }
+            catch (Exception ex) { err = ex; }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        t.Join();
+        if (err != null) throw err;
+    }
+
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
     struct RECT { public int Left, Top, Right, Bottom; }
