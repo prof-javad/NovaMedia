@@ -895,6 +895,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnBrowseKey(object sender, KeyEventArgs e)
     {
         if (Stage.Visibility == Visibility.Visible) return;
+        if (KeyPadHost.Visibility == Visibility.Visible && e.Key is Key.Escape or Key.BrowserBack)
+        {
+            HideKeyboard();
+            e.Handled = true;
+            return;
+        }
         if (Keyboard.FocusedElement is System.Windows.Controls.MenuItem or System.Windows.Controls.ContextMenu) return;
         if (Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true }) return;
 
@@ -905,6 +911,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             {
                 if (focused == SearchBox && SearchBox.Text.Length > 0) SearchBox.Text = "";
                 else FocusFirstInPage();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Up && focused == SearchBox && TopBar.IsKeyboardFocusWithin)
+            {
                 e.Handled = true;
             }
             else if (e.Key == Key.Down && focused == SearchBox)
@@ -981,10 +991,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (FocusFirstSync()) { e.Handled = true; return; }
         }
 
-        // Top bar: Left/Right walk the pills and the fields, Down drops into the active page.
+        // Top bar: Left/Right walk the pills and the fields, Down drops into the active page, Up stays put.
         if (TopBar.IsKeyboardFocusWithin)
         {
-            if (e.Key == Key.Down)
+            if (e.Key == Key.Up)
+            {
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Down)
             {
                 FocusFirstInPage();
                 e.Handled = true;
@@ -1512,10 +1526,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void OnBannerSettings(object sender, RoutedEventArgs e) => Navigate("settings");
 
+    bool _suppressSearchKeyboard;
+
     // An air mouse has no keyboard, so a click or tap in the search field opens the keyboard inside the window.
     // Arriving with the arrow keys does not open it by itself: Enter (the OK button of the air mouse) opens it.
     void OnSearchFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
+        if (_suppressSearchKeyboard) return;
         if (InputManager.Current.MostRecentInputDevice is MouseDevice or StylusDevice or TouchDevice) ShowKeyboard(SearchBox);
     }
 
@@ -1551,11 +1568,27 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void HideKeyboard()
     {
         // The field takes the focus back when the keys had it, so the arrow keys carry on from the search field.
+        // If search results are showing, jump straight to the first result poster.
         var inKeys = Keyboard.FocusedElement is DependencyObject d && KeyPadHost.IsAncestorOf(d);
+        var toResults = _page == Page.Library && _libMode == "search" && (LibGrid.Items.Count > 0 || LibList.Items.Count > 0);
         KeyPadHost.Child = null;
         KeyPadHost.Visibility = Visibility.Collapsed;
-        // After the keys are gone the page may grab the focus; the field takes it back last.
-        if (inKeys) Dispatcher.BeginInvoke(() => SearchBox.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+        if (toResults)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (LibGrid.Visibility == Visibility.Visible && FocusListItem(LibGrid, 0)) return;
+                if (LibList.Visibility == Visibility.Visible && FocusListItem(LibList, 0)) return;
+            }, System.Windows.Threading.DispatcherPriority.Input);
+            return;
+        }
+        // After the keys are gone the page may grab the focus; the field takes it back last without reopening the keyboard.
+        if (inKeys) Dispatcher.BeginInvoke(() =>
+        {
+            _suppressSearchKeyboard = true;
+            try { SearchBox.Focus(); }
+            finally { _suppressSearchKeyboard = false; }
+        }, System.Windows.Threading.DispatcherPriority.Input);
     }
 
     void OnSearchChanged(object sender, TextChangedEventArgs e)
