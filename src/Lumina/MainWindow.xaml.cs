@@ -1791,6 +1791,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         SizeUnit.Visibility = list ? Visibility.Collapsed : Visibility.Visible;
         LibGrid.Visibility = list ? Visibility.Collapsed : Visibility.Visible;
         LibList.Visibility = list ? Visibility.Visible : Visibility.Collapsed;
+        var tmpl = (DataTemplate)FindResource(_libMode == "resume" ? "Lumina.HeroCard" : "Lumina.PosterCard");
+        if (!ReferenceEquals(LibGrid.ItemTemplate, tmpl)) LibGrid.ItemTemplate = tmpl;
         var scale = ParseScale(size);
         LibGrid.LayoutTransform = Math.Abs(scale - 1.0) < 0.001 ? System.Windows.Media.Transform.Identity : new System.Windows.Media.ScaleTransform(scale, scale);
         _syncingView = false;
