@@ -113,7 +113,11 @@ public class VoiceTests
         Assert.Contains(defaults, c => c.Target == "nav-home" && c.Phrase == "Show Home");
         Assert.Contains(defaults, c => c.Target == "nav-movies" && c.Phrase == "Show Movies");
         Assert.Contains(defaults, c => c.Target == "nav-shows" && c.Phrase == "Show TV Shows");
+        Assert.Contains(defaults, c => c.Target == "nav-unwatched" && c.Phrase == "Show Unwatched");
+        Assert.Contains(defaults, c => c.Target == "nav-folders" && c.Phrase == "Show Folders");
+        Assert.Contains(defaults, c => c.Target == "nav-playlists" && c.Phrase == "Show Playlist");
         Assert.Contains(defaults, c => c.Target == "nav-settings" && c.Phrase == "Show Settings");
+        Assert.Contains(defaults, c => c.Target == "quick-setup" && c.Phrase == "Show Quick Setup");
         Assert.Contains(defaults, c => c.Target == "minimize-app" && c.Phrase == "Hide Nova");
         Assert.DoesNotContain(defaults, c => c.Target == "app-exit-fullscreen");
         Assert.DoesNotContain(defaults, c => c.Target == "show-app");

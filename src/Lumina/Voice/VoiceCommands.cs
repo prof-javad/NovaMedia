@@ -40,7 +40,11 @@ public static class VoiceCommands
         new("nav-home", "Go to Home", "Show Home"),
         new("nav-movies", "Open Movies", "Show Movies"),
         new("nav-shows", "Open TV shows", "Show TV Shows"),
+        new("nav-unwatched", "Open Unwatched", "Show Unwatched"),
+        new("nav-folders", "Open Folders", "Show Folders"),
+        new("nav-playlists", "Open Playlists", "Show Playlist"),
         new("nav-settings", "Open Settings", "Show Settings"),
+        new("quick-setup", "Open Quick Setup", "Show Quick Setup"),
         new("minimize-app", "Minimize Nova Media", "Hide Nova"),
         new("play-random", "Play random unwatched title", "Play Random"),
     };

@@ -4258,11 +4258,35 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 Navigate("shows");
                 ShowGlobalToast("Opened TV shows", 1800);
                 break;
+            case "nav-unwatched":
+                BringToFront();
+                if (Stage.Visibility == Visibility.Visible) Stop();
+                Navigate("unwatched");
+                ShowGlobalToast("Opened Unwatched", 1800);
+                break;
+            case "nav-folders":
+                BringToFront();
+                if (Stage.Visibility == Visibility.Visible) Stop();
+                Navigate("folders");
+                ShowGlobalToast("Opened Folders", 1800);
+                break;
+            case "nav-playlists":
+                BringToFront();
+                if (Stage.Visibility == Visibility.Visible) Stop();
+                Navigate("playlists");
+                ShowGlobalToast("Opened Playlists", 1800);
+                break;
             case "nav-settings":
                 BringToFront();
                 if (Stage.Visibility == Visibility.Visible) Stop();
                 Navigate("settings");
                 ShowGlobalToast("Opened Settings", 1800);
+                break;
+            case "quick-setup":
+                BringToFront();
+                if (Stage.Visibility == Visibility.Visible) Stop();
+                Onboarding.Show(this, PickAndAddFolder);
+                ShowGlobalToast("Opened Quick Setup", 1800);
                 break;
             case "minimize-app":
                 WindowState = WindowState.Minimized;
