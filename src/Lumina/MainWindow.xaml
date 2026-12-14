@@ -181,7 +181,7 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
                     <Grid x:Name="SearchField" Width="280" Margin="0,0,10,0">
                         <TextBox x:Name="SearchBox" Style="{StaticResource Lumina.Search}" TextChanged="OnSearchChanged"
-                                 AutomationProperties.Name="Search your library" />
+                                 GotKeyboardFocus="OnSearchFocus" LostKeyboardFocus="OnSearchBlur" AutomationProperties.Name="Search your library" />
                         <ui:SymbolIcon Symbol="Search20" FontSize="16" Foreground="{DynamicResource Lumina.Brush.TextMuted}"
                                        HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False" />
                         <TextBlock Text="Search" Margin="36,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
@@ -339,6 +339,10 @@
                 <TextBlock x:Name="Status" Style="{StaticResource Lumina.Text.Caption}" TextWrapping="Wrap" Margin="18,8,18,8" />
             </StackPanel>
         </Border>
+
+        <!-- In-app keyboard for a pointer-only setup (air mouse, remote). Filled by Ui/ScreenKeyboard.cs while it is open. -->
+        <Border x:Name="KeyPadHost" Grid.Row="2" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,18"
+                Panel.ZIndex="4" Visibility="Collapsed" />
 
         <!-- ================= Pages ================= -->
         <Grid x:Name="Pages" Grid.Row="2" Focusable="True" FocusVisualStyle="{x:Null}" MouseLeftButtonDown="OnPagesHeaderDrag">

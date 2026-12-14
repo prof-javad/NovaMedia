@@ -98,6 +98,34 @@
         </Setter>
     </Style>
 
+    <!-- Key: one button of the in-app keyboard (Ui/ScreenKeyboard.cs). Not focusable, so the text field keeps the caret. -->
+    <Style x:Key="Lumina.Key" TargetType="Button">
+        <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
+        <Setter Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceHover}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bg" CornerRadius="{StaticResource Lumina.Radius.Control}" Background="{TemplateBinding Background}"
+                            BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}" SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceRaised}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.AccentDim}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Secondary: quiet pill on a raised surface. -->
     <Style x:Key="Lumina.Btn.Secondary" TargetType="Button" BasedOn="{StaticResource Lumina.Btn.Primary}">
         <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />

@@ -68,6 +68,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     string _libMode = "movies";   // movies | shows | unwatched | search
     string _query = "";
     string _navKey = "home";
+    ScreenKeyboard? _keyboard;    // built on the first click in the search field
     bool _quietSearch;            // true while code (not the user) edits the search box
     bool _busy;
     // ---- taskbar progress and jump list ----
@@ -1487,6 +1488,33 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     void OnBannerSettings(object sender, RoutedEventArgs e) => Navigate("settings");
+
+    // An air mouse has no keyboard, so a click in the search field opens the keyboard inside the window.
+    // Tab from a real keyboard does not open it.
+    void OnSearchFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (InputManager.Current.MostRecentInputDevice is MouseDevice or StylusDevice or TouchDevice) ShowKeyboard(SearchBox);
+    }
+
+    void OnSearchBlur(object sender, KeyboardFocusChangedEventArgs e) => HideKeyboard();
+
+    // The keyboard is drawn with the app's own theme and writes into the field, so it needs no extra process.
+    void ShowKeyboard(TextBox target)
+    {
+        if (_keyboard == null)
+        {
+            _keyboard = new ScreenKeyboard(target);
+            _keyboard.CloseRequested += HideKeyboard;
+        }
+        KeyPadHost.Child = _keyboard;
+        KeyPadHost.Visibility = Visibility.Visible;
+    }
+
+    void HideKeyboard()
+    {
+        KeyPadHost.Child = null;
+        KeyPadHost.Visibility = Visibility.Collapsed;
+    }
 
     void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
