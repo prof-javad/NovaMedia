@@ -185,8 +185,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             mi.FontWeight = current ? FontWeights.SemiBold : FontWeights.Normal;
         }
         bool full = _fs.On;
-        MenuFullScreenText.Text = full ? "Leave full screen" : "Full screen";
-        System.Windows.Automation.AutomationProperties.SetName(MenuFullScreen, full ? "Leave full screen" : "Full screen");
+        var fsLabel = full ? "Leave full screen" : "Full screen";
+        MenuFsIcon.Symbol = full ? Wpf.Ui.Controls.SymbolRegular.FullScreenMinimize24 : Wpf.Ui.Controls.SymbolRegular.FullScreenMaximize24;
+        MenuFsBtn.ToolTip = fsLabel;
+        System.Windows.Automation.AutomationProperties.SetName(MenuFsBtn, fsLabel);
         // Subtitles need a provider key; the row says so by going quiet rather than failing after the click.
         MenuSubtitles.IsEnabled = SubtitleSource.HasActiveKey;
         // It hangs below the bar and lines up with the button's right edge, clear of the window corner.
@@ -227,12 +229,34 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             e.Handled = true;
             return;
         }
-        if (e.Key is not (Key.Up or Key.Down)) return;
+        if (e.Key is not (Key.Up or Key.Down or Key.Left or Key.Right)) return;
+        var capBtns = new[] { MenuMinBtn, MenuFsBtn, MenuCloseBtn };
+        var capIdx = Array.FindIndex(capBtns, b => b.IsKeyboardFocusWithin || ReferenceEquals(b, Keyboard.FocusedElement));
         var items = MenuItems.Where(m => m.IsVisible && m.IsEnabled).ToList();
-        if (items.Count == 0) return;
+        if (capIdx >= 0)
+        {
+            if (e.Key == Key.Left) { capBtns[Math.Max(0, capIdx - 1)].Focus(); e.Handled = true; }
+            else if (e.Key == Key.Right) { capBtns[Math.Min(capBtns.Length - 1, capIdx + 1)].Focus(); e.Handled = true; }
+            else if (e.Key == Key.Down && items.Count > 0) { items[0].Focus(); e.Handled = true; }
+            else if (e.Key == Key.Up) e.Handled = true;
+            return;
+        }
+        if (e.Key is not (Key.Up or Key.Down) || items.Count == 0) return;
         var idx = items.FindIndex(m => m.IsHighlighted || m.IsKeyboardFocusWithin || ReferenceEquals(m, Keyboard.FocusedElement));
         if (e.Key == Key.Down && idx == items.Count - 1) e.Handled = true;
-        else if (e.Key == Key.Up && idx == 0) e.Handled = true;
+        else if (e.Key == Key.Up && idx == 0) { MenuMinBtn.Focus(); e.Handled = true; }
+    }
+
+    void OnMenuCaptionClick(object sender, RoutedEventArgs e)
+    {
+        if (MenuBtn.ContextMenu is { IsOpen: true } menu) menu.IsOpen = false;
+        if (sender is not Button { CommandParameter: string cmd }) return;
+        switch (cmd)
+        {
+            case "min": OnMenuMinimize(sender, e); break;
+            case "fs": OnMenuFullScreen(sender, e); break;
+            case "close": OnMenuClose(sender, e); break;
+        }
     }
 
     /// <summary>A menu entry behaves exactly like a pill: same page, same highlight.</summary>

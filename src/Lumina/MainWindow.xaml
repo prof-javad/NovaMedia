@@ -91,6 +91,73 @@
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="0,3,0,0" />
         </Style>
+        <Style x:Key="MenuSection" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Lumina.Font.Text}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.TextMuted}" />
+            <Setter Property="Margin" Value="12,10,12,4" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style x:Key="MenuCaptionBtn" TargetType="Button">
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
+            <Setter Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceHover}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Border}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" CornerRadius="10" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.92" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.AccentDim}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.75" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="MenuCaptionBtn.Close" TargetType="Button" BasedOn="{StaticResource MenuCaptionBtn}">
+            <Setter Property="Foreground" Value="#F06A6A" />
+            <Setter Property="Background" Value="#2BE05252" />
+            <Setter Property="BorderBrush" Value="#55E05252" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" CornerRadius="10" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#48E05252" />
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="#99F06A6A" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#48E05252" />
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="#F06A6A" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.75" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -213,7 +280,30 @@
                             AutomationProperties.Name="Menu">
                         <ui:SymbolIcon Symbol="Navigation24" FontSize="18" />
                         <Button.ContextMenu>
-                            <ContextMenu Opened="OnMenuOpened" Closed="OnMenuClosed">
+                            <ContextMenu MinWidth="252" Opened="OnMenuOpened" Closed="OnMenuClosed">
+                                <Grid Margin="6,6,6,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="MenuMinBtn" Grid.Column="0" Style="{StaticResource MenuCaptionBtn}" Click="OnMenuCaptionClick" CommandParameter="min"
+                                            ToolTip="Minimize" AutomationProperties.Name="Minimize">
+                                        <ui:SymbolIcon Symbol="Subtract24" FontSize="17" />
+                                    </Button>
+                                    <Button x:Name="MenuFsBtn" Grid.Column="2" Style="{StaticResource MenuCaptionBtn}" Click="OnMenuCaptionClick" CommandParameter="fs"
+                                            ToolTip="Full screen" AutomationProperties.Name="Full screen">
+                                        <ui:SymbolIcon x:Name="MenuFsIcon" Symbol="FullScreenMaximize24" FontSize="17" />
+                                    </Button>
+                                    <Button x:Name="MenuCloseBtn" Grid.Column="4" Style="{StaticResource MenuCaptionBtn.Close}" Click="OnMenuCaptionClick" CommandParameter="close"
+                                            ToolTip="Close" AutomationProperties.Name="Close">
+                                        <ui:SymbolIcon Symbol="Dismiss24" FontSize="16" />
+                                    </Button>
+                                </Grid>
+
+                                <TextBlock Text="GENERAL" Style="{StaticResource MenuSection}" />
                                 <MenuItem Click="OnMenuRescan" AutomationProperties.Name="Rescan folders">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
@@ -254,7 +344,9 @@
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
-                                <Separator />
+
+                                <Border Height="1" Margin="8,8,8,2" Background="{DynamicResource Lumina.Brush.Border}" IsHitTestVisible="False" />
+                                <TextBlock Text="MEDIA &amp; PREFERENCES" Style="{StaticResource MenuSection}" />
                                 <MenuItem Click="OnOpen" AutomationProperties.Name="Open file">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
@@ -279,46 +371,22 @@
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
-                                <Separator />
-                                <MenuItem x:Name="MenuFullScreen" Click="OnMenuFullScreen" AutomationProperties.Name="Full screen">
-                                    <MenuItem.Header>
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="FullScreenMaximize24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock x:Name="MenuFullScreenText" Text="Full screen" Style="{StaticResource MenuLabel}" />
-                                        </StackPanel>
-                                    </MenuItem.Header>
-                                </MenuItem>
-                                <MenuItem Click="OnMenuMinimize" AutomationProperties.Name="Minimize">
-                                    <MenuItem.Header>
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="Subtract24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock Text="Minimize" Style="{StaticResource MenuLabel}" />
-                                        </StackPanel>
-                                    </MenuItem.Header>
-                                </MenuItem>
-                                <Separator />
-                                <MenuItem x:Name="MenuRestartPc" Click="OnMenuRestartPc" AutomationProperties.Name="Restart computer">
+
+                                <Border Height="1" Margin="8,8,8,2" Background="{DynamicResource Lumina.Brush.Border}" IsHitTestVisible="False" />
+                                <TextBlock Text="POWER" Style="{StaticResource MenuSection}" />
+                                <MenuItem x:Name="MenuRestartPc" Click="OnMenuRestartPc" AutomationProperties.Name="Restart">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
                                             <ui:SymbolIcon Symbol="ArrowCounterclockwise24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock Text="Restart computer" Style="{StaticResource MenuLabel}" />
+                                            <TextBlock Text="Restart" Style="{StaticResource MenuLabel}" />
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
-                                <MenuItem x:Name="MenuShutdownPc" Click="OnMenuShutdownPc" AutomationProperties.Name="Shut down computer">
+                                <MenuItem x:Name="MenuShutdownPc" Click="OnMenuShutdownPc" AutomationProperties.Name="Shut down">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
                                             <ui:SymbolIcon Symbol="Power24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock Text="Shut down computer" Style="{StaticResource MenuLabel}" />
-                                        </StackPanel>
-                                    </MenuItem.Header>
-                                </MenuItem>
-                                <Separator />
-                                <MenuItem Click="OnMenuClose" AutomationProperties.Name="Close">
-                                    <MenuItem.Header>
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="Dismiss24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock Text="Close" Style="{StaticResource MenuLabel}" />
+                                            <TextBlock Text="Shut down" Style="{StaticResource MenuLabel}" />
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
