@@ -146,6 +146,10 @@
         <Border x:Name="DragStrip" Grid.Row="0" Height="12" VerticalAlignment="Top" Background="Transparent" Panel.ZIndex="5" MouseLeftButtonDown="OnDragStrip" />
 
         <!-- ================= Top bar ================= -->
+        <!-- Theme-aware tinted backdrop fades in smoothly only when the page scrolls down -->
+        <Border x:Name="TopBarBg" Grid.Row="1" Height="64" IsHitTestVisible="False" Opacity="0"
+                Background="{DynamicResource Lumina.Brush.Sidebar}"
+                BorderBrush="{DynamicResource Lumina.Brush.AuroraBorder}" BorderThickness="0,0,0,1" />
         <Border x:Name="TopBar" Grid.Row="1" Height="64" Background="Transparent" BorderThickness="0" MouseLeftButtonDown="OnDragStrip">
             <Grid Margin="18,0,18,0">
                 <Grid.ColumnDefinitions>
@@ -232,6 +236,14 @@
                                         <StackPanel Orientation="Horizontal">
                                             <ui:SymbolIcon Symbol="TextBulletListSquare24" Style="{StaticResource MenuGlyph}" />
                                             <TextBlock Text="Playlists" Style="{StaticResource MenuLabel}" />
+                                        </StackPanel>
+                                    </MenuItem.Header>
+                                </MenuItem>
+                                <MenuItem Click="OnCustomiseHome" AutomationProperties.Name="Customise Home">
+                                    <MenuItem.Header>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="Options24" Style="{StaticResource MenuGlyph}" />
+                                            <TextBlock Text="Customise Home" Style="{StaticResource MenuLabel}" />
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
@@ -432,7 +444,6 @@
                         <app:Shelf x:Name="ShelfTopRated" Title="Top rated films" />
                         <app:Shelf x:Name="ShelfMovies" Title="Movies" />
                         <app:Shelf x:Name="ShelfShows" Title="TV shows" />
-                        <Button Content="Customise Home" Style="{StaticResource Lumina.Btn.Link}" HorizontalAlignment="Left" Margin="-10,4,0,24" Click="OnCustomiseHome" AutomationProperties.Name="Customise Home" />
                     </StackPanel>
 
                     <!-- Empty library: a clear next step instead of a blank page -->

@@ -154,11 +154,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         items[Math.Clamp(idx + (right ? 1 : -1), 0, items.Length - 1)].Focus();
     }
 
+    bool _menuClosingByButton;
+
     /// <summary>The overflow button opens the menu of the sections that do not have a pill of their own.</summary>
     void OnMenu(object sender, RoutedEventArgs e)
     {
         if (MenuBtn.ContextMenu is not { } menu) return;
-        // A second click on the button closes the menu again.
+        if (_menuClosingByButton) { _menuClosingByButton = false; return; }
         if (menu.IsOpen) { menu.IsOpen = false; return; }
         // The menu has no tick boxes of its own, so the current section and the window state are said in words and the accent.
         var here = new[] { "playlists", "folders", "settings" }.Contains(_navKey) ? _navKey : null;
@@ -189,13 +191,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>The menu waits for a click outside it, so that click has to close it here.</summary>
     void OnMenuOpened(object sender, RoutedEventArgs e)
     {
+        _menuClosingByButton = false;
         AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnMenuOutsideDown), true);
         AddHandler(PreviewKeyDownEvent, new KeyEventHandler(OnMenuKeyClose), true);
-        // The menu lives in its own popup, so it hears keys the window never sees.
+        // The menu lives in its own popup and captures the mouse, so it receives clicks and keys the window never sees.
         if (MenuBtn.ContextMenu is { } menu)
         {
             menu.PreviewKeyDown -= OnMenuKeyClose;
             menu.PreviewKeyDown += OnMenuKeyClose;
+            menu.PreviewMouseDown -= OnMenuPopupDown;
+            menu.PreviewMouseDown += OnMenuPopupDown;
         }
     }
 
@@ -203,22 +208,61 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         RemoveHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnMenuOutsideDown));
         RemoveHandler(PreviewKeyDownEvent, new KeyEventHandler(OnMenuKeyClose));
-        if (MenuBtn.ContextMenu is { } menu) menu.PreviewKeyDown -= OnMenuKeyClose;
+        if (MenuBtn.ContextMenu is { } menu)
+        {
+            menu.PreviewKeyDown -= OnMenuKeyClose;
+            menu.PreviewMouseDown -= OnMenuPopupDown;
+        }
+    }
+
+    bool IsOverMenuButton(MouseButtonEventArgs e, UIElement relative)
+    {
+        if (PresentationSource.FromVisual(MenuBtn) == null || PresentationSource.FromVisual(relative) == null) return false;
+        var screen = relative.PointToScreen(e.GetPosition(relative));
+        var tl = MenuBtn.PointToScreen(new Point(0, 0));
+        var br = MenuBtn.PointToScreen(new Point(MenuBtn.ActualWidth, MenuBtn.ActualHeight));
+        return screen.X >= tl.X && screen.X <= br.X && screen.Y >= tl.Y && screen.Y <= br.Y;
+    }
+
+    void CloseMenuFromButton(System.Windows.Controls.ContextMenu open, MouseButtonEventArgs e)
+    {
+        _menuClosingByButton = true;
+        open.IsOpen = false;
+        e.Handled = true;
+        Dispatcher.BeginInvoke(() => _menuClosingByButton = false, System.Windows.Threading.DispatcherPriority.Background);
+    }
+
+    void OnMenuPopupDown(object sender, MouseButtonEventArgs e)
+    {
+        if (MenuBtn.ContextMenu is not { IsOpen: true } open) return;
+        var inMenu = e.GetPosition(open);
+        if (inMenu.X >= 0 && inMenu.Y >= 0 && inMenu.X <= open.ActualWidth && inMenu.Y <= open.ActualHeight) return;
+        if (IsOverMenuButton(e, open)) { CloseMenuFromButton(open, e); return; }
+        open.IsOpen = false;
     }
 
     void OnMenuOutsideDown(object sender, MouseButtonEventArgs e)
     {
         if (MenuBtn.ContextMenu is not { IsOpen: true } open) return;
-        // A click on the button is the toggle's own click; anything else shuts the menu.
-        if (MenuBtn.IsMouseOver) return;
+        if (IsOverMenuButton(e, this)) { CloseMenuFromButton(open, e); return; }
         open.IsOpen = false;
     }
 
     void OnMenuKeyClose(object sender, KeyEventArgs e)
     {
-        if (e.Key is not (Key.Escape or Key.BrowserBack) || MenuBtn.ContextMenu is not { IsOpen: true } open) return;
-        open.IsOpen = false;
-        e.Handled = true;
+        if (MenuBtn.ContextMenu is not { IsOpen: true } open) return;
+        if (e.Key is Key.Escape or Key.BrowserBack)
+        {
+            open.IsOpen = false;
+            e.Handled = true;
+            return;
+        }
+        if (e.Key is not (Key.Up or Key.Down)) return;
+        var items = MenuItems.Where(m => m.IsVisible && m.IsEnabled).ToList();
+        if (items.Count == 0) return;
+        var idx = items.FindIndex(m => m.IsHighlighted || m.IsKeyboardFocusWithin || ReferenceEquals(m, Keyboard.FocusedElement));
+        if (e.Key == Key.Down && idx == items.Count - 1) e.Handled = true;
+        else if (e.Key == Key.Up && idx == 0) e.Handled = true;
     }
 
     /// <summary>A menu entry behaves exactly like a pill: same page, same highlight.</summary>
@@ -757,6 +801,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         {
             if (FocusMode.GetKeyboard(this) && ev.NewFocus is FrameworkElement fe) fe.BringIntoView();
         }));
+        Pages.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, ev) =>
+        {
+            if (ev.VerticalChange == 0) return;
+            if (ev.OriginalSource is ScrollViewer sv && sv.ScrollableHeight > 0)
+                SetTopBarSolid(sv.VerticalOffset > 4);
+        }), true);
         Pages.PreviewMouseMove += (_, e) =>
         {
             if (!IsActive || Stage.Visibility == Visibility.Visible || Mouse.OverrideCursor == Cursors.None || (FocusMode.GetKeyboard(this) && !mouseMoved)) return;
@@ -818,9 +868,23 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     // ================= navigation =================
 
+    bool _topBarSolid;
+
+    void SetTopBarSolid(bool solid)
+    {
+        if (solid == _topBarSolid) return;
+        _topBarSolid = solid;
+        var anim = new System.Windows.Media.Animation.DoubleAnimation(solid ? 0.96 : 0.0, TimeSpan.FromMilliseconds(200))
+        {
+            EasingFunction = new System.Windows.Media.Animation.QuadraticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+        };
+        TopBarBg.BeginAnimation(OpacityProperty, anim);
+    }
+
     void ShowPage(Page p, bool animate = true)
     {
         _page = p;
+        SetTopBarSolid(false);
         var target = p switch
         {
             Page.Home => (FrameworkElement)HomePage,
