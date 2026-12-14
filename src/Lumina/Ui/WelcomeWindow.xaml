@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
-        ShowInTaskbar="False" SizeToContent="Height" Width="960" WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" Width="960" Height="740" WindowStartupLocation="CenterOwner"
         FontFamily="{StaticResource Lumina.Font.Text}">
     <Grid Margin="24">
         <Border CornerRadius="{StaticResource Lumina.Radius.Surface}" Background="{DynamicResource Lumina.Brush.SurfaceRaised}"
@@ -14,7 +14,7 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
@@ -39,11 +39,11 @@
                 <!-- Step indicator bar -->
                 <UniformGrid x:Name="StepTabs" Grid.Row="1" Columns="5" Margin="0,16,0,0" />
 
-                <!-- Active step content: each step is laid out to fit without scrolling -->
+                <!-- Active step content: every step fills the same fixed box, so switching steps never jumps -->
                 <Border Grid.Row="2" Margin="0,14,0,0" Padding="22,18" CornerRadius="{StaticResource Lumina.Radius.Surface}"
                         Background="{DynamicResource Lumina.Brush.Surface}" BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.AuroraBorder}">
                     <ScrollViewer x:Name="StepScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                        <ContentPresenter x:Name="StepHost" Margin="0,0,6,0" />
+                        <ContentPresenter x:Name="StepHost" VerticalAlignment="Top" Margin="0,0,6,0" />
                     </ScrollViewer>
                 </Border>
 

@@ -35,7 +35,8 @@ public partial class WelcomeWindow : Window
         DialogNav.Attach(this);
         _pickFolder = pickFolder;
         MaxHeight = Math.Max(600, SystemParameters.WorkArea.Height - 20);
-        StepScroller.MaxHeight = Math.Max(260, MaxHeight - 360);
+        Height = Math.Clamp(SystemParameters.WorkArea.Height - 40, 600, 740);
+        MinHeight = Math.Min(600, Height);
 
         _selectedPlayer = AppSettings.Get("player.external");
         if (string.IsNullOrWhiteSpace(_selectedPlayer) || string.Equals(_selectedPlayer, "Nova Media", StringComparison.OrdinalIgnoreCase))
