@@ -105,11 +105,19 @@ public class VoiceTests
         var defaults = VoiceCommands.DefaultAppCommands;
         Assert.Contains(defaults, c => c.Target == "find-subtitles" && c.Phrase == "Find Subtitles");
         Assert.Contains(defaults, c => c.Target == "rescan" && c.Phrase == "Rescan");
-        Assert.Contains(defaults, c => c.Target == "app-fullscreen" && c.Phrase == "App Fullscreen");
+        Assert.Contains(defaults, c => c.Target == "app-fullscreen" && c.Phrase == "Show Nova");
         Assert.Contains(defaults, c => c.Target == "continue-watching" && c.Phrase == "Continue Watching");
-        Assert.Contains(defaults, c => c.Target == "theme-light" && c.Phrase == "Light");
-        Assert.Contains(defaults, c => c.Target == "theme-dark" && c.Phrase == "Dark");
-        Assert.Contains(defaults, c => c.Target == "theme-neon" && c.Phrase == "Neon");
+        Assert.Contains(defaults, c => c.Target == "theme-light" && c.Phrase == "Light Theme");
+        Assert.Contains(defaults, c => c.Target == "theme-dark" && c.Phrase == "Dark Theme");
+        Assert.Contains(defaults, c => c.Target == "theme-neon" && c.Phrase == "Neon Theme");
+        Assert.Contains(defaults, c => c.Target == "nav-home" && c.Phrase == "Show Home");
+        Assert.Contains(defaults, c => c.Target == "nav-movies" && c.Phrase == "Show Movies");
+        Assert.Contains(defaults, c => c.Target == "nav-shows" && c.Phrase == "Show TV Shows");
+        Assert.Contains(defaults, c => c.Target == "nav-settings" && c.Phrase == "Show Settings");
+        Assert.Contains(defaults, c => c.Target == "minimize-app" && c.Phrase == "Hide Nova");
+        Assert.DoesNotContain(defaults, c => c.Target == "app-exit-fullscreen");
+        Assert.DoesNotContain(defaults, c => c.Target == "show-app");
+        Assert.DoesNotContain(defaults, c => c.Target == "stop-playback");
         Assert.DoesNotContain(defaults, c => c.Target.Contains("lock", StringComparison.OrdinalIgnoreCase));
         Assert.All(defaults, c =>
         {
@@ -122,5 +130,16 @@ public class VoiceTests
         var scan = Assert.Single(back, c => c.Target == "rescan");
         Assert.Equal("Scan Now", scan.Phrase);
         Assert.False(scan.Enabled);
+
+        var legacy = VoiceCommands.Serialize(new[]
+        {
+            new VoiceCommand("App Fullscreen", VoiceActionKind.App, "app-fullscreen", true),
+            new VoiceCommand("Minimize", VoiceActionKind.App, "minimize-app", true),
+            new VoiceCommand("Open Shows", VoiceActionKind.App, "nav-shows", true),
+        });
+        var migrated = VoiceCommands.ParseApp(legacy);
+        Assert.Equal("Show Nova", Assert.Single(migrated, c => c.Target == "app-fullscreen").Phrase);
+        Assert.Equal("Hide Nova", Assert.Single(migrated, c => c.Target == "minimize-app").Phrase);
+        Assert.Equal("Show TV Shows", Assert.Single(migrated, c => c.Target == "nav-shows").Phrase);
     }
 }

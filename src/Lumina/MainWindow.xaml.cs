@@ -4210,11 +4210,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             case "app-fullscreen":
                 BringToFront();
                 if (!_fs.On) _fs.Enter(keepChrome: Stage.Visibility != Visibility.Visible);
-                ShowGlobalToast("Fullscreen enabled", 2000);
-                break;
-            case "app-exit-fullscreen":
-                if (_fs.On) _fs.Exit();
-                ShowGlobalToast("Exited fullscreen", 2000);
+                else _fs.EnsureFullscreen();
+                ShowGlobalToast("Nova Media", 2000);
                 break;
             case "continue-watching":
             {
@@ -4267,13 +4264,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 Navigate("settings");
                 ShowGlobalToast("Opened Settings", 1800);
                 break;
-            case "show-app":
-                BringToFront();
-                ShowGlobalToast("Nova Media", 1800);
-                break;
             case "minimize-app":
                 WindowState = WindowState.Minimized;
-                ShowGlobalToast("Minimized Nova Media", 1800);
+                ShowGlobalToast("Nova Media hidden", 1800);
                 break;
             case "play-random":
             {
@@ -4286,17 +4279,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 ShowGlobalToast($"Playing: {pick.Title}", 2500);
                 break;
             }
-            case "stop-playback":
-                if (Stage.Visibility == Visibility.Visible)
-                {
-                    Stop();
-                    ShowGlobalToast("Playback stopped", 2000);
-                }
-                else
-                {
-                    ShowGlobalToast("Nothing is playing", 1800);
-                }
-                break;
         }
     }
 

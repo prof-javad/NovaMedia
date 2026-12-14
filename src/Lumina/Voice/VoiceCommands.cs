@@ -32,21 +32,39 @@ public static class VoiceCommands
     {
         new("find-subtitles", "Find missing subtitles", "Find Subtitles"),
         new("rescan", "Rescan folders", "Rescan"),
-        new("app-fullscreen", "Make Nova Media fullscreen", "App Fullscreen"),
-        new("app-exit-fullscreen", "Exit Nova Media fullscreen", "Exit Fullscreen"),
+        new("app-fullscreen", "Show Nova Media (fullscreen)", "Show Nova"),
         new("continue-watching", "Continue watching (play immediately)", "Continue Watching"),
-        new("theme-light", "Switch theme to Light", "Light"),
-        new("theme-dark", "Switch theme to Dark", "Dark"),
-        new("theme-neon", "Switch theme to Neon Aurora", "Neon"),
-        new("nav-home", "Go to Home", "Go Home"),
-        new("nav-movies", "Open Movies", "Open Movies"),
-        new("nav-shows", "Open TV shows", "Open Shows"),
-        new("nav-settings", "Open Settings", "Open Settings"),
-        new("show-app", "Show Nova Media window", "Show App"),
-        new("minimize-app", "Minimize Nova Media", "Minimize"),
+        new("theme-light", "Switch theme to Light", "Light Theme"),
+        new("theme-dark", "Switch theme to Dark", "Dark Theme"),
+        new("theme-neon", "Switch theme to Neon Aurora", "Neon Theme"),
+        new("nav-home", "Go to Home", "Show Home"),
+        new("nav-movies", "Open Movies", "Show Movies"),
+        new("nav-shows", "Open TV shows", "Show TV Shows"),
+        new("nav-settings", "Open Settings", "Show Settings"),
+        new("minimize-app", "Minimize Nova Media", "Hide Nova"),
         new("play-random", "Play random unwatched title", "Play Random"),
-        new("stop-playback", "Stop playback", "Stop Playback"),
     };
+
+    static readonly Dictionary<string, (string Old, string New)> LegacyAppPhrases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["app-fullscreen"] = ("App Fullscreen", "Show Nova"),
+        ["theme-light"] = ("Light", "Light Theme"),
+        ["theme-dark"] = ("Dark", "Dark Theme"),
+        ["theme-neon"] = ("Neon", "Neon Theme"),
+        ["nav-home"] = ("Go Home", "Show Home"),
+        ["nav-movies"] = ("Open Movies", "Show Movies"),
+        ["nav-shows"] = ("Open Shows", "Show TV Shows"),
+        ["nav-settings"] = ("Open Settings", "Show Settings"),
+        ["minimize-app"] = ("Minimize", "Hide Nova"),
+    };
+
+    static VoiceCommand MigrateAppPhrase(VoiceCommand c)
+    {
+        c = StripWakeWord(c);
+        if (LegacyAppPhrases.TryGetValue(c.Target, out var map) && string.Equals(c.Phrase, map.Old, StringComparison.OrdinalIgnoreCase))
+            return c with { Phrase = map.New };
+        return c;
+    }
 
     /// <summary>Older builds put a wake word in front of every phrase ("Nova Pause"). The app uses none now, so it is dropped
     /// from saved commands as well, and the user speaks only the command itself ("Pause").</summary>
@@ -76,7 +94,7 @@ public static class VoiceCommands
             if (saved is not { Count: > 0 }) return defaults;
             var byId = saved.Where(c => c.Kind == VoiceActionKind.App).ToDictionary(c => c.Target, StringComparer.OrdinalIgnoreCase);
             return AppActions.Select(a => byId.TryGetValue(a.Id, out var c)
-                ? StripWakeWord(c with { Kind = VoiceActionKind.App, Target = a.Id })
+                ? MigrateAppPhrase(c with { Kind = VoiceActionKind.App, Target = a.Id })
                 : new VoiceCommand(a.DefaultPhrase, VoiceActionKind.App, a.Id, true)).ToList();
         }
         catch { return defaults; }

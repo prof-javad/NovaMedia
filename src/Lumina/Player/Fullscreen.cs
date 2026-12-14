@@ -158,6 +158,18 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
     }
 
     void OnActivated(object? s, EventArgs e) { if (On) window.Topmost = true; }
+
+    /// <summary>Re-asserts fullscreen bounds and topmost z-order when already in fullscreen (e.g. after restoring from minimized).</summary>
+    public void EnsureFullscreen()
+    {
+        if (!On) return;
+        if (window.WindowState != WindowState.Normal) window.WindowState = WindowState.Normal;
+        window.Topmost = true;
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        var (x, y, w, h) = LeaveTaskbarEdge(MonitorBounds(hwnd));
+        SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    }
     void OnStateChanged(object? s, EventArgs e)
     {
         if (!On || window.WindowState == WindowState.Minimized) return;
