@@ -23,8 +23,8 @@ public class HomeLayoutTests
     [Fact]
     public void KeepsTheUsersOrderAndHiddenRows()
     {
-        var (order, hidden) = HomeLayout.Parse("recent+continue+-unwatched+recent+bogus");
-        Assert.Equal(new[] { "recent", "continue", "unwatched" }, order.Take(3));
+        var (order, hidden) = HomeLayout.Parse("recent+favourites+-unwatched+recent+bogus");
+        Assert.Equal(new[] { "recent", "favourites", "unwatched" }, order.Take(3));
         Assert.Equal(new[] { "unwatched" }, hidden);
         Assert.Equal(Standard.Length, order.Count);   // repeats and unknown names dropped, the rest added
     }

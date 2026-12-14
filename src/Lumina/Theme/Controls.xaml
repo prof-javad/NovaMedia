@@ -197,6 +197,7 @@
     <!-- Round icon button (glass over artwork, raised on plain pages). -->
     <Style x:Key="Lumina.Btn.Icon" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AuroraBorder}" />
         <Setter Property="Width" Value="38" />
         <Setter Property="Height" Value="38" />
         <Setter Property="Cursor" Value="Hand" />
@@ -208,7 +209,7 @@
                         <Border x:Name="Ring" CornerRadius="{StaticResource Lumina.Radius.Pill}" Margin="-3"
                                 BorderThickness="2" BorderBrush="Transparent" />
                         <Border x:Name="Bg" CornerRadius="{StaticResource Lumina.Radius.Pill}" Background="{DynamicResource Lumina.Brush.SurfaceRaised}"
-                                BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.AuroraBorder}">
+                                BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Grid>

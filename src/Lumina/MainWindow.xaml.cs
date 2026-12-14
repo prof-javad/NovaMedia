@@ -65,7 +65,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     Page _page = Page.Home;
     Page _prevPage = Page.Home;   // where Back from details goes
     Page _pageBeforePlay = Page.Home;
-    string _libMode = "movies";   // movies | shows | unwatched | search
+    string _libMode = "movies";   // movies | shows | resume | unwatched | search
     string _query = "";
     string _navKey = "home";
     ScreenKeyboard? _keyboard;    // built on the first click in the search field
@@ -142,7 +142,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     // ================= top bar =================
 
     /// <summary>Every control the arrow keys walk along in the top bar, left to right.</summary>
-    FrameworkElement[] HeaderItems => new FrameworkElement[] { NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists, SearchBox, MenuBtn }
+    FrameworkElement[] HeaderItems => new FrameworkElement[] { NavHome, NavMovies, NavShows, NavResume, NavUnwatched, NavPlaylists, SearchBox, MenuBtn }
         .Where(x => x.IsVisible && x.IsEnabled).ToArray();
 
     /// <summary>Moves the arrow keys along the top bar, one control at a time.</summary>
@@ -287,7 +287,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         bool room = ActualWidth >= 1200;
         Wordmark.Visibility = room ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var icon in new[] { NavHomeIcon, NavMoviesIcon, NavShowsIcon, NavUnwatchedIcon, NavPlaylistsIcon })
+        foreach (var icon in new[] { NavHomeIcon, NavMoviesIcon, NavShowsIcon, NavResumeIcon, NavUnwatchedIcon, NavPlaylistsIcon })
             icon.Visibility = room ? Visibility.Visible : Visibility.Collapsed;
         SearchField.Width = room ? 280 : 220;   // the section names come first; the field gives up the room they need
     }
@@ -716,9 +716,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         PreviewTextInput += OnPlayerText;
 
         var poster = (DataTemplate)FindResource("Lumina.PosterCard");
-        ShelfContinue.CardTemplate = (DataTemplate)FindResource("Lumina.HeroCard");
-        foreach (var s in new[] { ShelfFavourites, ShelfRecent, ShelfUnwatched, ShelfTopRated, ShelfMovies, ShelfShows }) s.CardTemplate = poster;
-        foreach (var s in new[] { ShelfContinue, ShelfFavourites, ShelfRecent, ShelfUnwatched, ShelfTopRated, ShelfMovies, ShelfShows }) s.ItemInvoked += OpenEntry;
+        foreach (var s in new[] { ShelfFavourites, ShelfRecent, ShelfUnwatched, ShelfTopRated, ShelfMovies, ShelfShows })
+        {
+            s.CardTemplate = poster;
+            s.ItemInvoked += OpenEntry;
+        }
         ShelfFavourites.SeeAllClicked += () => Navigate("favourites");
         ShelfTopRated.SeeAllClicked += () => Navigate("toprated");
         ShelfFilmGenres.ItemInvoked += t => { if (t is GenreTile g) OpenGenre(g); };
@@ -939,7 +941,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     bool FocusHeader()
     {
-        var active = new[] { NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists }
+        var active = new[] { NavHome, NavMovies, NavShows, NavResume, NavUnwatched, NavPlaylists }
             .FirstOrDefault(r => r.IsChecked == true && r.IsVisible)
             ?? NavHome;
         return active.Focus();
@@ -1460,10 +1462,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _navKey = key;
         var radio = key switch
         {
-            "home" => NavHome, "movies" => NavMovies, "shows" => NavShows, "unwatched" => NavUnwatched, "playlists" => NavPlaylists, _ => null,
+            "home" => NavHome, "movies" => NavMovies, "shows" => NavShows, "resume" => NavResume, "unwatched" => NavUnwatched, "playlists" => NavPlaylists, _ => null,
         };
         if (radio != null) radio.IsChecked = true;
-        else foreach (var r in new[] { NavHome, NavMovies, NavShows, NavUnwatched, NavPlaylists }) r.IsChecked = false;
+        else foreach (var r in new[] { NavHome, NavMovies, NavShows, NavResume, NavUnwatched, NavPlaylists }) r.IsChecked = false;
 
         // The sections that live behind the menu wear the accent on the menu button, so the current place is never a mystery.
         var inMenu = key is "folders" or "settings";
@@ -1490,7 +1492,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         switch (key)
         {
             case "home": ShowPage(Page.Home); HomePage.ScrollToTop(); break;
-            case "movies": case "shows": case "unwatched": case "favourites": case "toprated":
+            case "movies": case "shows": case "resume": case "unwatched": case "favourites": case "toprated":
                 _libMode = key;
                 ResetLibraryFilters();
                 RenderLibrary();
@@ -1707,7 +1709,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         ShelfFilmGenres.SetItems(HomeShelves.Genres(_entries, "movie"));
         ShelfShowGenres.SetItems(HomeShelves.Genres(_entries, "show"));
         ShelfTopRated.SetItems(HomeShelves.TopRated(_entries, "movie"));
-        ShelfContinue.SetItems(LibraryEntry.ContinueWatching(_entries));
         ShelfRecent.SetItems(LibraryEntry.RecentlyAdded(_entries));
         // Shelves that would only repeat the one above are left out; the tiles still lead to the full lists.
         ShelfUnwatched.SetItems(unwatched.Count < _entries.Count ? unwatched.Take(20) : Array.Empty<LibraryEntry>());
@@ -1738,7 +1739,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             var s = ParseScale(AppSettings.Get(key));
             return Math.Abs(s - 1.0) < 0.001 ? System.Windows.Media.Transform.Identity : new System.Windows.Media.ScaleTransform(s, s);
         }
-        ShelfContinue.List.LayoutTransform = ScaleOf("interface.homeContinueSize");
         var posterScale = ScaleOf("interface.homeSize");
         foreach (var s in new[] { ShelfFavourites, ShelfRecent, ShelfUnwatched, ShelfTopRated, ShelfMovies, ShelfShows })
             s.List.LayoutTransform = posterScale;
@@ -1752,7 +1752,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         var shelves = new Dictionary<string, FrameworkElement>
         {
-            ["continue"] = ShelfContinue, ["favourites"] = ShelfFavourites, ["collections"] = ShelfCollections, ["recent"] = ShelfRecent, ["filmgenres"] = ShelfFilmGenres,
+            ["favourites"] = ShelfFavourites, ["collections"] = ShelfCollections, ["recent"] = ShelfRecent, ["filmgenres"] = ShelfFilmGenres,
             ["showgenres"] = ShelfShowGenres, ["unwatched"] = ShelfUnwatched, ["toprated"] = ShelfTopRated, ["movies"] = ShelfMovies, ["shows"] = ShelfShows,
         };
         var (order, hidden) = HomeLayout.Parse(AppSettings.Get("interface.homeRows"));
@@ -1848,6 +1848,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         {
             "movies" => _entries.Where(x => !x.IsShow),
             "shows" => _entries.Where(x => x.IsShow),
+            "resume" => LibraryEntry.ContinueWatching(_entries, int.MaxValue),
             "unwatched" => LibraryEntry.Unwatched(_entries),
             "favourites" => HomeShelves.Favourites(_entries, Db.Favourites()),
             "toprated" => HomeShelves.TopRated(_entries, "movie", int.MaxValue),
@@ -1866,7 +1867,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         LibList.ItemsSource = list;
         LibTitle.Text = _libMode switch
         {
-            "movies" => "Movies", "shows" => "TV shows", "unwatched" => "Unwatched",
+            "movies" => "Movies", "shows" => "TV shows", "resume" => "Resume", "unwatched" => "Unwatched",
             "favourites" => "Favourites", "toprated" => "Top rated films",
             "genre" when _genre != null => _genre.Name,
             "collection" => CurrentCollection?.Name ?? "Collection",
@@ -1874,7 +1875,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             _ => $"Results for “{_query}”",
         };
         // The top bar already names the current tab, so the four everyday sections do not repeat it on the page.
-        var tabbed = _libMode is "movies" or "shows" or "unwatched";
+        var tabbed = _libMode is "movies" or "shows" or "resume" or "unwatched";
         LibTitle.Visibility = tabbed ? Visibility.Collapsed : Visibility.Visible;
         LibCount.Margin = tabbed ? new Thickness(0, 0, 0, 5) : new Thickness(14, 0, 0, 5);
         LibCount.Text = Count(list.Count, "title");
@@ -1884,6 +1885,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         LibEmpty.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         LibEmptyText.Text = _libMode == "search" ? "Nothing matches that search."
             : _libMode == "person" ? "None of their titles are in your library."
+            : _libMode == "resume" ? "Nothing to resume yet."
             : FilterAll.IsChecked == true ? "No titles here yet." : "Nothing matches this filter.";
     }
 
@@ -2393,7 +2395,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     else _fs.Exit();
                 }
                 break;
-            case "interface.homeSize": case "interface.homeContinueSize": case "interface.homeGenreSize": ApplyHomeSize(); break;
+            case "interface.homeSize": case "interface.homeGenreSize": ApplyHomeSize(); break;
             case "voice.enabled": case "voice.mode": case "voice.pttKey": case "voice.micIndex": case "voice.commands": case "voice.appCommands": ApplyVoiceSettings(); break;
             case "interface.librarySort": case "interface.libraryView": case "interface.gridSize": ApplyLibraryView(); if (_page == Page.Library) RenderLibrary(); break;
             case "general.jumpList": if (!AppSettings.Bool(key)) Db.KvDelete("recent_files"); RebuildJumpList(); break;

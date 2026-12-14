@@ -176,6 +176,9 @@
                     <RadioButton x:Name="NavShows" Content="TV shows" GroupName="nav" Style="{StaticResource Lumina.Nav.Pill}" Click="OnNav" CommandParameter="shows">
                         <RadioButton.Tag><ui:SymbolIcon x:Name="NavShowsIcon" Symbol="Tv24" FontSize="17" Margin="0,0,8,0" /></RadioButton.Tag>
                     </RadioButton>
+                    <RadioButton x:Name="NavResume" Content="Resume" GroupName="nav" Style="{StaticResource Lumina.Nav.Pill}" Click="OnNav" CommandParameter="resume">
+                        <RadioButton.Tag><ui:SymbolIcon x:Name="NavResumeIcon" Symbol="History24" FontSize="17" Margin="0,0,8,0" /></RadioButton.Tag>
+                    </RadioButton>
                     <RadioButton x:Name="NavUnwatched" Content="Unwatched" GroupName="nav" Style="{StaticResource Lumina.Nav.Pill}" Click="OnNav" CommandParameter="unwatched">
                         <RadioButton.Tag><ui:SymbolIcon x:Name="NavUnwatchedIcon" Symbol="EyeOff24" FontSize="17" Margin="0,0,8,0" /></RadioButton.Tag>
                     </RadioButton>
@@ -206,7 +209,7 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </Grid>
-                    <Button x:Name="MenuBtn" Style="{StaticResource Lumina.Btn.Icon}" Click="OnMenu" PreviewMouseLeftButtonDown="OnMenuButtonDown"
+                    <Button x:Name="MenuBtn" Style="{StaticResource Lumina.Btn.Icon}" BorderBrush="{DynamicResource Lumina.Brush.Border}" Click="OnMenu" PreviewMouseLeftButtonDown="OnMenuButtonDown"
                             AutomationProperties.Name="Menu">
                         <ui:SymbolIcon Symbol="Navigation24" FontSize="18" />
                         <Button.ContextMenu>
@@ -235,19 +238,19 @@
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
-                                <MenuItem Click="OnCustomiseHome" AutomationProperties.Name="Customise Home">
-                                    <MenuItem.Header>
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="Options24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock Text="Customise Home" Style="{StaticResource MenuLabel}" />
-                                        </StackPanel>
-                                    </MenuItem.Header>
-                                </MenuItem>
                                 <MenuItem Click="OnQuickSetup" AutomationProperties.Name="Quick Setup">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
                                             <ui:SymbolIcon Symbol="Wand24" Style="{StaticResource MenuGlyph}" />
                                             <TextBlock Text="Quick Setup" Style="{StaticResource MenuLabel}" />
+                                        </StackPanel>
+                                    </MenuItem.Header>
+                                </MenuItem>
+                                <MenuItem Click="OnCustomiseHome" AutomationProperties.Name="Customise Home">
+                                    <MenuItem.Header>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="Options24" Style="{StaticResource MenuGlyph}" />
+                                            <TextBlock Text="Customise Home" Style="{StaticResource MenuLabel}" />
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
@@ -382,8 +385,6 @@
                     </Border>
 
                     <StackPanel x:Name="HomeRows">
-                        <app:Shelf x:Name="ShelfContinue" Title="Continue watching" ShowSeeAll="False" />
-
                         <UniformGrid x:Name="Tiles" Columns="4" Margin="0,0,0,40" Visibility="Collapsed">
                             <Button x:Name="TileMovies" Style="{StaticResource Lumina.Btn.Tile}" Click="OnTile" CommandParameter="movies" Margin="0,0,14,0" AutomationProperties.Name="Movies">
                                 <StackPanel Orientation="Horizontal">
