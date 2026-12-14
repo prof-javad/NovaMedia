@@ -1,8 +1,12 @@
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Lumina.Player;
 using Lumina.Settings;
 using Lumina.Voice;
@@ -11,6 +15,8 @@ namespace Lumina;
 
 /// <summary>
 /// Stepped first-run setup wizard: Library folder, Player selection, Offline Voice setup, Metadata keys, and Theme.
+/// Every step fits in the window without scrolling, and the whole wizard works with the arrow keys, Enter and Back
+/// of an air mouse or remote: arrows walk the controls, Enter presses the one under the focus, Back goes one step back.
 /// Everything is optional and live-saved.
 /// </summary>
 public partial class WelcomeWindow : Window
@@ -28,15 +34,17 @@ public partial class WelcomeWindow : Window
         if (owner != null) Owner = owner;
         DialogNav.Attach(this);
         _pickFolder = pickFolder;
-        MaxHeight = Math.Max(620, SystemParameters.WorkArea.Height - 24);
+        MaxHeight = Math.Max(600, SystemParameters.WorkArea.Height - 20);
+        StepScroller.MaxHeight = Math.Max(260, MaxHeight - 360);
 
         _selectedPlayer = AppSettings.Get("player.external");
         if (string.IsNullOrWhiteSpace(_selectedPlayer) || string.Equals(_selectedPlayer, "Nova Media", StringComparison.OrdinalIgnoreCase))
             _selectedPlayer = "lumina";
 
+        PreviewKeyDown += OnNavKey;
         BuildTabs();
         ShowStep(0);
-        Loaded += (_, _) => PositionWindow();
+        Loaded += (_, _) => { PositionWindow(); FocusStepStart(); };
         SizeChanged += (_, _) => PositionWindow();
         Closed += (_, _) => { if (Owner is MainWindow mw) mw.ApplyVoiceSettings(); };
     }
@@ -71,6 +79,7 @@ public partial class WelcomeWindow : Window
                 FontSize = 13,
                 FocusVisualStyle = null,
             };
+            AutomationProperties.SetName(btn, "Step " + names[i]);
             btn.Click += (_, _) => ShowStep(idx);
             _tabButtons.Add(btn);
             StepTabs.Children.Add(btn);
@@ -104,17 +113,52 @@ public partial class WelcomeWindow : Window
             3 => BuildKeysStep(),
             _ => BuildThemeStep(),
         };
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(FocusStepStart));
     }
 
     static StackPanel StepHeader(string title, string body) => new()
     {
-        Margin = new Thickness(0, 0, 0, 16),
+        Margin = new Thickness(0, 0, 0, 14),
         Children =
         {
-            new TextBlock { Text = title, Style = S("Lumina.Text.Section"), FontSize = 18 },
-            new TextBlock { Text = body, Style = S("Lumina.Text.Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), LineHeight = 20 },
+            new TextBlock { Text = title, Style = S("Lumina.Text.Section"), FontSize = 17 },
+            new TextBlock { Text = body, Style = S("Lumina.Text.Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), FontSize = 13, LineHeight = 19 },
         },
     };
+
+    /// <summary>A raised surface that holds a group of settings.</summary>
+    static Border PanelBox(UIElement content, Thickness? margin = null) => new()
+    {
+        Margin = margin ?? new Thickness(0),
+        Padding = new Thickness(16, 14, 16, 12),
+        CornerRadius = new CornerRadius(12),
+        BorderThickness = new Thickness(1),
+        Background = B("Lumina.Brush.SurfaceRaised"),
+        BorderBrush = B("Lumina.Brush.Border"),
+        Child = content,
+    };
+
+    static TextBlock FieldCaption(string text) => new()
+    {
+        Text = text,
+        Style = S("Lumina.Text.Caption"),
+        Margin = new Thickness(0, 0, 0, 5),
+    };
+
+    static Grid TwoColumns(double gap)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(gap) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        return grid;
+    }
+
+    static void Put(Grid grid, UIElement child, int column)
+    {
+        Grid.SetColumn(child, column * 2);
+        grid.Children.Add(child);
+    }
 
     UIElement BuildLibraryStep()
     {
@@ -123,12 +167,6 @@ public partial class WelcomeWindow : Window
             "Point Nova Media at your videos",
             "Choose the folder or NAS share where your films and shows live. Nova Media only reads it — no file is ever moved, renamed, or uploaded."));
 
-        var btn = new Button
-        {
-            Content = string.IsNullOrEmpty(_folderAdded) ? "Choose a folder..." : "Add another folder...",
-            Style = S("Lumina.Btn.Primary"),
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
         var note = new TextBlock
         {
             Style = S("Lumina.Text.Label"),
@@ -137,6 +175,22 @@ public partial class WelcomeWindow : Window
             Text = string.IsNullOrEmpty(_folderAdded) ? "" : $"Added {_folderAdded}. Nova Media is scanning it quietly in the background.",
             Visibility = string.IsNullOrEmpty(_folderAdded) ? Visibility.Collapsed : Visibility.Visible,
         };
+
+        var btn = new Button
+        {
+            Style = S("Lumina.Btn.Card"),
+            Padding = new Thickness(18, 14, 18, 14),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Content = new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Text = "Choose a folder...", Style = S("Lumina.Text.Label"), FontWeight = FontWeights.SemiBold, FontSize = 15 },
+                    new TextBlock { Text = "Films and shows, on this PC or a NAS share", Style = S("Lumina.Text.Caption"), Margin = new Thickness(0, 3, 0, 0) },
+                },
+            },
+        };
+        AutomationProperties.SetName(btn, "Choose a folder");
         btn.Click += (_, _) =>
         {
             var path = _pickFolder();
@@ -144,10 +198,18 @@ public partial class WelcomeWindow : Window
             _folderAdded = path;
             note.Text = $"Added {path}. Nova Media is scanning it quietly in the background.";
             note.Visibility = Visibility.Visible;
-            btn.Content = "Add another folder...";
+            ((TextBlock)((StackPanel)btn.Content).Children[0]).Text = "Add another folder...";
         };
+
         panel.Children.Add(btn);
         panel.Children.Add(note);
+        panel.Children.Add(new TextBlock
+        {
+            Text = "You can add more folders later from the menu, then Folders.",
+            Style = S("Lumina.Text.Caption"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 12, 0, 0),
+        });
         return panel;
     }
 
@@ -156,10 +218,10 @@ public partial class WelcomeWindow : Window
         var panel = new StackPanel();
         panel.Children.Add(StepHeader(
             "Which player do you want to use?",
-            "Nova Media includes a built-in player, or you can play files in your preferred external player. This also configures default Voice Command hotkeys."));
+            "Nova Media's built-in player is ready as it is. Pick another program if you prefer to open films in it."));
 
-        var grid = new UniformGrid { Columns = 2 };
-        var cards = new List<(string Id, Border Card, TextBlock Sub)>();
+        var grid = new UniformGrid { Columns = 4 };
+        var cards = new List<(string Id, Button Card, TextBlock Sub)>();
 
         var pathLabel = new TextBlock
         {
@@ -171,10 +233,11 @@ public partial class WelcomeWindow : Window
         {
             Content = "Browse...",
             Style = S("Lumina.Btn.Secondary"),
-            MinHeight = 32,
-            Padding = new Thickness(12, 4, 12, 4),
+            MinHeight = 34,
+            Padding = new Thickness(14, 4, 14, 4),
             Margin = new Thickness(12, 0, 0, 0),
         };
+        AutomationProperties.SetName(browseBtn, "Browse for the player program");
         var pathGrid = new Grid();
         pathGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         pathGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -183,7 +246,7 @@ public partial class WelcomeWindow : Window
         pathGrid.Children.Add(browseBtn);
         var pathBar = new Border
         {
-            Margin = new Thickness(0, 4, 10, 0),
+            Margin = new Thickness(0, 6, 10, 0),
             Padding = new Thickness(14, 10, 14, 10),
             CornerRadius = new CornerRadius(10),
             BorderThickness = new Thickness(1),
@@ -208,18 +271,18 @@ public partial class WelcomeWindow : Window
             foreach (var (id, card, sub) in cards)
             {
                 bool sel = string.Equals(id, _selectedPlayer, StringComparison.OrdinalIgnoreCase);
-                card.SetResourceReference(Border.BorderBrushProperty, sel ? "Lumina.Brush.AccentGradient" : "Lumina.Brush.AuroraBorder");
-                card.SetResourceReference(Border.BackgroundProperty, sel ? "Lumina.Brush.AccentDim" : "Lumina.Brush.SurfaceRaised");
+                card.SetResourceReference(Control.BackgroundProperty, sel ? "Lumina.Brush.AccentDim" : "Lumina.Brush.SurfaceRaised");
+                card.SetResourceReference(Control.BorderBrushProperty, sel ? "Lumina.Brush.Accent" : "Lumina.Brush.AuroraBorder");
                 card.BorderThickness = new Thickness(sel ? 2 : 1);
                 if (id == "lumina")
                 {
-                    sub.Text = sel ? "Selected · Built-in" : "Built-in player (recommended)";
+                    sub.Text = sel ? "Selected · Built-in" : "Built-in (recommended)";
                 }
                 else
                 {
                     var found = ResolvePlayerPath(id);
                     if (sel)
-                        sub.Text = found != null ? "Selected · Ready" : (id == "custom" ? "Selected · Choose .exe below" : "Selected · Not found (browse below)");
+                        sub.Text = found != null ? "Selected · Ready" : (id == "custom" ? "Selected · Choose .exe" : "Selected · Not found");
                     else
                         sub.Text = found != null ? "Installed" : (id == "custom" ? "Choose any .exe" : "Not detected");
                 }
@@ -256,17 +319,18 @@ public partial class WelcomeWindow : Window
 
         foreach (var p in VoiceCommands.Players)
         {
-            var title = new TextBlock { Text = p.Label, Style = S("Lumina.Text.Label"), FontWeight = FontWeights.SemiBold, FontSize = 15 };
-            var sub = new TextBlock { Style = S("Lumina.Text.Caption"), Margin = new Thickness(0, 3, 0, 0) };
-            var card = new Border
+            var title = new TextBlock { Text = p.Label, Style = S("Lumina.Text.Label"), FontWeight = FontWeights.SemiBold, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis };
+            var sub = new TextBlock { Style = S("Lumina.Text.Caption"), Margin = new Thickness(0, 3, 0, 0), FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis };
+            var card = new Button
             {
+                Style = S("Lumina.Btn.Card"),
                 Margin = new Thickness(0, 0, 10, 10),
-                Padding = new Thickness(16, 12, 16, 12),
-                CornerRadius = new CornerRadius(12),
-                Cursor = Cursors.Hand,
-                Child = new StackPanel { Children = { title, sub } },
+                Padding = new Thickness(14, 10, 14, 10),
+                BorderThickness = new Thickness(1),
+                Content = new StackPanel { Children = { title, sub } },
             };
-            card.MouseLeftButtonUp += (_, _) =>
+            AutomationProperties.SetName(card, "Use " + p.Label);
+            card.Click += (_, _) =>
             {
                 if (!string.Equals(_selectedPlayer, p.Id, StringComparison.OrdinalIgnoreCase))
                     AppSettings.Set("player.externalPath", "");
@@ -291,58 +355,64 @@ public partial class WelcomeWindow : Window
         var playerLabel = VoiceCommands.Players.FirstOrDefault(p => string.Equals(p.Id, _selectedPlayer, StringComparison.OrdinalIgnoreCase))?.Label ?? "Nova Media";
         panel.Children.Add(StepHeader(
             "Offline Voice Control (Nova)",
-            "100% offline speech recognition on your PC. It stays completely off unless you enable it below."));
+            "Speech recognition runs on this PC and needs no internet. It stays completely off unless you enable it."));
 
-        // Master enable toggle
-        var enableBox = new CheckBox
-        {
-            Content = "Enable voice commands",
-            IsChecked = AppSettings.Bool("voice.enabled"),
-            FontSize = 15,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = B("Lumina.Brush.Text"),
-            Margin = new Thickness(0, 0, 0, 14),
-        };
-        panel.Children.Add(enableBox);
+        var columns = TwoColumns(16);
 
+        // Left: on/off, mode, push-to-talk key and microphone
+        var left = new StackPanel();
+        left.Children.Add(FieldCaption("Voice control"));
         var offNote = new TextBlock
         {
             Text = "Voice recognition is off. No microphone is opened and no speech model is loaded until you turn it on.",
             Style = S("Lumina.Text.Muted"),
             TextWrapping = TextWrapping.Wrap,
         };
-
         var details = new StackPanel();
+        var onPanel = new StackPanel { Orientation = Orientation.Horizontal };
+        var voiceOn = AppSettings.Bool("voice.enabled");
+        var onButtons = new List<RadioButton>();
+        foreach (var (val, label) in new[] { (true, "On"), (false, "Off") })
+        {
+            var rb = new RadioButton { Content = label, GroupName = "welcome-voice", Style = S("Lumina.Seg.Item"), IsChecked = val == voiceOn };
+            AutomationProperties.SetName(rb, "Voice control " + label);
+            rb.Click += (_, _) => SyncEnabled();
+            onButtons.Add(rb);
+            onPanel.Children.Add(rb);
+        }
+        var onSeg = new Border { Style = S("Lumina.Group"), CornerRadius = new CornerRadius(12), Padding = new Thickness(3), Child = onPanel, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 10) };
+        left.Children.Add(onSeg);
+        left.Children.Add(offNote);
 
-        // Mode selector (Push to talk vs Open) + PTT key
-        var modeRow = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
         var pttKey = AppSettings.Get("voice.pttKey");
         if (string.IsNullOrWhiteSpace(pttKey)) pttKey = "v";
 
-        var pttRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var pttRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         var pttBtn = new Button
         {
-            Content = $"Push-to-talk key: {Shortcuts.Display(pttKey)}",
+            Content = $"Key: {Shortcuts.Display(pttKey)}",
             Style = S("Lumina.Btn.Secondary"),
             MinHeight = 34,
-            Margin = new Thickness(12, 0, 0, 0),
+            Padding = new Thickness(14, 0, 14, 0),
         };
+        AutomationProperties.SetName(pttBtn, "Push-to-talk key");
         pttBtn.Click += (_, _) =>
         {
             if (ConfirmDialog.CaptureKey(this, "Push to talk") is { } k)
             {
                 pttKey = k;
                 AppSettings.Set("voice.pttKey", k);
-                pttBtn.Content = $"Push-to-talk key: {Shortcuts.Display(k)}";
+                pttBtn.Content = $"Key: {Shortcuts.Display(k)}";
             }
         };
         pttRow.Children.Add(pttBtn);
 
         var modePanel = new StackPanel { Orientation = Orientation.Horizontal };
         var curMode = AppSettings.Get("voice.mode") == "open" ? "open" : "ptt";
-        foreach (var (mVal, mLabel) in new[] { ("ptt", "Push to talk"), ("open", "Open (Always listening)") })
+        foreach (var (mVal, mLabel) in new[] { ("ptt", "Push to talk"), ("open", "Always listening") })
         {
             var rb = new RadioButton { Content = mLabel, GroupName = "welcome-vmode", Style = S("Lumina.Seg.Item"), IsChecked = mVal == curMode };
+            AutomationProperties.SetName(rb, mLabel);
             rb.Click += (_, _) =>
             {
                 AppSettings.Set("voice.mode", mVal);
@@ -351,19 +421,18 @@ public partial class WelcomeWindow : Window
             modePanel.Children.Add(rb);
         }
         pttRow.Visibility = curMode == "ptt" ? Visibility.Visible : Visibility.Collapsed;
-        var modeGroup = new Border { Style = S("Lumina.Group"), CornerRadius = new CornerRadius(12), Padding = new Thickness(3), Child = modePanel };
-        modeRow.Children.Add(modeGroup);
-        modeRow.Children.Add(pttRow);
-        details.Children.Add(modeRow);
+        var modeGroup = new Border { Style = S("Lumina.Group"), CornerRadius = new CornerRadius(12), Padding = new Thickness(3), Child = modePanel, HorizontalAlignment = HorizontalAlignment.Left };
+        var modeLine = new StackPanel { Orientation = Orientation.Horizontal };
+        modeLine.Children.Add(modeGroup);
+        modeLine.Children.Add(pttRow);
+        details.Children.Add(FieldCaption("How it listens"));
+        details.Children.Add(modeLine);
 
-        // Microphone selector
-        var micGrid = new Grid { Margin = new Thickness(0, 0, 0, 16) };
-        micGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        micGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        micGrid.Children.Add(new TextBlock { Text = "Microphone:", Style = S("Lumina.Text.Label"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
-
+        var micLine = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+        micLine.Children.Add(FieldCaption("Microphone"));
         var mics = VoiceInput.GetMicrophones();
-        var micBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
+        var micBox = new ComboBox { HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 240, MinHeight = 34 };
+        AutomationProperties.SetName(micBox, "Microphone");
         if (mics.Count == 0)
         {
             micBox.Items.Add("No microphone detected");
@@ -381,56 +450,57 @@ public partial class WelcomeWindow : Window
                     AppSettings.Set("voice.micIndex", mics[micBox.SelectedIndex].Index.ToString());
             };
         }
-        Grid.SetColumn(micBox, 1);
-        micGrid.Children.Add(micBox);
-        details.Children.Add(micGrid);
+        micLine.Children.Add(micBox);
+        details.Children.Add(micLine);
+        details.Children.Add(new TextBlock
+        {
+            Text = "Nova Media opens the microphone only while voice control is on.",
+            Style = S("Lumina.Text.Caption"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 12, 0, 0),
+        });
 
-        // Ensure player preset commands match the chosen player
         if (string.IsNullOrWhiteSpace(AppSettings.Get("voice.player")))
         {
             AppSettings.Set("voice.player", _selectedPlayer);
             AppSettings.Set("voice.commands", VoiceCommands.Serialize(VoiceCommands.ForPlayer(_selectedPlayer)));
         }
 
-        // Player commands preview
-        var playerCmds = VoiceCommands.Parse(AppSettings.Get("voice.commands"));
-        details.Children.Add(new TextBlock
-        {
-            Text = $"Voice commands for {playerLabel}",
-            Style = S("Lumina.Text.Label"),
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 2, 0, 8),
-        });
-        var pGrid = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, 0, 14) };
-        foreach (var c in playerCmds.Where(x => x.Enabled))
-            pGrid.Children.Add(CommandChip(c.Phrase, Shortcuts.Display(c.Target)));
-        details.Children.Add(pGrid);
-
-        // App control voice commands preview
-        details.Children.Add(new TextBlock
-        {
-            Text = "Nova Media app control commands (work from any app)",
-            Style = S("Lumina.Text.Label"),
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(0, 2, 0, 8),
-        });
-        var aGrid = new UniformGrid { Columns = 2 };
-        foreach (var a in VoiceCommands.AppActions)
-            aGrid.Children.Add(CommandChip(a.DefaultPhrase, a.Label));
-        details.Children.Add(aGrid);
-
         void SyncEnabled()
         {
-            bool on = enableBox.IsChecked == true;
+            bool on = onButtons[0].IsChecked == true;
             AppSettings.Set("voice.enabled", on ? "true" : "false");
             details.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             offNote.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         }
-        enableBox.Click += (_, _) => SyncEnabled();
         SyncEnabled();
+        left.Children.Add(details);
+        Put(columns, left, 0);
 
-        panel.Children.Add(offNote);
-        panel.Children.Add(details);
+        // Right: the phrases that come with the chosen player
+        var cmds = VoiceCommands.Parse(AppSettings.Get("voice.commands")).Where(x => x.Enabled).ToList();
+        var right = new StackPanel();
+        right.Children.Add(new TextBlock
+        {
+            Text = "Say this to control " + playerLabel,
+            Style = S("Lumina.Text.Label"),
+            FontWeight = FontWeights.SemiBold,
+            FontSize = 14,
+            Margin = new Thickness(0, 0, 0, 10),
+        });
+        var chips = new UniformGrid { Columns = 2 };
+        foreach (var c in cmds) chips.Children.Add(CommandChip(c.Phrase, Shortcuts.Display(c.Target)));
+        right.Children.Add(chips);
+        right.Children.Add(new TextBlock
+        {
+            Text = "Change phrases and add app commands in Settings, Voice.",
+            Style = S("Lumina.Text.Caption"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 6, 0, 0),
+        });
+        Put(columns, PanelBox(right), 1);
+
+        panel.Children.Add(columns);
         return panel;
     }
 
@@ -441,9 +511,9 @@ public partial class WelcomeWindow : Window
             Text = action,
             Style = S("Lumina.Text.Caption"),
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(8, 0, 0, 0),
+            Margin = new Thickness(6, 0, 0, 0),
             TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 175,
+            MaxWidth = 120,
         };
         DockPanel.SetDock(act, Dock.Right);
         var dp = new DockPanel();
@@ -452,17 +522,17 @@ public partial class WelcomeWindow : Window
         {
             Text = phrase,
             Style = S("Lumina.Text.Label"),
-            FontSize = 13,
+            FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         });
         return new Border
         {
             Margin = new Thickness(0, 0, 8, 6),
-            Padding = new Thickness(10, 6, 10, 6),
+            Padding = new Thickness(9, 5, 9, 5),
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
-            Background = B("Lumina.Brush.SurfaceRaised"),
+            Background = B("Lumina.Brush.Surface"),
             BorderBrush = B("Lumina.Brush.Border"),
             Child = dp,
         };
@@ -473,18 +543,11 @@ public partial class WelcomeWindow : Window
         var panel = new StackPanel();
         panel.Children.Add(StepHeader(
             "Artwork, ratings & subtitles (optional)",
-            "Choose your subtitle service and preferred language, and optionally paste free API keys."));
+            "Choose your subtitle service and language, and paste free keys if you want artwork, ratings and downloads."));
 
-        // Card 1: Artwork & Ratings (TMDB, OMDb)
-        var metaCard = new Border
-        {
-            Margin = new Thickness(0, 0, 0, 14),
-            Padding = new Thickness(16, 14, 16, 10),
-            CornerRadius = new CornerRadius(12),
-            BorderThickness = new Thickness(1),
-            Background = B("Lumina.Brush.SurfaceRaised"),
-            BorderBrush = B("Lumina.Brush.Border"),
-        };
+        var columns = TwoColumns(14);
+
+        // Left: artwork and ratings
         var metaStack = new StackPanel();
         metaStack.Children.Add(new TextBlock
         {
@@ -496,18 +559,9 @@ public partial class WelcomeWindow : Window
         });
         foreach (var svc in Lumina.Metadata.KeyCheck.Services.Where(s => s.Key is "tmdbKey" or "omdbKey"))
             metaStack.Children.Add(KeyRow(svc));
-        metaCard.Child = metaStack;
-        panel.Children.Add(metaCard);
+        Put(columns, PanelBox(metaStack), 0);
 
-        // Card 2: Subtitles (Source + Language + Active Service Key)
-        var subCard = new Border
-        {
-            Padding = new Thickness(16, 14, 16, 12),
-            CornerRadius = new CornerRadius(12),
-            BorderThickness = new Thickness(1),
-            Background = B("Lumina.Brush.SurfaceRaised"),
-            BorderBrush = B("Lumina.Brush.Border"),
-        };
+        // Right: subtitles (source, language and the active service key)
         var subStack = new StackPanel();
         subStack.Children.Add(new TextBlock
         {
@@ -518,7 +572,6 @@ public partial class WelcomeWindow : Window
             Margin = new Thickness(0, 0, 0, 10),
         });
 
-        // Subtitle source segmented selector + active key slot
         var curSource = AppSettings.Get("subtitles.source") == "subsource" ? "subsource" : "opensubtitles";
         var keySlot = new ContentPresenter { Margin = new Thickness(0, 12, 0, 0) };
         void ShowActiveSubKey(string src)
@@ -528,10 +581,12 @@ public partial class WelcomeWindow : Window
             keySlot.Content = svc != null ? KeyRow(svc) : null;
         }
 
+        subStack.Children.Add(FieldCaption("Service"));
         var srcPanel = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var (val, label) in new[] { ("opensubtitles", "OpenSubtitles"), ("subsource", "Subsource") })
         {
             var rb = new RadioButton { Content = label, GroupName = "welcome-subsrc", Style = S("Lumina.Seg.Item"), IsChecked = val == curSource };
+            AutomationProperties.SetName(rb, "Subtitle service " + label);
             rb.Click += (_, _) =>
             {
                 AppSettings.Set("subtitles.source", val);
@@ -540,8 +595,8 @@ public partial class WelcomeWindow : Window
             srcPanel.Children.Add(rb);
         }
         var srcSeg = new Border { Style = S("Lumina.Group"), CornerRadius = new CornerRadius(12), Padding = new Thickness(3), Child = srcPanel, HorizontalAlignment = HorizontalAlignment.Left };
+        subStack.Children.Add(srcSeg);
 
-        // Preferred language selector (preset ComboBox + editable custom code box)
         var langPresets = new (string Code, string Name)[]
         {
             ("fa,en", "Persian + English (fa,en)"),
@@ -560,20 +615,22 @@ public partial class WelcomeWindow : Window
         var langCodeBox = new TextBox
         {
             Style = S("Lumina.Input"),
-            Width = 96,
+            Width = 84,
+            MinHeight = 34,
             Text = curLang,
             TextAlignment = TextAlignment.Center,
             Margin = new Thickness(8, 0, 0, 0),
             ToolTip = "Language codes (e.g. fa,en)",
         };
-        System.Windows.Automation.AutomationProperties.SetName(langCodeBox, "Subtitle language code");
+        AutomationProperties.SetName(langCodeBox, "Subtitle language code");
         langCodeBox.LostFocus += (_, _) =>
         {
             var v = langCodeBox.Text.Trim();
             if (v.Length > 0) AppSettings.Set("subtitleLanguages", v);
         };
 
-        var langBox = new ComboBox { MinWidth = 200 };
+        var langBox = new ComboBox { MinWidth = 210, MinHeight = 34 };
+        AutomationProperties.SetName(langBox, "Download language");
         foreach (var p in langPresets) langBox.Items.Add(p.Name);
         int matchIdx = Array.FindIndex(langPresets, p => string.Equals(p.Code, curLang, StringComparison.OrdinalIgnoreCase));
         if (matchIdx >= 0) langBox.SelectedIndex = matchIdx;
@@ -586,32 +643,17 @@ public partial class WelcomeWindow : Window
                 AppSettings.Set("subtitleLanguages", code);
             }
         };
-
-        var topGrid = new Grid();
-        topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var srcCol = new StackPanel { Margin = new Thickness(0, 0, 20, 0) };
-        srcCol.Children.Add(new TextBlock { Text = "Service", Style = S("Lumina.Text.Caption"), Margin = new Thickness(0, 0, 0, 6) });
-        srcCol.Children.Add(srcSeg);
-
-        var langCol = new StackPanel();
-        langCol.Children.Add(new TextBlock { Text = "Download language", Style = S("Lumina.Text.Caption"), Margin = new Thickness(0, 0, 0, 6) });
-        var langRow = new DockPanel();
-        DockPanel.SetDock(langCodeBox, Dock.Right);
-        langRow.Children.Add(langCodeBox);
-        langRow.Children.Add(langBox);
-        langCol.Children.Add(langRow);
-
-        Grid.SetColumn(langCol, 1);
-        topGrid.Children.Add(srcCol);
-        topGrid.Children.Add(langCol);
+        var langLine = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+        langLine.Children.Add(langBox);
+        langLine.Children.Add(langCodeBox);
+        subStack.Children.Add(FieldCaption("Download language"));
+        subStack.Children.Add(langLine);
 
         ShowActiveSubKey(curSource);
-        subStack.Children.Add(topGrid);
         subStack.Children.Add(keySlot);
-        subCard.Child = subStack;
-        panel.Children.Add(subCard);
+        Put(columns, PanelBox(subStack), 1);
+
+        panel.Children.Add(columns);
         return panel;
     }
 
@@ -620,39 +662,41 @@ public partial class WelcomeWindow : Window
         var panel = new StackPanel();
         panel.Children.Add(StepHeader(
             "Make it yours",
-            "Choose a theme and accent color. Changes apply immediately."));
+            "Choose a theme and an accent colour. Changes apply immediately."));
 
         var theme = new StackPanel { Orientation = Orientation.Horizontal };
         var current = AppSettings.Get("general.theme");
         foreach (var (v, label) in new[] { ("dark", "Dark"), ("light", "Light"), ("aurora", "Neon Aurora"), ("system", "Match Windows") })
         {
             var rb = new RadioButton { Content = label, GroupName = "welcome-theme", Style = S("Lumina.Seg.Item"), IsChecked = v == current };
-            System.Windows.Automation.AutomationProperties.SetName(rb, "Theme " + label);
+            AutomationProperties.SetName(rb, "Theme " + label);
             rb.Click += (_, _) => { AppSettings.Set("general.theme", v); Lumina.Themes.ThemeManager.Apply(); };
             theme.Children.Add(rb);
         }
         var segmented = new Border { Style = S("Lumina.Group"), CornerRadius = new CornerRadius(12), Padding = new Thickness(3), Child = theme, HorizontalAlignment = HorizontalAlignment.Left };
         var accents = SettingsView.AccentRow(AppSettings.Get("general.accent"), hex => { AppSettings.Set("general.accent", hex); Accent.Apply(hex); }, "welcome-accent");
-        accents.Margin = new Thickness(0, 16, 0, 0);
+        accents.Margin = new Thickness(0, 14, 0, 0);
         panel.Children.Add(segmented);
         panel.Children.Add(accents);
         return panel;
     }
 
-    /// <summary>One service: its name and what it adds, the key (saved as it is typed), Test, and a link to get a free key.</summary>
+    /// <summary>One service: its name, the key (saved as it is typed), Test, and a link to get a free key.</summary>
     FrameworkElement KeyRow(Lumina.Metadata.KeyCheck.Service svc)
     {
-        var box = new Wpf.Ui.Controls.PasswordBox { RevealButtonEnabled = true, Password = Lumina.Metadata.Config.Raw(svc.Key), PlaceholderText = svc.Name + " key", MinWidth = 0 };
-        System.Windows.Automation.AutomationProperties.SetName(box, svc.Name + " key");
-        var test = new Button { Content = "Test", Style = S("Lumina.Btn.Secondary"), MinHeight = 34, Margin = new Thickness(8, 0, 0, 0) };
-        System.Windows.Automation.AutomationProperties.SetName(test, "Test " + svc.Name + " key");
-        var link = new TextBlock { Margin = new Thickness(10, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
+        var box = new Wpf.Ui.Controls.PasswordBox { RevealButtonEnabled = true, Password = Lumina.Metadata.Config.Raw(svc.Key), PlaceholderText = svc.Name + " key", MinWidth = 0, MinHeight = 34 };
+        AutomationProperties.SetName(box, svc.Name + " key");
+        var test = new Button { Content = "Test", Style = S("Lumina.Btn.Secondary"), MinHeight = 34, Padding = new Thickness(14, 0, 14, 0), Margin = new Thickness(8, 0, 0, 0) };
+        AutomationProperties.SetName(test, "Test " + svc.Name + " key");
+
+        var link = new TextBlock { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
         var a = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run("Get a key")) { NavigateUri = new Uri(svc.SignUp) };
         a.RequestNavigate += (_, e) => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true }); } catch (System.ComponentModel.Win32Exception) { } };
-        System.Windows.Automation.AutomationProperties.SetName(a, "Get a key for " + svc.Name);
+        AutomationProperties.SetName(a, "Get a key for " + svc.Name);
         a.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Lumina.Brush.Accent");
         link.Inlines.Add(a);
-        var note = new TextBlock { Text = svc.What, Style = S("Lumina.Text.Caption"), Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap };
+
+        var note = new TextBlock { Text = svc.What, Style = S("Lumina.Text.Caption"), Margin = new Thickness(0, 5, 0, 0), TextWrapping = TextWrapping.Wrap, MaxHeight = 34 };
 
         void Save() { if (box.Password.Trim() != Lumina.Metadata.Config.Raw(svc.Key)) AppSettings.Set(svc.Key, box.Password.Trim()); }
         box.LostFocus += (_, _) => Save();
@@ -666,18 +710,207 @@ public partial class WelcomeWindow : Window
             test.IsEnabled = true;
         };
 
+        var head = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.Children.Add(new TextBlock { Text = svc.Name, Style = S("Lumina.Text.Label"), FontWeight = FontWeights.Medium, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+        Grid.SetColumn(link, 1);
+        head.Children.Add(link);
+
         var line = new Grid();
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var title = new TextBlock { Text = svc.Name, Style = S("Lumina.Text.Label"), FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(box, 1); Grid.SetColumn(test, 2); Grid.SetColumn(link, 3);
-        line.Children.Add(title); line.Children.Add(box); line.Children.Add(test); line.Children.Add(link);
-        return new StackPanel { Margin = new Thickness(0, 0, 0, 10), Children = { line, note } };
+        line.Children.Add(box);
+        Grid.SetColumn(test, 1);
+        line.Children.Add(test);
+
+        return new StackPanel { Margin = new Thickness(0, 0, 0, 12), Children = { head, line, note } };
     }
 
-    void OnKey(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) Close(); }
+    // ===== Air mouse / remote navigation: arrows walk the controls, Enter presses, Back goes one step back =====
+
+    void OnNavKey(object sender, KeyEventArgs e)
+    {
+        var focused = Keyboard.FocusedElement as DependencyObject;
+
+        // An open drop-down owns the arrows, Enter and Escape until it closes.
+        if (focused != null && FindAncestor<ComboBox>(focused) is { IsDropDownOpen: true } combo)
+        {
+            if (e.Key == Key.Escape) { combo.IsDropDownOpen = false; e.Handled = true; }
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Escape:
+            case Key.BrowserBack:
+                if (_step > 0) ShowStep(_step - 1); else Close();
+                e.Handled = true;
+                return;
+
+            case Key.Left or Key.Right or Key.Up or Key.Down:
+                if (ArrowBelongsToField(focused, e.Key)) return;
+                MoveFocus(focused as FrameworkElement, e.Key);
+                e.Handled = true;
+                return;
+
+            case Key.Enter:
+                if (focused is ComboBox closed) { closed.IsDropDownOpen = true; e.Handled = true; return; }
+                e.Handled = ActivateFocused(focused as FrameworkElement);
+                return;
+        }
+    }
+
+    /// <summary>Left and Right move the caret inside a text field, so they are left to the field.</summary>
+    static bool ArrowBelongsToField(DependencyObject? focused, Key key)
+    {
+        if (focused == null) return false;
+        if (FindAncestor<Wpf.Ui.Controls.PasswordBox>(focused) != null)
+            return key is Key.Left or Key.Right;
+        if (focused is TextBox tb)
+        {
+            return key switch
+            {
+                Key.Left => tb.CaretIndex > 0 || tb.SelectionLength > 0,
+                Key.Right => tb.CaretIndex < tb.Text.Length || tb.SelectionLength > 0,
+                _ => false,
+            };
+        }
+        return false;
+    }
+
+    /// <summary>Presses the control under the focus: buttons, switches, cards, and drop-downs.</summary>
+    bool ActivateFocused(FrameworkElement? focused)
+    {
+        switch (focused)
+        {
+            case ComboBox cb:
+                cb.IsDropDownOpen = true;
+                return true;
+            case RadioButton rb when rb.IsEnabled:
+                rb.IsChecked = true;
+                rb.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                return true;
+            case CheckBox cb when cb.IsEnabled:
+                cb.IsChecked = !(cb.IsChecked ?? false);
+                cb.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                return true;
+            case ButtonBase b when b.IsEnabled:
+                if (UIElementAutomationPeer.CreatePeerForElement(b) is { } bp && bp.GetPattern(PatternInterface.Invoke) is IInvokeProvider invoke)
+                    invoke.Invoke();
+                else
+                    b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                return true;
+        }
+        if (focused == null) { NextBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); return true; }
+        return false;
+    }
+
+    void FocusStepStart()
+    {
+        if (StepHost.Content is not DependencyObject content) return;
+        var items = new List<FrameworkElement>();
+        CollectNav(content, items);
+        items.FirstOrDefault()?.Focus();
+    }
+
+    static List<FrameworkElement> NavItems(DependencyObject root)
+    {
+        var list = new List<FrameworkElement>();
+        CollectNav(root, list);
+        return list;
+    }
+
+    static void CollectNav(DependencyObject root, List<FrameworkElement> into)
+    {
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is FrameworkElement fe && fe.Focusable && fe.IsVisible && fe.IsEnabled && fe.IsHitTestVisible
+                && fe.ActualWidth > 0 && fe.ActualHeight > 0 && fe.TemplatedParent == null)
+                into.Add(fe);
+            if (child is UIElement { IsVisible: true })
+                CollectNav(child, into);
+        }
+    }
+
+    /// <summary>Moves the focus to the nearest control in the pressed direction, measured on screen.</summary>
+    void MoveFocus(FrameworkElement? from, Key key)
+    {
+        if (Content is not DependencyObject root) return;
+        var items = NavItems(root);
+        if (from == null || !items.Contains(from))
+        {
+            var start = StepHost.Content is DependencyObject content ? NavItems(content).FirstOrDefault() : items.FirstOrDefault();
+            start?.Focus();
+            return;
+        }
+
+        var origin = Bounds(from);
+        if (origin.IsEmpty) return;
+        var originCentre = new Point(origin.Left + origin.Width / 2, origin.Top + origin.Height / 2);
+
+        FrameworkElement? best = null;
+        double bestScore = double.MaxValue;
+        foreach (var item in items)
+        {
+            if (ReferenceEquals(item, from)) continue;
+            var r = Bounds(item);
+            if (r.IsEmpty) continue;
+            var centre = new Point(r.Left + r.Width / 2, r.Top + r.Height / 2);
+            double primary, secondary;
+            switch (key)
+            {
+                case Key.Left:
+                    if (centre.X >= originCentre.X) continue;
+                    primary = Math.Abs(originCentre.X - centre.X); secondary = Math.Abs(originCentre.Y - centre.Y);
+                    break;
+                case Key.Right:
+                    if (centre.X <= originCentre.X) continue;
+                    primary = Math.Abs(centre.X - originCentre.X); secondary = Math.Abs(originCentre.Y - centre.Y);
+                    break;
+                case Key.Up:
+                    if (centre.Y >= originCentre.Y) continue;
+                    primary = Math.Abs(originCentre.Y - centre.Y); secondary = Math.Abs(originCentre.X - centre.X);
+                    break;
+                default:
+                    if (centre.Y <= originCentre.Y) continue;
+                    primary = Math.Abs(centre.Y - originCentre.Y); secondary = Math.Abs(centre.X - originCentre.X);
+                    break;
+            }
+            var score = primary + secondary * 2;
+            if (score < bestScore) { bestScore = score; best = item; }
+        }
+        if (best == null) return;
+        best.Focus();
+        best.BringIntoView();
+    }
+
+    Rect Bounds(FrameworkElement fe)
+    {
+        if (Content is not Visual root) return Rect.Empty;
+        try
+        {
+            var p = fe.TransformToAncestor(root);
+            return p.TransformBounds(new Rect(0, 0, fe.ActualWidth, fe.ActualHeight));
+        }
+        catch (InvalidOperationException)
+        {
+            return Rect.Empty;
+        }
+    }
+
+    static T? FindAncestor<T>(DependencyObject? d) where T : DependencyObject
+    {
+        while (d != null)
+        {
+            if (d is T t) return t;
+            d = VisualTreeHelper.GetParent(d);
+        }
+        return null;
+    }
+
     void OnSkip(object sender, RoutedEventArgs e) => Close();
     void OnBack(object sender, RoutedEventArgs e) => ShowStep(_step - 1);
     void OnNext(object sender, RoutedEventArgs e)
