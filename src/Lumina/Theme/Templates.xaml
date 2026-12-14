@@ -144,8 +144,6 @@
                                  Visibility="{Binding Percent, Converter={x:Static app:Conv.PositiveToVisible}}" />
                 </Grid>
             </Grid>
-            <TextBlock Text="{Binding Title}" Style="{StaticResource Lumina.Text.Label}" TextTrimming="CharacterEllipsis" Margin="2,10,2,0" />
-            <TextBlock Text="{Binding Sub}" Style="{StaticResource Lumina.Text.Caption}" TextTrimming="CharacterEllipsis" Margin="2,2,2,0" />
         </StackPanel>
         <DataTemplate.Triggers>
             <DataTrigger Binding="{Binding Poster}" Value="{x:Null}">
@@ -186,8 +184,6 @@
                                VerticalAlignment="Center" />
                 </Border>
             </Grid>
-            <TextBlock Text=" " Style="{StaticResource Lumina.Text.Label}" Margin="2,10,2,0" />
-            <TextBlock Text=" " Style="{StaticResource Lumina.Text.Caption}" Margin="2,2,2,0" />
         </StackPanel>
         <DataTemplate.Triggers>
             <MultiDataTrigger>
@@ -267,8 +263,7 @@
                 <ProgressBar Style="{StaticResource Lumina.Progress}" Value="{Binding HeroPercent, Mode=OneWay}" VerticalAlignment="Bottom" Margin="14,0,14,12"
                              Visibility="{Binding HeroPercent, Converter={x:Static app:Conv.PositiveToVisible}}" />
             </Grid>
-            <TextBlock Text="{Binding Title}" Style="{StaticResource Lumina.Text.Label}" TextTrimming="CharacterEllipsis" Margin="2,10,2,0" />
-            <TextBlock Text="{Binding HeroSub}" Style="{StaticResource Lumina.Text.Caption}" TextTrimming="CharacterEllipsis" Margin="2,2,2,0" />
+            <TextBlock Text="{Binding HeroSub}" Style="{StaticResource Lumina.Text.Caption}" TextTrimming="CharacterEllipsis" Margin="2,10,2,0" />
         </StackPanel>
         <DataTemplate.Triggers>
             <DataTrigger Binding="{Binding HeroImage}" Value="{x:Null}">
