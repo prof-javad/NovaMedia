@@ -1708,6 +1708,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             "person" => Db.GetPerson(_personId)?.Name ?? (_personName.Length > 0 ? _personName : Db.PersonName(_personId) ?? "Person"),
             _ => $"Results for “{_query}”",
         };
+        // The top bar already names the current tab, so the four everyday sections do not repeat it on the page.
+        var tabbed = _libMode is "movies" or "shows" or "unwatched";
+        LibTitle.Visibility = tabbed ? Visibility.Collapsed : Visibility.Visible;
+        LibCount.Margin = tabbed ? new Thickness(0, 0, 0, 5) : new Thickness(14, 0, 0, 5);
         LibCount.Text = Count(list.Count, "title");
         var about = _libMode == "person" ? People.About(Db.GetPerson(_personId)) : "";
         LibAbout.Text = about;
