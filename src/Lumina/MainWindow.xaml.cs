@@ -342,11 +342,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     /// </summary>
     void FitTopBar()
     {
-        bool room = ActualWidth >= 1200;
+        bool room = ActualWidth >= 1260;
         Wordmark.Visibility = room ? Visibility.Visible : Visibility.Collapsed;
         foreach (var icon in new[] { NavHomeIcon, NavMoviesIcon, NavShowsIcon, NavResumeIcon, NavUnwatchedIcon, NavPlaylistsIcon })
             icon.Visibility = room ? Visibility.Visible : Visibility.Collapsed;
-        SearchField.Width = room ? 280 : 220;   // the section names come first; the field gives up the room they need
+        SearchField.Width = room ? 260 : 210;   // the section names come first; the field gives up the room they need
     }
 
     // ================= right-click menus =================
@@ -1913,11 +1913,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             ["showgenres"] = ShelfShowGenres, ["unwatched"] = ShelfUnwatched, ["toprated"] = ShelfTopRated, ["movies"] = ShelfMovies, ["shows"] = ShelfShows,
         };
         var (order, hidden) = HomeLayout.Parse(AppSettings.Get("interface.homeRows"));
+        var desired = order.Where(id => !hidden.Contains(id)).Select(id => shelves[id]).ToList();
+        var current = HomeRows.Children.OfType<FrameworkElement>().Where(c => shelves.ContainsValue(c)).ToList();
+        if (current.SequenceEqual(desired)) return;
+
         var hadFocus = HomeRows.IsKeyboardFocusWithin;
         foreach (var s in shelves.Values) HomeRows.Children.Remove(s);
         var at = 0;
-        foreach (var id in order)
-            if (!hidden.Contains(id)) HomeRows.Children.Insert(at++, shelves[id]);
+        foreach (var s in desired) HomeRows.Children.Insert(at++, s);
         if (hadFocus && Stage.Visibility != Visibility.Visible) FocusFirstInPage();
     }
 

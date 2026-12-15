@@ -271,13 +271,13 @@
 
                 <!-- Search and the menu. With the window buttons in the menu, this cluster owns the right edge. -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
-                    <Grid x:Name="SearchField" Width="280" Margin="0,0,10,0">
+                    <Grid x:Name="SearchField" Width="260" Margin="0,0,10,0">
                         <TextBox x:Name="SearchBox" Style="{StaticResource Lumina.Search}" TextChanged="OnSearchChanged"
                                  GotKeyboardFocus="OnSearchFocus" PreviewMouseDown="OnSearchClick" PreviewKeyDown="OnSearchEnter"
                                  AutomationProperties.Name="Search your library" />
                         <ui:SymbolIcon Symbol="Search20" FontSize="16" Foreground="{DynamicResource Lumina.Brush.TextMuted}"
                                        HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False" />
-                        <TextBlock Text="Search" Margin="36,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock Text="Search movies, shows..." Margin="36,0,12,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsHitTestVisible="False">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Lumina.Text.Muted}">
                                     <Style.Triggers>

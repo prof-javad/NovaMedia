@@ -3,8 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="clr-namespace:Lumina"
              x:Name="Self">
-    <StackPanel Margin="0,0,0,34">
-        <TextBlock Text="{Binding Title, ElementName=Self}" Style="{StaticResource Lumina.Text.Section}" Margin="0,0,0,14" />
+    <StackPanel Margin="0,0,0,30">
+        <TextBlock Text="{Binding Title, ElementName=Self}" Style="{StaticResource Lumina.Text.Section}" Margin="0,0,0,3" />
         <ListBox x:Name="List" Style="{StaticResource Lumina.Shelf.List}" app:ScrollForward.Enabled="True"
                  PreviewMouseLeftButtonUp="OnClick" KeyDown="OnKey" Padding="6,8,6,8" Margin="-6,-8,-6,-4" />
     </StackPanel>

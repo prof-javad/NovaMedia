@@ -428,6 +428,7 @@ public class KeyboardNavTests : IDisposable
             File.WriteAllBytes(Path.Combine(mediaDir, $"Extra Film {i:00} (2024).mkv"), new byte[32]);
         Scanner.ScanAll();
 
+        AppSettings.Set("general.scanOnStart", "false");
         RunSta(() =>
         {
 
@@ -478,6 +479,7 @@ public class KeyboardNavTests : IDisposable
     [Fact]
     public void HamburgerMenuKeyboardNavigationWorksEndToEnd()
     {
+        AppSettings.Set("general.scanOnStart", "false");
         RunSta(() =>
         {
 
@@ -574,6 +576,7 @@ public class KeyboardNavTests : IDisposable
             Db.SetDetail("movie", 5000 + i, Detail.Empty with { Genres = new[] { genres[i] } });
         }
 
+        AppSettings.Set("general.scanOnStart", "false");
         RunSta(() =>
         {
 

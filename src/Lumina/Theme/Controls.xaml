@@ -37,7 +37,7 @@
     <Style x:Key="Lumina.Text.Section" TargetType="TextBlock" BasedOn="{StaticResource Lumina.Text}">
         <Setter Property="FontFamily" Value="{StaticResource Lumina.Font.Display}" />
         <Setter Property="FontSize" Value="{StaticResource Lumina.FontSize.Title}" />
-        <Setter Property="FontWeight" Value="{StaticResource Lumina.FontWeight.Title}" />
+        <Setter Property="FontWeight" Value="Bold" />
     </Style>
     <Style x:Key="Lumina.Text.Page" TargetType="TextBlock" BasedOn="{StaticResource Lumina.Text}">
         <Setter Property="FontFamily" Value="{StaticResource Lumina.Font.Display}" />
@@ -348,18 +348,19 @@
 
     <!-- ===== Top bar navigation pill (RadioButton so exactly one is selected) ===== -->
     <Style x:Key="Lumina.Nav.Pill" TargetType="RadioButton">
-        <Setter Property="FontFamily" Value="{StaticResource Lumina.Font.Text}" />
-        <Setter Property="FontSize" Value="{StaticResource Lumina.FontSize.Body}" />
+        <Setter Property="FontFamily" Value="{StaticResource Lumina.Font.Display}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.TextMuted}" />
         <Setter Property="Height" Value="38" />
-        <Setter Property="Margin" Value="3,0" />
+        <Setter Property="Margin" Value="4,0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <Border x:Name="Bg" CornerRadius="{StaticResource Lumina.Radius.Pill}" Background="Transparent"
-                            BorderThickness="2" BorderBrush="Transparent" Padding="14,0">
+                            BorderThickness="2" BorderBrush="Transparent" Padding="16,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <ContentPresenter x:Name="Glyph" Content="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
                                               VerticalAlignment="Center" />
