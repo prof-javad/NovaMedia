@@ -2171,31 +2171,28 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }
         else
         {
-            var slides = new List<BillboardSlide>();
-            var candidates = _entries
+            const int maxSlides = 6;
+            var chosen = _entries
                 .Where(e => e.Backdrop is { } bp && File.Exists(bp))
-                .Select(e =>
-                {
-                    var detail = e.TmdbId > 0 ? Db.GetDetail(e.Kind, e.TmdbId) : null;
-                    var logo = !e.TitleEdited && detail?.Logo is { } lp && File.Exists(Db.ArtPath(lp)) ? Db.ArtPath(lp) : null;
-                    var ratings = e.TmdbId > 0 ? Db.GetRatings(e.Kind, e.TmdbId) : new Ratings(null, null);
-                    var genres = e.Genres.Count > 0 ? e.Genres : detail?.Genres ?? Array.Empty<string>();
-                    var next = e.Next;
-                    var playText = e.IsShow && next.Episode is > 0
-                        ? (next.CanResume ? $"Resume Episode {next.Episode}" : $"Play Episode {next.Episode}")
-                        : (next.CanResume ? "Resume" : "Play");
-                    var score = (logo != null ? 100.0 : 0.0)
-                                + (!string.IsNullOrWhiteSpace(e.Overview) ? 50.0 : 0.0)
-                                + (!string.IsNullOrWhiteSpace(ratings.Imdb) ? 20.0 : 0.0)
-                                + (e.Rating ?? 0.0) * 4.0
-                                + (e.AddedAt / 1_000_000_000.0);
-                    return (Score: score, Slide: new BillboardSlide(e, e.Backdrop!, logo, ratings.Imdb, e.IsShow ? next.EpRuntime ?? detail?.Runtime : detail?.Runtime, genres, e.Overview, playText));
-                })
-                .OrderByDescending(x => x.Score)
-                .Take(6)
-                .Select(x => x.Slide)
+                .OrderByDescending(e => e.AddedAt)
+                .Take(maxSlides)
                 .ToList();
-            Billboard.SetSlides(candidates);
+
+            // Query DB detail/ratings and logo file existence ONLY for the <=6 winning slides.
+            var slides = new List<BillboardSlide>(chosen.Count);
+            foreach (var e in chosen)
+            {
+                var detail = e.TmdbId > 0 ? Db.GetDetail(e.Kind, e.TmdbId) : null;
+                var logo = !e.TitleEdited && detail?.Logo is { } lp && File.Exists(Db.ArtPath(lp)) ? Db.ArtPath(lp) : null;
+                var ratings = e.TmdbId > 0 ? Db.GetRatings(e.Kind, e.TmdbId) : new Ratings(null, null);
+                var genres = e.Genres.Count > 0 ? e.Genres : detail?.Genres ?? Array.Empty<string>();
+                var next = e.Next;
+                var playText = e.IsShow && next.Episode is > 0
+                    ? (next.CanResume ? $"Resume Episode {next.Episode}" : $"Play Episode {next.Episode}")
+                    : (next.CanResume ? "Resume" : "Play");
+                slides.Add(new BillboardSlide(e, e.Backdrop!, logo, ratings.Imdb, e.IsShow ? next.EpRuntime ?? detail?.Runtime : detail?.Runtime, genres, e.Overview, playText));
+            }
+            Billboard.SetSlides(slides);
         }
 
         bool hasHero = Billboard.Visibility == Visibility.Visible;
