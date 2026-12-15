@@ -290,9 +290,37 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </Grid>
-                    <Button x:Name="MenuBtn" Style="{StaticResource Lumina.Btn.Icon}" BorderBrush="{DynamicResource Lumina.Brush.Border}" Click="OnMenu" PreviewMouseLeftButtonDown="OnMenuButtonDown"
+                    <Button x:Name="MenuBtn" Width="38" Height="38" Background="Transparent" BorderThickness="0"
+                            Cursor="Hand" FocusVisualStyle="{x:Null}"
+                            Click="OnMenu" PreviewMouseLeftButtonDown="OnMenuButtonDown"
                             AutomationProperties.Name="Menu">
-                        <ui:SymbolIcon Symbol="Navigation24" FontSize="18" />
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="Transparent">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <Border x:Name="Bar1" Width="22" Height="2.4" CornerRadius="1.2" Background="{DynamicResource Lumina.Brush.TextMuted}" />
+                                        <Border x:Name="Bar2" Width="22" Height="2.4" CornerRadius="1.2" Margin="0,5,0,5" Background="{DynamicResource Lumina.Brush.TextMuted}" />
+                                        <Border x:Name="Bar3" Width="22" Height="2.4" CornerRadius="1.2" Background="{DynamicResource Lumina.Brush.TextMuted}" />
+                                    </StackPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bar1" Property="Background" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                                        <Setter TargetName="Bar2" Property="Background" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                                        <Setter TargetName="Bar3" Property="Background" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                                    </Trigger>
+                                    <MultiTrigger>
+                                        <MultiTrigger.Conditions>
+                                            <Condition Property="IsKeyboardFocused" Value="True" />
+                                            <Condition Property="app:FocusMode.Keyboard" Value="True" />
+                                        </MultiTrigger.Conditions>
+                                        <Setter TargetName="Bar1" Property="Background" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                                        <Setter TargetName="Bar2" Property="Background" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                                        <Setter TargetName="Bar3" Property="Background" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                                    </MultiTrigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
                         <Button.ContextMenu>
                             <ContextMenu MinWidth="252" Opened="OnMenuOpened" Closed="OnMenuClosed">
                                 <MenuItem Style="{StaticResource MenuChromeItem}" StaysOpenOnClick="True">
