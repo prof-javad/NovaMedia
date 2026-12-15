@@ -18,9 +18,11 @@
                     <Grid x:Name="CardRoot" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform>
                             <TransformGroup>
-                                <!-- Separate scales so switching from mouse hover to keyboard focus can never let an ExitAction cancel an EnterAction. -->
+                                <!-- Separate transforms so switching from mouse hover to keyboard focus can never let an ExitAction cancel an EnterAction. -->
                                 <ScaleTransform x:Name="KeyboardScale" ScaleX="1" ScaleY="1" />
+                                <TranslateTransform x:Name="KeyboardLift" Y="0" />
                                 <ScaleTransform x:Name="HoverScale" ScaleX="1" ScaleY="1" />
+                                <TranslateTransform x:Name="HoverLift" Y="0" />
                             </TransformGroup>
                         </Grid.RenderTransform>
                         <ContentPresenter Margin="4" />
@@ -35,24 +37,30 @@
                             <MultiDataTrigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="KeyboardScale" Storyboard.TargetProperty="ScaleX" To="1.04" Duration="0:0:0.15">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation Storyboard.TargetName="KeyboardScale" Storyboard.TargetProperty="ScaleY" To="1.04" Duration="0:0:0.15">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
+                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="KeyboardScale" Storyboard.TargetProperty="ScaleX">
+                                            <SplineDoubleKeyFrame KeyTime="0:0:0.35" Value="1.035" KeySpline="0.16,1,0.3,1" />
+                                        </DoubleAnimationUsingKeyFrames>
+                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="KeyboardScale" Storyboard.TargetProperty="ScaleY">
+                                            <SplineDoubleKeyFrame KeyTime="0:0:0.35" Value="1.035" KeySpline="0.16,1,0.3,1" />
+                                        </DoubleAnimationUsingKeyFrames>
+                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="KeyboardLift" Storyboard.TargetProperty="Y">
+                                            <SplineDoubleKeyFrame KeyTime="0:0:0.35" Value="-4" KeySpline="0.16,1,0.3,1" />
+                                        </DoubleAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </MultiDataTrigger.EnterActions>
                             <MultiDataTrigger.ExitActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="KeyboardScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.13">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation Storyboard.TargetName="KeyboardScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.13">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
+                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="KeyboardScale" Storyboard.TargetProperty="ScaleX">
+                                            <SplineDoubleKeyFrame KeyTime="0:0:0.35" Value="1" KeySpline="0.16,1,0.3,1" />
+                                        </DoubleAnimationUsingKeyFrames>
+                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="KeyboardScale" Storyboard.TargetProperty="ScaleY">
+                                            <SplineDoubleKeyFrame KeyTime="0:0:0.35" Value="1" KeySpline="0.16,1,0.3,1" />
+                                        </DoubleAnimationUsingKeyFrames>
+                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="KeyboardLift" Storyboard.TargetProperty="Y">
+                                            <SplineDoubleKeyFrame KeyTime="0:0:0.35" Value="0" KeySpline="0.16,1,0.3,1" />
+                                        </DoubleAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </MultiDataTrigger.ExitActions>
@@ -66,24 +74,30 @@
                             <MultiDataTrigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="HoverScale" Storyboard.TargetProperty="ScaleX" To="1.04" Duration="0:0:0.15">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation Storyboard.TargetName="HoverScale" Storyboard.TargetProperty="ScaleY" To="1.04" Duration="0:0:0.15">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
+                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="HoverScale" Storyboard.TargetProperty="ScaleX">
+                                            <SplineDoubleKeyFrame KeyTime="0:0:0.35" Value="1.035" KeySpline="0.16,1,0.3,1" />
+                                        </DoubleAnimationUsingKeyFrames>
+                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="HoverScale" Storyboard.TargetProperty="ScaleY">
+                                            <SplineDoubleKeyFrame KeyTime="0:0:0.35" Value="1.035" KeySpline="0.16,1,0.3,1" />
+                                        </DoubleAnimationUsingKeyFrames>
+                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="HoverLift" Storyboard.TargetProperty="Y">
+                                            <SplineDoubleKeyFrame KeyTime="0:0:0.35" Value="-4" KeySpline="0.16,1,0.3,1" />
+                                        </DoubleAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </MultiDataTrigger.EnterActions>
                             <MultiDataTrigger.ExitActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="HoverScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.13">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation Storyboard.TargetName="HoverScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.13">
-                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
+                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="HoverScale" Storyboard.TargetProperty="ScaleX">
+                                            <SplineDoubleKeyFrame KeyTime="0:0:0.35" Value="1" KeySpline="0.16,1,0.3,1" />
+                                        </DoubleAnimationUsingKeyFrames>
+                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="HoverScale" Storyboard.TargetProperty="ScaleY">
+                                            <SplineDoubleKeyFrame KeyTime="0:0:0.35" Value="1" KeySpline="0.16,1,0.3,1" />
+                                        </DoubleAnimationUsingKeyFrames>
+                                        <DoubleAnimationUsingKeyFrames Storyboard.TargetName="HoverLift" Storyboard.TargetProperty="Y">
+                                            <SplineDoubleKeyFrame KeyTime="0:0:0.35" Value="0" KeySpline="0.16,1,0.3,1" />
+                                        </DoubleAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </BeginStoryboard>
                             </MultiDataTrigger.ExitActions>
@@ -198,23 +212,19 @@
     <DataTemplate x:Key="Lumina.PosterCard" DataType="{x:Type lib:LibraryEntry}">
         <StackPanel Width="{StaticResource Lumina.Size.PosterW}" Background="Transparent">
             <Grid Height="{StaticResource Lumina.Size.PosterH}">
-                <Border x:Name="Ring" IsHitTestVisible="False" CornerRadius="13" Margin="-4" BorderThickness="2" BorderBrush="Transparent" />
                 <Grid>
                     <Grid.Clip><RectangleGeometry Rect="0,0,220,330" RadiusX="10" RadiusY="10" /></Grid.Clip>
                     <Border CornerRadius="{StaticResource Lumina.Radius.Poster}" Background="{DynamicResource Lumina.Brush.Surface}"
                             BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}" />
-                    <Border x:Name="Art" CornerRadius="{StaticResource Lumina.Radius.Poster}">
+                    <Border x:Name="Art" CornerRadius="{StaticResource Lumina.Radius.Poster}" RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="ArtKbScale" ScaleX="1" ScaleY="1" />
+                                <ScaleTransform x:Name="ArtHoverScale" ScaleX="1" ScaleY="1" />
+                            </TransformGroup>
+                        </Border.RenderTransform>
                         <Border.Background>
                             <ImageBrush ImageSource="{Binding Poster}" Stretch="UniformToFill" />
-                        </Border.Background>
-                    </Border>
-                    <Border x:Name="VividOverlay" IsHitTestVisible="False" CornerRadius="{StaticResource Lumina.Radius.Poster}" Opacity="0">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Color="#26FFFFFF" Offset="0" />
-                                <GradientStop Color="#12FFFFFF" Offset="0.55" />
-                                <GradientStop Color="#06FFFFFF" Offset="1" />
-                            </LinearGradientBrush>
                         </Border.Background>
                     </Border>
                     <!-- no artwork yet: show the title in the slot instead of a blank box -->
@@ -222,10 +232,6 @@
                                TextTrimming="CharacterEllipsis" Margin="14" VerticalAlignment="Center" HorizontalAlignment="Center"
                                FontFamily="{StaticResource Lumina.Font.Display}" FontSize="{StaticResource Lumina.FontSize.Subtitle}"
                                FontWeight="Normal" Foreground="{DynamicResource Lumina.Brush.TextMuted}" />
-                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Width="12" Height="12" CornerRadius="6" Background="#99000000"
-                            Visibility="{Binding IsFresh, Converter={x:Static app:Conv.BoolToVisible}}" ToolTip="Not started">
-                        <Ellipse Width="6" Height="6" Fill="#F1F2F5" />
-                    </Border>
                     <Border Visibility="{Binding AllWatched, Converter={x:Static app:Conv.BoolToVisible}}" HorizontalAlignment="Right" VerticalAlignment="Top"
                             Margin="8" Width="24" Height="24" CornerRadius="12" Background="#CC000000">
                         <ui:SymbolIcon Symbol="Checkmark20" FontSize="14" Foreground="{DynamicResource Lumina.Brush.Accent}" />
@@ -233,6 +239,7 @@
                     <ProgressBar Style="{StaticResource Lumina.Progress}" Value="{Binding Percent, Mode=OneWay}" VerticalAlignment="Bottom" Margin="10,0,10,9"
                                  Visibility="{Binding Percent, Converter={x:Static app:Conv.PositiveToVisible}}" />
                 </Grid>
+                <Border x:Name="Ring" IsHitTestVisible="False" CornerRadius="{StaticResource Lumina.Radius.Poster}" Margin="0" BorderThickness="2" BorderBrush="Transparent" />
             </Grid>
         </StackPanel>
         <DataTemplate.Triggers>
@@ -245,7 +252,30 @@
                     <Condition Binding="{Binding (app:FocusMode.Keyboard), RelativeSource={RelativeSource AncestorType=Window}}" Value="True" />
                 </MultiDataTrigger.Conditions>
                 <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
-                <Setter TargetName="VividOverlay" Property="Opacity" Value="1" />
+                <MultiDataTrigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ArtKbScale" Storyboard.TargetProperty="ScaleX">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1.04" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ArtKbScale" Storyboard.TargetProperty="ScaleY">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1.04" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.EnterActions>
+                <MultiDataTrigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ArtKbScale" Storyboard.TargetProperty="ScaleX">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ArtKbScale" Storyboard.TargetProperty="ScaleY">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.ExitActions>
             </MultiDataTrigger>
             <MultiDataTrigger>
                 <MultiDataTrigger.Conditions>
@@ -253,7 +283,30 @@
                     <Condition Binding="{Binding (app:FocusMode.Keyboard), RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
                 </MultiDataTrigger.Conditions>
                 <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
-                <Setter TargetName="VividOverlay" Property="Opacity" Value="1" />
+                <MultiDataTrigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ArtHoverScale" Storyboard.TargetProperty="ScaleX">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1.04" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ArtHoverScale" Storyboard.TargetProperty="ScaleY">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1.04" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.EnterActions>
+                <MultiDataTrigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ArtHoverScale" Storyboard.TargetProperty="ScaleX">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="ArtHoverScale" Storyboard.TargetProperty="ScaleY">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.ExitActions>
             </MultiDataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
@@ -262,7 +315,6 @@
     <DataTemplate x:Key="Lumina.SeeAllCard" DataType="{x:Type app:ShelfSeeAll}">
         <StackPanel Width="{StaticResource Lumina.Size.PosterW}" Background="Transparent">
             <Grid Height="{StaticResource Lumina.Size.PosterH}">
-                <Border x:Name="Ring" IsHitTestVisible="False" CornerRadius="13" Margin="-4" BorderThickness="2" BorderBrush="Transparent" />
                 <Border CornerRadius="{StaticResource Lumina.Radius.Poster}"
                         Background="{DynamicResource Lumina.Brush.Surface}"
                         BorderThickness="1"
@@ -283,6 +335,7 @@
                                    Margin="0,12,0,0" />
                     </StackPanel>
                 </Border>
+                <Border x:Name="Ring" IsHitTestVisible="False" CornerRadius="{StaticResource Lumina.Radius.Poster}" Margin="0" BorderThickness="2" BorderBrush="Transparent" />
             </Grid>
         </StackPanel>
         <DataTemplate.Triggers>
@@ -306,7 +359,6 @@
     <!-- ===== Genre banner: a backdrop under the genre's own colours, its name across the middle ===== -->
     <DataTemplate x:Key="Lumina.GenreTile" DataType="{x:Type lib:GenreTile}">
         <Grid Width="300" Height="140" Background="Transparent">
-            <Border x:Name="Ring" IsHitTestVisible="False" CornerRadius="19" Margin="-4" BorderThickness="2" BorderBrush="Transparent" />
             <Border CornerRadius="16" Background="{DynamicResource Lumina.Brush.SurfaceRaised}" />
             <Border CornerRadius="16"><Border.Background><ImageBrush ImageSource="{Binding Backdrop}" Stretch="UniformToFill" /></Border.Background></Border>
             <Border CornerRadius="16" Background="{Binding Overlay}" />
@@ -314,6 +366,7 @@
                 <TextBlock Text="{Binding Name}" FontFamily="{StaticResource Lumina.Font.Display}" FontSize="24" FontWeight="Bold" Foreground="White" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="270" />
                 <TextBlock Text="{Binding CountText}" FontFamily="{StaticResource Lumina.Font.Text}" FontSize="13" Foreground="#E6FFFFFF" TextAlignment="Center" Margin="0,2,0,0" />
             </StackPanel>
+            <Border x:Name="Ring" IsHitTestVisible="False" CornerRadius="16" Margin="0" BorderThickness="2" BorderBrush="Transparent" />
         </Grid>
         <DataTemplate.Triggers>
             <MultiDataTrigger>
@@ -337,23 +390,22 @@
     <DataTemplate x:Key="Lumina.HeroCard" DataType="{x:Type lib:LibraryEntry}">
         <StackPanel Width="{StaticResource Lumina.Size.HeroW}" Background="Transparent">
             <Grid x:Name="Root" Height="{StaticResource Lumina.Size.HeroH}">
-                <Border x:Name="Ring" IsHitTestVisible="False" CornerRadius="17" Margin="-4" BorderThickness="2" BorderBrush="Transparent" />
-                <Border CornerRadius="{StaticResource Lumina.Radius.Surface}" Background="{DynamicResource Lumina.Brush.Surface}"
-                        BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}" />
-                <Border x:Name="Art" CornerRadius="{StaticResource Lumina.Radius.Surface}">
-                    <Border.Background>
-                        <ImageBrush ImageSource="{Binding HeroImage}" Stretch="UniformToFill" AlignmentY="Top" />
-                    </Border.Background>
-                </Border>
-                <Border x:Name="VividOverlay" IsHitTestVisible="False" CornerRadius="{StaticResource Lumina.Radius.Surface}" Opacity="0">
-                    <Border.Background>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#26FFFFFF" Offset="0" />
-                            <GradientStop Color="#12FFFFFF" Offset="0.55" />
-                            <GradientStop Color="#06FFFFFF" Offset="1" />
-                        </LinearGradientBrush>
-                    </Border.Background>
-                </Border>
+                <Grid>
+                    <Grid.Clip><RectangleGeometry Rect="0,0,320,180" RadiusX="14" RadiusY="14" /></Grid.Clip>
+                    <Border CornerRadius="{StaticResource Lumina.Radius.Surface}" Background="{DynamicResource Lumina.Brush.Surface}"
+                            BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}" />
+                    <Border x:Name="Art" CornerRadius="{StaticResource Lumina.Radius.Surface}" RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="HeroArtKbScale" ScaleX="1" ScaleY="1" />
+                                <ScaleTransform x:Name="HeroArtHoverScale" ScaleX="1" ScaleY="1" />
+                            </TransformGroup>
+                        </Border.RenderTransform>
+                        <Border.Background>
+                            <ImageBrush ImageSource="{Binding HeroImage}" Stretch="UniformToFill" AlignmentY="Top" />
+                        </Border.Background>
+                    </Border>
+                </Grid>
                 <TextBlock x:Name="NoArt" Visibility="Collapsed" Text="{Binding Title}" TextWrapping="Wrap" TextAlignment="Center"
                            Margin="20" VerticalAlignment="Center" HorizontalAlignment="Center"
                            FontFamily="{StaticResource Lumina.Font.Display}" FontSize="{StaticResource Lumina.FontSize.Title}"
@@ -371,6 +423,7 @@
                 </Border>
                 <ProgressBar Style="{StaticResource Lumina.Progress}" Value="{Binding HeroPercent, Mode=OneWay}" VerticalAlignment="Bottom" Margin="14,0,14,12"
                              Visibility="{Binding HeroPercent, Converter={x:Static app:Conv.PositiveToVisible}}" />
+                <Border x:Name="Ring" IsHitTestVisible="False" CornerRadius="{StaticResource Lumina.Radius.Surface}" Margin="0" BorderThickness="2" BorderBrush="Transparent" />
             </Grid>
             <TextBlock Text="{Binding HeroSub}" Style="{StaticResource Lumina.Text.Caption}" TextTrimming="CharacterEllipsis" Margin="2,10,2,0" />
         </StackPanel>
@@ -384,8 +437,31 @@
                     <Condition Binding="{Binding (app:FocusMode.Keyboard), RelativeSource={RelativeSource AncestorType=Window}}" Value="True" />
                 </MultiDataTrigger.Conditions>
                 <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
-                <Setter TargetName="VividOverlay" Property="Opacity" Value="1" />
                 <Setter TargetName="PlayGlyph" Property="Opacity" Value="1" />
+                <MultiDataTrigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="HeroArtKbScale" Storyboard.TargetProperty="ScaleX">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1.04" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="HeroArtKbScale" Storyboard.TargetProperty="ScaleY">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1.04" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.EnterActions>
+                <MultiDataTrigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="HeroArtKbScale" Storyboard.TargetProperty="ScaleX">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="HeroArtKbScale" Storyboard.TargetProperty="ScaleY">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.ExitActions>
             </MultiDataTrigger>
             <MultiDataTrigger>
                 <MultiDataTrigger.Conditions>
@@ -393,8 +469,31 @@
                     <Condition Binding="{Binding (app:FocusMode.Keyboard), RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
                 </MultiDataTrigger.Conditions>
                 <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
-                <Setter TargetName="VividOverlay" Property="Opacity" Value="1" />
                 <Setter TargetName="PlayGlyph" Property="Opacity" Value="1" />
+                <MultiDataTrigger.EnterActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="HeroArtHoverScale" Storyboard.TargetProperty="ScaleX">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1.04" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="HeroArtHoverScale" Storyboard.TargetProperty="ScaleY">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1.04" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.EnterActions>
+                <MultiDataTrigger.ExitActions>
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="HeroArtHoverScale" Storyboard.TargetProperty="ScaleX">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetName="HeroArtHoverScale" Storyboard.TargetProperty="ScaleY">
+                                <SplineDoubleKeyFrame KeyTime="0:0:0.6" Value="1" KeySpline="0.16,1,0.3,1" />
+                            </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </MultiDataTrigger.ExitActions>
             </MultiDataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
