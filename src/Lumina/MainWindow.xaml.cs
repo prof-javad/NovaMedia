@@ -5400,8 +5400,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 // Ignore a saved spot that is now off every screen (monitor unplugged).
                 if (r.IntersectsWith(new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop, SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight)))
                 {
-                    WindowStartupLocation = WindowStartupLocation.Manual;
-                    Left = r.X; Top = r.Y; Width = r.Width; Height = r.Height;
+                    Width = r.Width; Height = r.Height;
                     if (p[4] == "1") WindowState = WindowState.Maximized;
                 }
             }
@@ -5424,8 +5423,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var work = new MiniGeometry.Box(tl.X, tl.Y, br.X - tl.X, br.Y - tl.Y);
         MinWidth = Math.Min(MinWidth, work.Width);
         MinHeight = Math.Min(MinHeight, work.Height);
-        var center = WindowStartupLocation == WindowStartupLocation.CenterScreen;
-        var b = Lumina.Windows.WindowFit.Fit(new MiniGeometry.Box(Left, Top, Width, Height), work, center);
+        var b = Lumina.Windows.WindowFit.Fit(new MiniGeometry.Box(Left, Top, Width, Height), work, center: true);
         WindowStartupLocation = WindowStartupLocation.Manual;
         Left = b.Left; Top = b.Top; Width = b.Width; Height = b.Height;
     }

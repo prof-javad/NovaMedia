@@ -301,11 +301,27 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
         window.ResizeMode = _resize;
         window.WindowStyle = _style;
         window.WindowState = WindowState.Normal;
-        // Put the normal bounds back before maximizing, or "restore" would later mean fullscreen-sized.
-        window.Left = _bounds.Left;
-        window.Top = _bounds.Top;
-        window.Width = _bounds.Width;
-        window.Height = _bounds.Height;
+        // Put the normal bounds back centered on the monitor before maximizing, or "restore" would later mean fullscreen-sized.
+        var hwnd = new WindowInteropHelper(window).Handle;
+        var (mx, my, mw, mh) = MonitorWorkArea(hwnd);
+        if (mw > 0 && mh > 0 && HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target)
+        {
+            var tl = target.TransformFromDevice.Transform(new Point(mx, my));
+            var br = target.TransformFromDevice.Transform(new Point(mx + mw, my + mh));
+            var work = new MiniGeometry.Box(tl.X, tl.Y, br.X - tl.X, br.Y - tl.Y);
+            var fit = Lumina.Windows.WindowFit.Fit(new MiniGeometry.Box(_bounds.Left, _bounds.Top, _bounds.Width, _bounds.Height), work, center: true);
+            window.Left = fit.Left;
+            window.Top = fit.Top;
+            window.Width = fit.Width;
+            window.Height = fit.Height;
+        }
+        else
+        {
+            window.Left = _bounds.Left;
+            window.Top = _bounds.Top;
+            window.Width = _bounds.Width;
+            window.Height = _bounds.Height;
+        }
         if (_state == WindowState.Maximized) window.WindowState = WindowState.Maximized;
     }
 }
