@@ -456,20 +456,54 @@ public partial class HeroBillboard : UserControl
         }
     }
 
+    public void ReloadBackdropIfCurrent(string backdropPath)
+    {
+        if (_slides.Count == 0 || _index < 0 || _index >= _slides.Count) return;
+        if (!string.Equals(_slides[_index].BackdropPath, backdropPath, StringComparison.OrdinalIgnoreCase)) return;
+        var activeImg = _usingLayerA ? ImageA : ImageB;
+        activeImg.Source = LoadBackdrop(backdropPath);
+    }
+
     static BitmapImage? LoadBackdrop(string path)
     {
         try
         {
+            var bytes = ReadAllBytesShared(path);
+            if (bytes == null || bytes.Length == 0) return null;
+
+            int srcWidth = 0;
+            try
+            {
+                using var headerMs = new MemoryStream(bytes, writable: false);
+                var decoder = BitmapDecoder.Create(headerMs, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+                if (decoder.Frames.Count > 0) srcWidth = decoder.Frames[0].PixelWidth;
+            }
+            catch (Exception e) when (e is IOException or NotSupportedException) { }
+
             var img = new BitmapImage();
             img.BeginInit();
             img.CacheOption = BitmapCacheOption.OnLoad;
-            img.DecodePixelWidth = 1920;
-            img.UriSource = new Uri(path);
+            // Only downscale images larger than 1920px; never prematurely upscale smaller cached files during decode.
+            if (srcWidth > 1920) img.DecodePixelWidth = 1920;
+            using var ms = new MemoryStream(bytes, writable: false);
+            img.StreamSource = ms;
             img.EndInit();
             img.Freeze();
             return img;
         }
-        catch (Exception e) when (e is IOException or NotSupportedException) { return null; }
+        catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException) { return null; }
+    }
+
+    static byte[]? ReadAllBytesShared(string path)
+    {
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var ms = new MemoryStream((int)Math.Min(fs.Length, int.MaxValue));
+            fs.CopyTo(ms);
+            return ms.ToArray();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
     static BitmapImage? LoadLogo(string path)

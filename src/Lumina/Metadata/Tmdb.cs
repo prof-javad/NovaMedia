@@ -284,14 +284,102 @@ public static class Tmdb
         return hit;
     }
 
-    static async Task Download(string posterPath, string size)
+    static async Task<bool> Download(string posterPath, string size, bool overwrite = false)
     {
         var dest = Db.ArtPath(posterPath);
-        if (File.Exists(dest)) return;
+        if (!overwrite && File.Exists(dest)) return false;
         Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
         var bytes = await Http.GetByteArrayAsync(ImgBase + size + posterPath);
-        await File.WriteAllBytesAsync(dest + ".part", bytes);
-        File.Move(dest + ".part", dest, true);
+        if (bytes.Length == 0) return false;
+        var part = $"{dest}.{Guid.NewGuid():N}.part";
+        try
+        {
+            await File.WriteAllBytesAsync(part, bytes);
+            if (overwrite && File.Exists(dest))
+            {
+                try { File.SetAttributes(dest, FileAttributes.Normal); } catch { }
+            }
+            File.Move(part, dest, true);
+            return true;
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+        {
+            // File may be read-locked briefly by a WPF ImageBrush or antivirus scan; never crash artwork fetch/upgrade.
+            return false;
+        }
+        finally
+        {
+            try { if (File.Exists(part)) File.Delete(part); } catch { }
+        }
+    }
+
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> CheckedBackdropOriginals = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Reads only the image header to detect cached low-res backdrops (e.g. old w780 downloads).</summary>
+    public static bool IsLowResBackdrop(string filePath, int minWidth = 800)
+    {
+        if (CheckedBackdropOriginals.ContainsKey(filePath)) return false;
+        try
+        {
+            using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(fs,
+                System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation,
+                System.Windows.Media.Imaging.BitmapCacheOption.None);
+            return decoder.Frames.Count > 0 && decoder.Frames[0].PixelWidth < minWidth;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Re-downloads a single TMDB backdrop at full original resolution and atomically replaces the cached file.</summary>
+    public static async Task<bool> UpgradeBackdropAsync(string tmdbBackdropPath)
+    {
+        if (string.IsNullOrWhiteSpace(tmdbBackdropPath)) return false;
+        var dest = Db.ArtPath(tmdbBackdropPath);
+        if (File.Exists(dest) && !IsLowResBackdrop(dest)) return false;
+        try
+        {
+            var ok = await Download(tmdbBackdropPath, "original", overwrite: true);
+            if (ok) CheckedBackdropOriginals[dest] = 1;
+            return ok;
+        }
+        catch (Exception e) when (e is HttpRequestException or UnauthorizedAccessException or IOException or TaskCanceledException)
+        {
+            return false;
+        }
+    }
+
+    static async Task DownloadBatchAsync(IReadOnlyList<string> paths, string size, string what, bool overwrite, Action<string> report, int maxParallel = 4)
+    {
+        if (paths.Count == 0) return;
+        using var gate = new SemaphoreSlim(maxParallel);
+        int done = 0;
+        var tasks = new Task[paths.Count];
+        for (int i = 0; i < paths.Count; i++)
+        {
+            var path = paths[i];
+            tasks[i] = RunOneAsync(path);
+        }
+        await Task.WhenAll(tasks);
+
+        async Task RunOneAsync(string path)
+        {
+            await gate.WaitAsync();
+            try
+            {
+                // Run HTTP + file I/O on the thread pool so large downloads keep the UI smooth, then report on the caller's context.
+                var ok = await Task.Run(() => Download(path, size, overwrite));
+                if (ok && overwrite) CheckedBackdropOriginals[Db.ArtPath(path)] = 1;
+            }
+            catch (Exception e) when (e is HttpRequestException or UnauthorizedAccessException or IOException or TaskCanceledException)
+            {
+                // One dead or timed-out asset must never abort the rest of the scan.
+            }
+            finally
+            {
+                gate.Release();
+                report($"{what} {Interlocked.Increment(ref done)}/{paths.Count}");
+            }
+        }
     }
 
     /// <summary>
@@ -381,29 +469,25 @@ public static class Tmdb
                 }
             }
 
+            // Clean up any abandoned .part temp downloads from earlier interrupted runs.
+            if (Directory.Exists(Db.ArtDir))
+                foreach (var stale in Directory.EnumerateFiles(Db.ArtDir, "*.part"))
+                    try { File.Delete(stale); } catch { }
+
             var posters = Db.PosterPaths().Where(p => !File.Exists(Db.ArtPath(p))).ToList();
-            for (int i = 0; i < posters.Count; i++)
+            await DownloadBatchAsync(posters, "w342", "Posters", overwrite: false, report);
+
+            var backdrops = Db.BackdropPaths().Where(p =>
             {
-                report($"Posters {i + 1}/{posters.Count}");
-                try { await Download(posters[i], "w342"); }
-                catch (HttpRequestException) { } // one dead poster must not stop the rest
-            }
-            var backdrops = Db.BackdropPaths().Where(p => !File.Exists(Db.ArtPath(p))).ToList();
-            for (int i = 0; i < backdrops.Count; i++)
-            {
-                report($"Backdrops {i + 1}/{backdrops.Count}");
-                try { await Download(backdrops[i], "w780"); }
-                catch (HttpRequestException) { }
-            }
+                var fp = Db.ArtPath(p);
+                return !File.Exists(fp) || IsLowResBackdrop(fp);
+            }).ToList();
+            await DownloadBatchAsync(backdrops, "original", "Backdrops", overwrite: true, report);
+
             foreach (var (paths, size, what) in new[] { (Db.LogoPaths(), "w500", "Logos"), (Db.StillPaths(), "w300", "Episode pictures"), (Db.CastPhotoPaths(), "w185", "Cast photos") })
             {
                 var missing = paths.Where(p => !File.Exists(Db.ArtPath(p))).ToList();
-                for (int i = 0; i < missing.Count; i++)
-                {
-                    report($"{what} {i + 1}/{missing.Count}");
-                    try { await Download(missing[i], size); }
-                    catch (HttpRequestException) { }
-                }
+                await DownloadBatchAsync(missing, size, what, overwrite: false, report);
             }
             Db.TrimArt(ArtLimitBytes);
             return "";

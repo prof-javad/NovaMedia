@@ -192,7 +192,7 @@
                 <ColumnDefinition Width="150" />
             </Grid.ColumnDefinitions>
             <Border Width="38" Height="56" CornerRadius="6" Background="{DynamicResource Lumina.Brush.Surface}" BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}" Margin="0,0,16,0">
-                <Border CornerRadius="5"><Border.Background><ImageBrush ImageSource="{Binding Poster}" Stretch="UniformToFill" /></Border.Background></Border>
+                <Border CornerRadius="5"><Border.Background><ImageBrush ImageSource="{Binding Poster, Converter={x:Static app:Conv.SharedImage}, ConverterParameter=100}" Stretch="UniformToFill" /></Border.Background></Border>
             </Border>
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Title}" Style="{StaticResource Lumina.Text.Label}" TextTrimming="CharacterEllipsis" />
@@ -224,7 +224,7 @@
                             </TransformGroup>
                         </Border.RenderTransform>
                         <Border.Background>
-                            <ImageBrush ImageSource="{Binding Poster}" Stretch="UniformToFill" />
+                            <ImageBrush ImageSource="{Binding Poster, Converter={x:Static app:Conv.SharedImage}, ConverterParameter=440}" Stretch="UniformToFill" />
                         </Border.Background>
                     </Border>
                     <!-- no artwork yet: show the title in the slot instead of a blank box -->
@@ -360,7 +360,7 @@
     <DataTemplate x:Key="Lumina.GenreTile" DataType="{x:Type lib:GenreTile}">
         <Grid Width="300" Height="140" Background="Transparent">
             <Border CornerRadius="16" Background="{DynamicResource Lumina.Brush.SurfaceRaised}" />
-            <Border CornerRadius="16"><Border.Background><ImageBrush ImageSource="{Binding Backdrop}" Stretch="UniformToFill" /></Border.Background></Border>
+            <Border CornerRadius="16"><Border.Background><ImageBrush ImageSource="{Binding Backdrop, Converter={x:Static app:Conv.SharedImage}, ConverterParameter=640}" Stretch="UniformToFill" /></Border.Background></Border>
             <Border CornerRadius="16" Background="{Binding Overlay}" />
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock Text="{Binding Name}" FontFamily="{StaticResource Lumina.Font.Display}" FontSize="24" FontWeight="Bold" Foreground="White" TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="270" />
@@ -402,7 +402,7 @@
                             </TransformGroup>
                         </Border.RenderTransform>
                         <Border.Background>
-                            <ImageBrush ImageSource="{Binding HeroImage}" Stretch="UniformToFill" AlignmentY="Top" />
+                            <ImageBrush ImageSource="{Binding HeroImage, Converter={x:Static app:Conv.SharedImage}, ConverterParameter=640}" Stretch="UniformToFill" AlignmentY="Top" />
                         </Border.Background>
                     </Border>
                 </Grid>
@@ -506,7 +506,7 @@
                 <Border Background="{DynamicResource Lumina.Brush.SurfaceRaised}" />
                 <TextBlock Text="{Binding EpisodeNumber}" FontFamily="{StaticResource Lumina.Font.Display}" FontSize="34" FontWeight="SemiBold"
                            Foreground="{DynamicResource Lumina.Brush.TextFaint}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                <Border><Border.Background><ImageBrush ImageSource="{Binding Still}" Stretch="UniformToFill" /></Border.Background></Border>
+                <Border><Border.Background><ImageBrush ImageSource="{Binding Still, Converter={x:Static app:Conv.SharedImage}, ConverterParameter=440}" Stretch="UniformToFill" /></Border.Background></Border>
                 <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Width="12" Height="12" CornerRadius="6" Background="#99000000"
                         Visibility="{Binding IsFresh, Converter={x:Static app:Conv.BoolToVisible}}" ToolTip="Not started">
                     <Ellipse Width="6" Height="6" Fill="#F1F2F5" />

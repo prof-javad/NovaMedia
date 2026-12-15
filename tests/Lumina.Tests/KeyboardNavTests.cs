@@ -979,6 +979,46 @@ public class KeyboardNavTests : IDisposable
         });
     }
 
+    [Fact]
+    public void LowResBackdropUpgradesOnceWithoutFileLockAndSecondCheckSkips()
+    {
+        RunSta(() =>
+        {
+            static void SavePng(string path, int w, int h)
+            {
+                var bmp = System.Windows.Media.Imaging.BitmapSource.Create(w, h, 96, 96,
+                    System.Windows.Media.PixelFormats.Bgra32, null, new byte[w * h * 4], w * 4);
+                var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                using var fs = File.Create(path);
+                enc.Save(fs);
+            }
+
+            var fp780 = Path.Combine(_dir, "bd780.png");
+            var fp1000 = Path.Combine(_dir, "bd1000.png");
+            var fp1920 = Path.Combine(_dir, "bd1920.png");
+            SavePng(fp780, 780, 439);
+            SavePng(fp1000, 1000, 562);
+            SavePng(fp1920, 1920, 1080);
+
+            Assert.True(Tmdb.IsLowResBackdrop(fp780));
+            Assert.False(Tmdb.IsLowResBackdrop(fp1000));
+            Assert.False(Tmdb.IsLowResBackdrop(fp1920));
+
+            // Loading via Conv.SharedImage keeps ZERO OS file lock so replacing the file with 1920px HD succeeds immediately.
+            var loaded = Assert.IsType<System.Windows.Media.Imaging.BitmapImage>(
+                Conv.SharedImage.Convert(fp780, typeof(System.Windows.Media.ImageSource), "640", System.Globalization.CultureInfo.InvariantCulture));
+            Assert.Equal(640, loaded.PixelWidth);
+
+            var replacement = Path.Combine(_dir, "bd_new.png");
+            SavePng(replacement, 1920, 1080);
+            File.Move(replacement, fp780, overwrite: true);
+
+            Assert.False(Tmdb.IsLowResBackdrop(fp780));
+        });
+    }
+
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
     [System.Runtime.InteropServices.DllImport("user32.dll")]

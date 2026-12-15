@@ -2193,11 +2193,39 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 slides.Add(new BillboardSlide(e, e.Backdrop!, logo, ratings.Imdb, e.IsShow ? next.EpRuntime ?? detail?.Runtime : detail?.Runtime, genres, e.Overview, playText));
             }
             Billboard.SetSlides(slides);
+            if (AppSettings.Bool("privacy.fetchArtwork") && !string.IsNullOrEmpty(Config.TmdbKey))
+                _ = UpgradeBillboardBackdropsAsync(chosen);
         }
 
         bool hasHero = Billboard.Visibility == Visibility.Visible;
         HomePage.Margin = hasHero ? new Thickness(0) : new Thickness(0, 64, 0, 0);
         HomeBody.Margin = hasHero ? new Thickness(36, 14, 36, 48) : new Thickness(36, 18, 36, 48);
+    }
+
+    readonly HashSet<string> _upgradedBackdrops = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Silently upgrades any old low-res (w780) billboard backdrop to full original HD in the background.</summary>
+    async Task UpgradeBillboardBackdropsAsync(List<LibraryEntry> chosen)
+    {
+        try
+        {
+            var tmdbDir = Path.GetFullPath(Db.ArtDir);
+            foreach (var e in chosen)
+            {
+                if (e.Backdrop is not { } fp || !File.Exists(fp) || !_upgradedBackdrops.Add(fp)) continue;
+                var full = Path.GetFullPath(fp);
+                // Skip user-provided custom backdrops outside TMDB cache.
+                if (!full.StartsWith(tmdbDir, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!Tmdb.IsLowResBackdrop(full)) continue;
+                var rel = "/" + Path.GetRelativePath(tmdbDir, full).Replace('\\', '/');
+                if (await Tmdb.UpgradeBackdropAsync(rel))
+                    _ = Dispatcher.BeginInvoke(() => Billboard.ReloadBackdropIfCurrent(fp));
+            }
+        }
+        catch (Exception ex)
+        {
+            Lumina.Diagnostics.Log.Error("Billboard backdrop upgrade failed", ex);
+        }
     }
 
     internal static double ParseScale(string? raw)
