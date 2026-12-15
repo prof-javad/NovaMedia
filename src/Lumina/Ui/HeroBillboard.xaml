@@ -113,25 +113,25 @@
     <Grid x:Name="StageGrid" Background="Transparent" ClipToBounds="True">
         <!-- Isolate dual backdrop layers in their own ZIndex=0 container so crossfade ZIndex swaps never cover the scrims, text, or buttons. -->
         <Grid x:Name="BackdropHost" Panel.ZIndex="0" IsHitTestVisible="False">
-            <Grid x:Name="LayerA" RenderTransformOrigin="0.70,0.40" Opacity="0">
+            <Grid x:Name="LayerA" RenderTransformOrigin="0.70,0.20" Opacity="0">
                 <Grid.RenderTransform>
                     <TransformGroup>
                         <ScaleTransform x:Name="ScaleA" ScaleX="1.04" ScaleY="1.04" />
                         <TranslateTransform x:Name="PanA" X="0" Y="0" />
                     </TransformGroup>
                 </Grid.RenderTransform>
-                <Image x:Name="ImageA" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                <Image x:Name="ImageA" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Top"
                        RenderOptions.BitmapScalingMode="HighQuality" />
             </Grid>
 
-            <Grid x:Name="LayerB" RenderTransformOrigin="0.70,0.40" Opacity="0">
+            <Grid x:Name="LayerB" RenderTransformOrigin="0.70,0.20" Opacity="0">
                 <Grid.RenderTransform>
                     <TransformGroup>
                         <ScaleTransform x:Name="ScaleB" ScaleX="1.04" ScaleY="1.04" />
                         <TranslateTransform x:Name="PanB" X="0" Y="0" />
                     </TransformGroup>
                 </Grid.RenderTransform>
-                <Image x:Name="ImageB" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                <Image x:Name="ImageB" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Top"
                        RenderOptions.BitmapScalingMode="HighQuality" />
             </Grid>
         </Grid>
