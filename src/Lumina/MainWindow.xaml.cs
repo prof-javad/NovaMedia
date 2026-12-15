@@ -2413,9 +2413,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         UpdateDetailActions(en, sel);
 
-        DFile.Text = Path.GetFileName(sel.Path);
-        DSpecs.Text = FileProbe.Cached(sel.Path) is { } known ? string.Join("   ", DetailsText.SpecParts(known)) : "";
-        if (DSpecs.Text.Length == 0) _ = ProbeForDetails(sel, en, detail);
+        var knownSpec = FileProbe.Cached(sel.Path);
+        FillSpecs(knownSpec);
+        if (knownSpec == null) _ = ProbeForDetails(sel, en, detail);
     }
 
     /// <summary>
@@ -2487,6 +2487,36 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         DExtrasBlock.Visibility = Visibility.Visible;
     }
 
+    void FillSpecs(FileSpec? spec)
+    {
+        DSpecsRow.Children.Clear();
+        IReadOnlyList<string> parts = spec != null ? DetailsText.SpecParts(spec) : Array.Empty<string>();
+        DSpecsDivider.Visibility = parts.Count > 0 && DScores.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var part in parts)
+        {
+            var chip = new Border
+            {
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(9, 3, 9, 3),
+                Margin = new Thickness(0, 0, 8, 4),
+                BorderThickness = new Thickness(1),
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x99, 0x00, 0x00, 0x00)),
+                BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)),
+                Child = new TextBlock
+                {
+                    Text = part,
+                    FontFamily = (System.Windows.Media.FontFamily)FindResource("Lumina.Font.Text"),
+                    FontSize = 11.5,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0xEC, 0xF4, 0xF6, 0xFA)),
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+            };
+            DSpecsRow.Children.Add(chip);
+        }
+    }
+
     CancellationTokenSource? _probeCts;
 
     /// <summary>Reads the file's codec and size in the background and fills the footer, unless the user has moved on.</summary>
@@ -2496,7 +2526,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var cts = _probeCts = new CancellationTokenSource();
         var spec = await FileProbe.GetAsync(sel.Path, cts.Token);
         if (spec == null || cts.IsCancellationRequested || _selEp?.Id != sel.Id || _entry != en) return;
-        DSpecs.Text = string.Join("   ", DetailsText.SpecParts(spec));
+        FillSpecs(spec);
         FillMeta(en, detail, sel, spec);
     }
 
