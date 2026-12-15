@@ -9,94 +9,94 @@ The aperture logo is a fixed asset and does not change with the accent; the acce
 
 ## Dark
 
-Tightest pair: (base), faint text on bg: 5.11:1 against a target of 4.5:1.
+Tightest pair: (base), faint text on bg: 5.60:1 against a target of 4.5:1.
 
 | Accent | Pair | Ratio | Target | Result |
 |---|---|---:|---:|---|
-| (base) | text on bg | 16.73 | 4.5 | pass |
-| (base) | muted text on bg | 7.50 | 4.5 | pass |
-| (base) | text on sidebar | 16.14 | 4.5 | pass |
-| (base) | muted text on sidebar | 7.23 | 4.5 | pass |
-| (base) | text on surface | 15.44 | 4.5 | pass |
-| (base) | muted text on surface | 6.92 | 4.5 | pass |
-| (base) | text on surface-raised | 14.03 | 4.5 | pass |
-| (base) | muted text on surface-raised | 6.29 | 4.5 | pass |
-| (base) | faint text on bg | 5.11 | 4.5 | pass |
-| (base) | input border on bg | 4.02 | 3.0 | pass |
-| (base) | danger text on surface | 7.10 | 4.5 | pass |
-| (base) | primary button text | 17.36 | 4.5 | pass |
-| Mint | accent text/icon on bg | 12.07 | 4.5 | pass |
-| Mint | progress and selection ring on bg | 12.07 | 3.0 | pass |
-| Mint | accent text/icon on surface | 11.13 | 4.5 | pass |
-| Mint | progress and selection ring on surface | 11.13 | 3.0 | pass |
-| Mint | accent text/icon on surface-raised | 10.12 | 4.5 | pass |
-| Mint | progress and selection ring on surface-raised | 10.12 | 3.0 | pass |
+| (base) | text on bg | 15.99 | 4.5 | pass |
+| (base) | muted text on bg | 8.37 | 4.5 | pass |
+| (base) | text on sidebar | 15.09 | 4.5 | pass |
+| (base) | muted text on sidebar | 7.89 | 4.5 | pass |
+| (base) | text on surface | 14.29 | 4.5 | pass |
+| (base) | muted text on surface | 7.47 | 4.5 | pass |
+| (base) | text on surface-raised | 12.73 | 4.5 | pass |
+| (base) | muted text on surface-raised | 6.66 | 4.5 | pass |
+| (base) | faint text on bg | 5.60 | 4.5 | pass |
+| (base) | input border on bg | 4.24 | 3.0 | pass |
+| (base) | danger text on surface | 6.63 | 4.5 | pass |
+| (base) | primary button text | 16.55 | 4.5 | pass |
+| Mint | accent text/icon on bg | 11.33 | 4.5 | pass |
+| Mint | progress and selection ring on bg | 11.33 | 3.0 | pass |
+| Mint | accent text/icon on surface | 10.12 | 4.5 | pass |
+| Mint | progress and selection ring on surface | 10.12 | 3.0 | pass |
+| Mint | accent text/icon on surface-raised | 9.02 | 4.5 | pass |
+| Mint | progress and selection ring on surface-raised | 9.02 | 3.0 | pass |
 | Mint | text on accent fill | 11.90 | 4.5 | pass |
-| Mint | accent glyph on its tint | 6.17 | 3.0 | pass |
-| Sky | accent text/icon on bg | 9.20 | 4.5 | pass |
-| Sky | progress and selection ring on bg | 9.20 | 3.0 | pass |
-| Sky | accent text/icon on surface | 8.49 | 4.5 | pass |
-| Sky | progress and selection ring on surface | 8.49 | 3.0 | pass |
-| Sky | accent text/icon on surface-raised | 7.71 | 4.5 | pass |
-| Sky | progress and selection ring on surface-raised | 7.71 | 3.0 | pass |
+| Mint | accent glyph on its tint | 5.77 | 3.0 | pass |
+| Sky | accent text/icon on bg | 8.64 | 4.5 | pass |
+| Sky | progress and selection ring on bg | 8.64 | 3.0 | pass |
+| Sky | accent text/icon on surface | 7.72 | 4.5 | pass |
+| Sky | progress and selection ring on surface | 7.72 | 3.0 | pass |
+| Sky | accent text/icon on surface-raised | 6.88 | 4.5 | pass |
+| Sky | progress and selection ring on surface-raised | 6.88 | 3.0 | pass |
 | Sky | text on accent fill | 9.07 | 4.5 | pass |
-| Sky | accent glyph on its tint | 5.61 | 3.0 | pass |
-| Amber | accent text/icon on bg | 10.96 | 4.5 | pass |
-| Amber | progress and selection ring on bg | 10.96 | 3.0 | pass |
-| Amber | accent text/icon on surface | 10.11 | 4.5 | pass |
-| Amber | progress and selection ring on surface | 10.11 | 3.0 | pass |
-| Amber | accent text/icon on surface-raised | 9.19 | 4.5 | pass |
-| Amber | progress and selection ring on surface-raised | 9.19 | 3.0 | pass |
+| Sky | accent glyph on its tint | 5.11 | 3.0 | pass |
+| Amber | accent text/icon on bg | 10.29 | 4.5 | pass |
+| Amber | progress and selection ring on bg | 10.29 | 3.0 | pass |
+| Amber | accent text/icon on surface | 9.19 | 4.5 | pass |
+| Amber | progress and selection ring on surface | 9.19 | 3.0 | pass |
+| Amber | accent text/icon on surface-raised | 8.19 | 4.5 | pass |
+| Amber | progress and selection ring on surface-raised | 8.19 | 3.0 | pass |
 | Amber | text on accent fill | 10.80 | 4.5 | pass |
-| Amber | accent glyph on its tint | 6.30 | 3.0 | pass |
-| Orange | accent text/icon on bg | 7.91 | 4.5 | pass |
-| Orange | progress and selection ring on bg | 7.91 | 3.0 | pass |
-| Orange | accent text/icon on surface | 7.30 | 4.5 | pass |
-| Orange | progress and selection ring on surface | 7.30 | 3.0 | pass |
-| Orange | accent text/icon on surface-raised | 6.63 | 4.5 | pass |
-| Orange | progress and selection ring on surface-raised | 6.63 | 3.0 | pass |
+| Amber | accent glyph on its tint | 5.76 | 3.0 | pass |
+| Orange | accent text/icon on bg | 7.43 | 4.5 | pass |
+| Orange | progress and selection ring on bg | 7.43 | 3.0 | pass |
+| Orange | accent text/icon on surface | 6.63 | 4.5 | pass |
+| Orange | progress and selection ring on surface | 6.63 | 3.0 | pass |
+| Orange | accent text/icon on surface-raised | 5.91 | 4.5 | pass |
+| Orange | progress and selection ring on surface-raised | 5.91 | 3.0 | pass |
 | Orange | text on accent fill | 7.80 | 4.5 | pass |
-| Orange | accent glyph on its tint | 5.12 | 3.0 | pass |
-| Coral | accent text/icon on bg | 8.48 | 4.5 | pass |
-| Coral | progress and selection ring on bg | 8.48 | 3.0 | pass |
-| Coral | accent text/icon on surface | 7.83 | 4.5 | pass |
-| Coral | progress and selection ring on surface | 7.83 | 3.0 | pass |
-| Coral | accent text/icon on surface-raised | 7.12 | 4.5 | pass |
-| Coral | progress and selection ring on surface-raised | 7.12 | 3.0 | pass |
+| Orange | accent glyph on its tint | 4.76 | 3.0 | pass |
+| Coral | accent text/icon on bg | 7.97 | 4.5 | pass |
+| Coral | progress and selection ring on bg | 7.97 | 3.0 | pass |
+| Coral | accent text/icon on surface | 7.12 | 4.5 | pass |
+| Coral | progress and selection ring on surface | 7.12 | 3.0 | pass |
+| Coral | accent text/icon on surface-raised | 6.34 | 4.5 | pass |
+| Coral | progress and selection ring on surface-raised | 6.34 | 3.0 | pass |
 | Coral | text on accent fill | 8.36 | 4.5 | pass |
-| Coral | accent glyph on its tint | 5.36 | 3.0 | pass |
-| Pink | accent text/icon on bg | 8.03 | 4.5 | pass |
-| Pink | progress and selection ring on bg | 8.03 | 3.0 | pass |
-| Pink | accent text/icon on surface | 7.41 | 4.5 | pass |
-| Pink | progress and selection ring on surface | 7.41 | 3.0 | pass |
-| Pink | accent text/icon on surface-raised | 6.74 | 4.5 | pass |
-| Pink | progress and selection ring on surface-raised | 6.74 | 3.0 | pass |
+| Coral | accent glyph on its tint | 4.92 | 3.0 | pass |
+| Pink | accent text/icon on bg | 7.54 | 4.5 | pass |
+| Pink | progress and selection ring on bg | 7.54 | 3.0 | pass |
+| Pink | accent text/icon on surface | 6.74 | 4.5 | pass |
+| Pink | progress and selection ring on surface | 6.74 | 3.0 | pass |
+| Pink | accent text/icon on surface-raised | 6.01 | 4.5 | pass |
+| Pink | progress and selection ring on surface-raised | 6.01 | 3.0 | pass |
 | Pink | text on accent fill | 7.92 | 4.5 | pass |
-| Pink | accent glyph on its tint | 5.19 | 3.0 | pass |
-| Lime | accent text/icon on bg | 13.42 | 4.5 | pass |
-| Lime | progress and selection ring on bg | 13.42 | 3.0 | pass |
-| Lime | accent text/icon on surface | 12.38 | 4.5 | pass |
-| Lime | progress and selection ring on surface | 12.38 | 3.0 | pass |
-| Lime | accent text/icon on surface-raised | 11.26 | 4.5 | pass |
-| Lime | progress and selection ring on surface-raised | 11.26 | 3.0 | pass |
+| Pink | accent glyph on its tint | 4.77 | 3.0 | pass |
+| Lime | accent text/icon on bg | 12.60 | 4.5 | pass |
+| Lime | progress and selection ring on bg | 12.60 | 3.0 | pass |
+| Lime | accent text/icon on surface | 11.26 | 4.5 | pass |
+| Lime | progress and selection ring on surface | 11.26 | 3.0 | pass |
+| Lime | accent text/icon on surface-raised | 10.03 | 4.5 | pass |
+| Lime | progress and selection ring on surface-raised | 10.03 | 3.0 | pass |
 | Lime | text on accent fill | 13.23 | 4.5 | pass |
-| Lime | accent glyph on its tint | 7.10 | 3.0 | pass |
-| Lilac | accent text/icon on bg | 8.16 | 4.5 | pass |
-| Lilac | progress and selection ring on bg | 8.16 | 3.0 | pass |
-| Lilac | accent text/icon on surface | 7.53 | 4.5 | pass |
-| Lilac | progress and selection ring on surface | 7.53 | 3.0 | pass |
-| Lilac | accent text/icon on surface-raised | 6.85 | 4.5 | pass |
-| Lilac | progress and selection ring on surface-raised | 6.85 | 3.0 | pass |
+| Lime | accent glyph on its tint | 6.48 | 3.0 | pass |
+| Lilac | accent text/icon on bg | 7.66 | 4.5 | pass |
+| Lilac | progress and selection ring on bg | 7.66 | 3.0 | pass |
+| Lilac | accent text/icon on surface | 6.85 | 4.5 | pass |
+| Lilac | progress and selection ring on surface | 6.85 | 3.0 | pass |
+| Lilac | accent text/icon on surface-raised | 6.10 | 4.5 | pass |
+| Lilac | progress and selection ring on surface-raised | 6.10 | 3.0 | pass |
 | Lilac | text on accent fill | 8.05 | 4.5 | pass |
-| Lilac | accent glyph on its tint | 5.20 | 3.0 | pass |
-| Neutral | accent text/icon on bg | 14.40 | 4.5 | pass |
-| Neutral | progress and selection ring on bg | 14.40 | 3.0 | pass |
-| Neutral | accent text/icon on surface | 13.29 | 4.5 | pass |
-| Neutral | progress and selection ring on surface | 13.29 | 3.0 | pass |
-| Neutral | accent text/icon on surface-raised | 12.08 | 4.5 | pass |
-| Neutral | progress and selection ring on surface-raised | 12.08 | 3.0 | pass |
+| Lilac | accent glyph on its tint | 4.74 | 3.0 | pass |
+| Neutral | accent text/icon on bg | 13.52 | 4.5 | pass |
+| Neutral | progress and selection ring on bg | 13.52 | 3.0 | pass |
+| Neutral | accent text/icon on surface | 12.08 | 4.5 | pass |
+| Neutral | progress and selection ring on surface | 12.08 | 3.0 | pass |
+| Neutral | accent text/icon on surface-raised | 10.77 | 4.5 | pass |
+| Neutral | progress and selection ring on surface-raised | 10.77 | 3.0 | pass |
 | Neutral | text on accent fill | 14.20 | 4.5 | pass |
-| Neutral | accent glyph on its tint | 7.34 | 3.0 | pass |
+| Neutral | accent glyph on its tint | 6.68 | 3.0 | pass |
 
 ## Light
 
