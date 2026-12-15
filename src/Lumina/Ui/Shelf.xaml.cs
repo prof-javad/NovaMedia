@@ -61,8 +61,11 @@ public partial class Shelf : UserControl
 
     void OnClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(List, d) is ListBoxItem { DataContext: { } item })
+        if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(List, d) is ListBoxItem { DataContext: { } item } lbi)
+        {
+            lbi.IsSelected = true;
             Invoke(item);
+        }
     }
 
     void OnKey(object sender, KeyEventArgs e)

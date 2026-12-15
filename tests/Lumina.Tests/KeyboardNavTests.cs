@@ -108,18 +108,33 @@ public class KeyboardNavTests : IDisposable
         try { Application.ResourceAssembly = typeof(MainWindow).Assembly; } catch { }
     }
 
-    [Fact]
-    public void StartupFocusAndDpadNavigationWorkWithoutMouseOrTab()
+    static readonly Lazy<Dispatcher> StaDispatcher = new(() =>
+    {
+        Dispatcher? d = null;
+        using var ready = new ManualResetEventSlim();
+        var t = new Thread(() =>
+        {
+            d = Dispatcher.CurrentDispatcher;
+            ready.Set();
+            Dispatcher.Run();
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.IsBackground = true;
+        t.Start();
+        ready.Wait();
+        return d!;
+    });
+
+    static void RunSta(Action body)
     {
         Exception? err = null;
-        var report = new List<string>();
-        var t = new Thread(() =>
+        StaDispatcher.Value.Invoke(() =>
         {
             try
             {
                 if (Application.Current == null)
                 {
-                    var app = new Application();
+                    var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                     app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary { Theme = Wpf.Ui.Appearance.ApplicationTheme.Dark });
                     app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ControlsDictionary());
                     app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Tokens.xaml") });
@@ -128,6 +143,21 @@ public class KeyboardNavTests : IDisposable
                     app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Controls.xaml") });
                     app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Templates.xaml") });
                 }
+                body();
+            }
+            catch (Exception ex) { err = ex; }
+        });
+        if (err != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(err).Throw();
+    }
+
+    [Fact]
+    public void StartupFocusAndDpadNavigationWorkWithoutMouseOrTab()
+    {
+        var report = new List<string>();
+        try
+        {
+            RunSta(() =>
+            {
 
                 var win = new MainWindow();
                 win.Show();
@@ -385,13 +415,9 @@ public class KeyboardNavTests : IDisposable
                 welcome.Close();
 
                 win.Close();
-            }
-            catch (Exception ex) { err = ex; }
-        });
-        t.SetApartmentState(ApartmentState.STA);
-        t.Start();
-        t.Join();
-        if (err != null) throw new Exception(string.Join(" | ", report), err);
+            });
+        }
+        catch (Exception ex) { throw new Exception(string.Join(" | ", report), ex); }
     }
 
     [Fact]
@@ -402,22 +428,8 @@ public class KeyboardNavTests : IDisposable
             File.WriteAllBytes(Path.Combine(mediaDir, $"Extra Film {i:00} (2024).mkv"), new byte[32]);
         Scanner.ScanAll();
 
-        Exception? err = null;
-        var t = new Thread(() =>
+        RunSta(() =>
         {
-            try
-            {
-                if (Application.Current == null)
-                {
-                    var app = new Application();
-                    app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary { Theme = Wpf.Ui.Appearance.ApplicationTheme.Dark });
-                    app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ControlsDictionary());
-                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Tokens.xaml") });
-                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/BrandMark.xaml") });
-                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/RatingLogos.xaml") });
-                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Controls.xaml") });
-                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Templates.xaml") });
-                }
 
                 var win = new MainWindow();
                 win.Width = 1000;
@@ -460,34 +472,14 @@ public class KeyboardNavTests : IDisposable
 
                 Assert.Equal(0, sv.HorizontalOffset);
                 win.Close();
-            }
-            catch (Exception ex) { err = ex; }
         });
-        t.SetApartmentState(ApartmentState.STA);
-        t.Start();
-        t.Join();
-        if (err != null) throw err;
     }
 
     [Fact]
     public void HamburgerMenuKeyboardNavigationWorksEndToEnd()
     {
-        Exception? err = null;
-        var t = new Thread(() =>
+        RunSta(() =>
         {
-            try
-            {
-                if (Application.Current == null)
-                {
-                    var app = new Application();
-                    app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary { Theme = Wpf.Ui.Appearance.ApplicationTheme.Dark });
-                    app.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ControlsDictionary());
-                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Tokens.xaml") });
-                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/BrandMark.xaml") });
-                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/RatingLogos.xaml") });
-                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Controls.xaml") });
-                    app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/NovaMedia;component/Theme/Templates.xaml") });
-                }
 
                 var win = new MainWindow();
                 win.Show();
@@ -564,13 +556,78 @@ public class KeyboardNavTests : IDisposable
                 Assert.Same(menuBtn, Keyboard.FocusedElement);
 
                 win.Close();
-            }
-            catch (Exception ex) { err = ex; }
         });
-        t.SetApartmentState(ApartmentState.STA);
-        t.Start();
-        t.Join();
-        if (err != null) throw err;
+    }
+
+    [Fact]
+    public void ReturningFromHomeGenreRestoresScrollAndSelectedTile()
+    {
+        var mediaDir = Path.Combine(_dir, "media");
+        var genres = new[] { "Action", "Comedy", "Drama", "Sci-Fi", "Thriller" };
+        for (int i = 0; i < genres.Length; i++)
+            File.WriteAllBytes(Path.Combine(mediaDir, $"Genre Film {i + 1} (2024).mkv"), new byte[32]);
+        Scanner.ScanAll();
+        for (int i = 0; i < genres.Length; i++)
+        {
+            var title = $"Genre Film {i + 1}";
+            Db.SetMatch("movie", title, 2024, new Meta("movie", 5000 + i, title, "", null, null, 7.5, 2024));
+            Db.SetDetail("movie", 5000 + i, Detail.Empty with { Genres = new[] { genres[i] } });
+        }
+
+        RunSta(() =>
+        {
+
+                var win = new MainWindow();
+                win.Width = 1100;
+                win.Height = 620;
+                win.Show();
+                Pump(800);
+
+                var homePage = Assert.IsType<ScrollViewer>(win.FindName("HomePage"));
+                var libPage = Assert.IsType<ScrollViewer>(win.FindName("LibraryPage"));
+                var genreShelf = Assert.IsType<Shelf>(win.FindName("ShelfFilmGenres"));
+                var genreList = Assert.IsType<ListBox>(genreShelf.FindName("List"));
+                Assert.Equal(Visibility.Visible, genreShelf.Visibility);
+
+                // Focus the 3rd genre card (index 2) and scroll Home down to it.
+                genreShelf.BringIntoView();
+                homePage.UpdateLayout();
+                var lbi = Assert.IsType<ListBoxItem>(genreList.ItemContainerGenerator.ContainerFromIndex(2));
+                lbi.IsSelected = true;
+                lbi.Focus();
+                Pump(100);
+                var savedOffset = homePage.VerticalOffset;
+                Assert.True(savedOffset > 10, $"Expected HomePage to be scrolled down, got {savedOffset}");
+
+                // Press Enter to open the genre page.
+                Press(win, Key.Enter);
+                Pump(250);
+                Assert.Equal(Visibility.Visible, libPage.Visibility);
+                Assert.Equal(Visibility.Collapsed, homePage.Visibility);
+
+                // Press Escape to go back to Home.
+                Press(win, Key.Escape);
+                Pump(300);
+
+                Assert.Equal(Visibility.Visible, homePage.Visibility);
+                Assert.True(Math.Abs(homePage.VerticalOffset - savedOffset) < 2.0, $"Expected scroll ~{savedOffset}, got {homePage.VerticalOffset}");
+                Assert.Same(lbi, Keyboard.FocusedElement);
+                Assert.Equal(2, genreList.SelectedIndex);
+                Assert.True(FocusMode.GetKeyboard(win));
+
+                // Open the same genre again and test BrowserBack (air-mouse Back).
+                Press(win, Key.Enter);
+                Pump(250);
+                Assert.Equal(Visibility.Visible, libPage.Visibility);
+                Press(win, Key.BrowserBack);
+                Pump(300);
+
+                Assert.Equal(Visibility.Visible, homePage.Visibility);
+                Assert.True(Math.Abs(homePage.VerticalOffset - savedOffset) < 2.0, $"Expected scroll ~{savedOffset} after BrowserBack, got {homePage.VerticalOffset}");
+                Assert.Same(lbi, Keyboard.FocusedElement);
+
+                win.Close();
+        });
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]

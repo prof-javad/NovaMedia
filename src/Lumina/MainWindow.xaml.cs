@@ -776,13 +776,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         foreach (var s in new[] { ShelfFavourites, ShelfRecent, ShelfUnwatched, ShelfTopRated, ShelfMovies, ShelfShows })
         {
             s.CardTemplate = poster;
-            s.ItemInvoked += OpenEntry;
+            s.ItemInvoked += item => { SaveHomePosition(s); OpenEntry(item); };
         }
         ShelfFavourites.SeeAllClicked += () => Navigate("favourites");
         ShelfTopRated.SeeAllClicked += () => Navigate("toprated");
-        ShelfFilmGenres.ItemInvoked += t => { if (t is GenreTile g) OpenGenre(g); };
-        ShelfShowGenres.ItemInvoked += t => { if (t is GenreTile g) OpenGenre(g); };
-        ShelfCollections.ItemInvoked += t => { if (t is GenreTile g) OpenCollection(g.CollectionId); };
+        ShelfFilmGenres.ItemInvoked += t => { if (t is GenreTile g) { SaveHomePosition(ShelfFilmGenres); OpenGenre(g); } };
+        ShelfShowGenres.ItemInvoked += t => { if (t is GenreTile g) { SaveHomePosition(ShelfShowGenres); OpenGenre(g); } };
+        ShelfCollections.ItemInvoked += t => { if (t is GenreTile g) { SaveHomePosition(ShelfCollections); OpenCollection(g.CollectionId); } };
         ShelfRecent.SeeAllClicked += () => Navigate("movies");
         ShelfUnwatched.SeeAllClicked += () => Navigate("unwatched");
         ShelfMovies.SeeAllClicked += () => Navigate("movies");
@@ -899,6 +899,61 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         TopBarBg.BeginAnimation(OpacityProperty, anim);
     }
 
+    double? _homeReturnScroll;
+    ListBox? _homeReturnList;
+    int _homeReturnIndex = -1;
+    FrameworkElement? _homeReturnControl;
+    bool _restoreHome;
+
+    void SaveHomePosition(Shelf? sourceShelf = null)
+    {
+        if (_page != Page.Home) return;
+        _homeReturnScroll = HomePage.VerticalOffset;
+        _homeReturnControl = null;
+        if (sourceShelf != null)
+        {
+            _homeReturnList = sourceShelf.List;
+            _homeReturnIndex = sourceShelf.List.SelectedIndex;
+            if (_homeReturnIndex < 0 && Keyboard.FocusedElement is DependencyObject d && FindAncestor<ListBoxItem>(d) is { } lbi && sourceShelf.List.IsAncestorOf(lbi))
+                _homeReturnIndex = sourceShelf.List.ItemContainerGenerator.IndexFromContainer(lbi);
+            return;
+        }
+        if (Keyboard.FocusedElement is DependencyObject focused && HomePage.IsAncestorOf(focused))
+        {
+            if (FindAncestor<ListBox>(focused) is { } lb && FindAncestor<ListBoxItem>(focused) is { } lbi)
+            {
+                _homeReturnList = lb;
+                _homeReturnIndex = lb.ItemContainerGenerator.IndexFromContainer(lbi);
+                return;
+            }
+            if (focused is FrameworkElement fe)
+            {
+                _homeReturnList = null;
+                _homeReturnIndex = -1;
+                _homeReturnControl = fe;
+                return;
+            }
+        }
+        _homeReturnList = null;
+        _homeReturnIndex = -1;
+    }
+
+    void ClearHomePosition()
+    {
+        _homeReturnScroll = null;
+        _homeReturnList = null;
+        _homeReturnIndex = -1;
+        _homeReturnControl = null;
+        _restoreHome = false;
+    }
+
+    void ReturnToHome()
+    {
+        SetNav("home");
+        _restoreHome = _homeReturnScroll.HasValue;
+        ShowPage(Page.Home);
+    }
+
     void ShowPage(Page p, bool animate = true)
     {
         _page = p;
@@ -914,6 +969,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         };
         foreach (var el in AllPages)
             el.Visibility = el == target ? Visibility.Visible : Visibility.Collapsed;
+        if (p == Page.Home && _restoreHome && _homeReturnScroll is { } y)
+        {
+            HomePage.UpdateLayout();
+            HomePage.ScrollToVerticalOffset(y);
+            SetTopBarSolid(HomePage.VerticalOffset > 4);
+        }
         if (animate) Fade(target);
         if (Stage.Visibility != Visibility.Visible) FocusFirstInPage();
     }
@@ -952,6 +1013,54 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         switch (_page)
         {
             case Page.Home:
+                if (_restoreHome)
+                {
+                    var y = _homeReturnScroll;
+                    var retList = _homeReturnList;
+                    var retIdx = _homeReturnIndex;
+                    var retCtrl = _homeReturnControl;
+                    ClearHomePosition();
+                    if (y is { } offset)
+                    {
+                        HomePage.UpdateLayout();
+                        HomePage.ScrollToVerticalOffset(offset);
+                        SetTopBarSolid(HomePage.VerticalOffset > 4);
+                    }
+                    if (retList is { IsVisible: true } && retIdx >= 0 && retIdx < retList.Items.Count)
+                    {
+                        retList.SelectedIndex = retIdx;
+                        if (retList.ItemContainerGenerator.ContainerFromIndex(retIdx) is not ListBoxItem retLbi)
+                        {
+                            retList.ApplyTemplate();
+                            retList.UpdateLayout();
+                            if (retList.ItemContainerGenerator.ContainerFromIndex(retIdx) is ListBoxItem built) retLbi = built;
+                            else retLbi = null!;
+                        }
+                        if (retLbi != null)
+                        {
+                            static void SuppressBring(object? _, RequestBringIntoViewEventArgs ev) => ev.Handled = true;
+                            retLbi.RequestBringIntoView += SuppressBring;
+                            bool ok;
+                            try { ok = retLbi.Focus() || Keyboard.Focus(retLbi) == retLbi; }
+                            finally { retLbi.RequestBringIntoView -= SuppressBring; }
+                            if (y is { } offset2)
+                            {
+                                HomePage.ScrollToVerticalOffset(offset2);
+                                SetTopBarSolid(HomePage.VerticalOffset > 4);
+                            }
+                            if (ok) return true;
+                        }
+                    }
+                    if (retCtrl is { IsVisible: true, IsEnabled: true } && retCtrl.Focus())
+                    {
+                        if (y is { } offset2)
+                        {
+                            HomePage.ScrollToVerticalOffset(offset2);
+                            SetTopBarSolid(HomePage.VerticalOffset > 4);
+                        }
+                        return true;
+                    }
+                }
                 if (HomeRows.Visibility == Visibility.Visible)
                 {
                     foreach (var c in HomeRows.Children.OfType<Shelf>().Where(s => s.Visibility == Visibility.Visible))
@@ -1056,8 +1165,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             }
             else if (_page == Page.Library && _libMode is "genre" or "collection" or "person" or "search")
             {
-                SearchBox.Text = "";
-                Navigate("home");
+                FocusMode.SetKeyboard(this, true);
+                ClearSearchQuietly();
+                ReturnToHome();
                 e.Handled = true;
             }
             else if (Pages.IsKeyboardFocusWithin)
@@ -1537,16 +1647,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         SetNav(key);
         switch (key)
         {
-            case "home": ShowPage(Page.Home); HomePage.ScrollToTop(); break;
+            case "home": ClearHomePosition(); ShowPage(Page.Home); HomePage.ScrollToTop(); break;
             case "movies": case "shows": case "resume": case "unwatched": case "favourites": case "toprated":
+                ClearHomePosition();
                 _libMode = key;
                 ResetLibraryFilters();
                 RenderLibrary();
                 ShowPage(Page.Library);
                 break;
-            case "folders": RenderFolders(); ShowPage(Page.Folders); break;
-            case "playlists": ShowPage(Page.Playlists); RenderPlaylists(); break;
-            case "settings": LoadSettings(); ShowPage(Page.Settings); break;
+            case "folders": ClearHomePosition(); RenderFolders(); ShowPage(Page.Folders); break;
+            case "playlists": ClearHomePosition(); ShowPage(Page.Playlists); RenderPlaylists(); break;
+            case "settings": ClearHomePosition(); LoadSettings(); ShowPage(Page.Settings); break;
         }
     }
 
@@ -1972,7 +2083,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var en = _entries.FirstOrDefault(x => x.Key == key)
             ?? (_selEp is { } open && _detailsKey == key ? _entries.FirstOrDefault(x => x.Items.Any(i => i.Id == open.Id)) : null);   // a film's key changes when its first file goes
         if (en != null) key = en.Key;
-        if (en == null) { _detailsKey = null; ShowPage(_page == Page.Details ? _prevPage : _page); return; } // removed or rescanned away
+        if (en == null) { _detailsKey = null; if (_page == Page.Details && _prevPage == Page.Home) ReturnToHome(); else ShowPage(_page == Page.Details ? _prevPage : _page); return; } // removed or rescanned away
         if (_page != Page.Details) _prevPage = _page;
         _detailsKey = key;
         _entry = en;
@@ -2245,7 +2356,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnDetailsBack(object sender, RoutedEventArgs e)
     {
         _detailsKey = null;
-        ShowPage(_prevPage);
+        if (_prevPage == Page.Home) ReturnToHome();
+        else ShowPage(_prevPage);
     }
 
     void OnDetailsPlay(object sender, RoutedEventArgs e)
