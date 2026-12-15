@@ -633,6 +633,80 @@ public class KeyboardNavTests : IDisposable
         });
     }
 
+    [Fact]
+    public void ReturningFromCastPersonRestoresDetailsScrollAndActorFocus()
+    {
+        AppSettings.Set("general.scanOnStart", "false");
+        AppSettings.Set("interface.startFullscreen", "false");
+        RunSta(() =>
+        {
+            var win = new MainWindow();
+            win.Width = 1100;
+            win.Height = 460;
+            win.Show();
+            Pump(400);
+
+            var detailsPage = Assert.IsType<ScrollViewer>(win.FindName("DetailsPage"));
+            var libPage = Assert.IsType<ScrollViewer>(win.FindName("LibraryPage"));
+            var homePage = Assert.IsType<ScrollViewer>(win.FindName("HomePage"));
+            var dCast = Assert.IsType<ListBox>(win.FindName("DCast"));
+
+            // Open Movies -> Movie One -> Details
+            Press(win, Key.Left); // top bar (NavHome)
+            Press(win, Key.Right); // NavMovies
+            Press(win, Key.Enter); // Activate Movies
+            Pump(200);
+            Assert.Equal(Visibility.Visible, libPage.Visibility);
+            Press(win, Key.Enter); // Details of first movie
+            Pump(250);
+            Assert.Equal(Visibility.Visible, detailsPage.Visibility);
+
+            // Scroll DetailsPage down to DCast and focus the 2nd actor (index 1).
+            dCast.BringIntoView();
+            detailsPage.UpdateLayout();
+            var actor2 = Assert.IsType<ListBoxItem>(dCast.ItemContainerGenerator.ContainerFromIndex(1));
+            actor2.IsSelected = true;
+            actor2.Focus();
+            Pump(100);
+            var savedY = detailsPage.VerticalOffset;
+            Assert.True(savedY > 10, $"Expected DetailsPage to be scrolled down, got {savedY}");
+
+            // Open the actor's filmography.
+            Press(win, Key.Enter);
+            Pump(250);
+            Assert.Equal(Visibility.Visible, libPage.Visibility);
+            Assert.Equal(Visibility.Collapsed, detailsPage.Visibility);
+            Assert.Equal(Visibility.Collapsed, homePage.Visibility);
+
+            // Press Escape -> must return to DetailsPage at savedY with focus on Actor Two!
+            Press(win, Key.Escape);
+            Pump(300);
+            Assert.Equal(Visibility.Visible, detailsPage.Visibility);
+            Assert.True(Math.Abs(detailsPage.VerticalOffset - savedY) < 2.0, $"Expected scroll ~{savedY}, got {detailsPage.VerticalOffset}");
+            Assert.Same(actor2, Keyboard.FocusedElement);
+            Assert.Equal(1, dCast.SelectedIndex);
+            Assert.True(FocusMode.GetKeyboard(win));
+
+            // Open actor again and test BrowserBack.
+            Press(win, Key.Enter);
+            Pump(250);
+            Assert.Equal(Visibility.Visible, libPage.Visibility);
+            Press(win, Key.BrowserBack);
+            Pump(300);
+            Assert.Equal(Visibility.Visible, detailsPage.Visibility);
+            Assert.True(Math.Abs(detailsPage.VerticalOffset - savedY) < 2.0, $"Expected scroll ~{savedY} after BrowserBack, got {detailsPage.VerticalOffset}");
+            Assert.Same(actor2, Keyboard.FocusedElement);
+
+            // Pressing Escape once more from Details returns to Movies library (not Home!).
+            Press(win, Key.Escape);
+            Pump(250);
+            Assert.Equal(Visibility.Visible, libPage.Visibility);
+            Assert.Equal(Visibility.Collapsed, homePage.Visibility);
+
+            win.Close();
+        });
+    }
+
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
     struct RECT { public int Left, Top, Right, Bottom; }

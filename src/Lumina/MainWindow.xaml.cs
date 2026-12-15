@@ -954,6 +954,59 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         ShowPage(Page.Home);
     }
 
+    string? _personReturnDetailsKey;
+    Page _personReturnPrevPage = Page.Home;
+    string? _personReturnLibMode;
+    double? _personReturnScroll;
+    int _personReturnCastIndex = -1;
+    bool _detailsReplacedSincePerson;
+    bool _restoreDetails;
+    double? _restoreDetailsScroll;
+    int _restoreDetailsCastIndex = -1;
+    string? _detailsBackLibMode;
+
+    void ClearPersonReturn()
+    {
+        _personReturnDetailsKey = null;
+        _personReturnLibMode = null;
+        _personReturnScroll = null;
+        _personReturnCastIndex = -1;
+        _detailsReplacedSincePerson = false;
+        _restoreDetails = false;
+        _restoreDetailsScroll = null;
+        _restoreDetailsCastIndex = -1;
+        _detailsBackLibMode = null;
+    }
+
+    void ReturnFromPerson()
+    {
+        if (_personReturnDetailsKey is not { } key) { ReturnToHome(); return; }
+        var dy = _personReturnScroll;
+        var castIdx = _personReturnCastIndex;
+        var prev = _personReturnPrevPage;
+        var prevLibMode = _personReturnLibMode;
+        var canReuseDetails = !_detailsReplacedSincePerson && _entry?.Key == key;
+        ClearPersonReturn();
+
+        _restoreDetails = true;
+        _restoreDetailsScroll = dy;
+        _restoreDetailsCastIndex = castIdx;
+        if (prev == Page.Library && prevLibMode is { Length: > 0 } && prevLibMode != "person")
+            _detailsBackLibMode = prevLibMode;
+
+        if (canReuseDetails)
+        {
+            _detailsKey = key;
+            _prevPage = prev;
+            ShowPage(Page.Details);
+        }
+        else
+        {
+            ShowDetails(key);
+            _prevPage = prev;
+        }
+    }
+
     void ShowPage(Page p, bool animate = true)
     {
         _page = p;
@@ -974,6 +1027,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             HomePage.UpdateLayout();
             HomePage.ScrollToVerticalOffset(y);
             SetTopBarSolid(HomePage.VerticalOffset > 4);
+        }
+        else if (p == Page.Details && _restoreDetails && _restoreDetailsScroll is { } dy)
+        {
+            DetailsPage.UpdateLayout();
+            DetailsPage.ScrollToVerticalOffset(dy);
+            SetTopBarSolid(DetailsPage.VerticalOffset > 4);
         }
         if (animate) Fade(target);
         if (Stage.Visibility != Visibility.Visible) FocusFirstInPage();
@@ -1007,6 +1066,36 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         return null;
     }
 
+    bool RestoreListFocusNoVerticalJump(ListBox? list, int idx, ScrollViewer scroller, double? scrollY)
+    {
+        if (scrollY is { } offset)
+        {
+            scroller.UpdateLayout();
+            scroller.ScrollToVerticalOffset(offset);
+            SetTopBarSolid(scroller.VerticalOffset > 4);
+        }
+        if (list is not { IsVisible: true } || idx < 0 || idx >= list.Items.Count) return false;
+        list.SelectedIndex = idx;
+        if (list.ItemContainerGenerator.ContainerFromIndex(idx) is not ListBoxItem lbi)
+        {
+            list.ApplyTemplate();
+            list.UpdateLayout();
+            if (list.ItemContainerGenerator.ContainerFromIndex(idx) is ListBoxItem built) lbi = built;
+            else return false;
+        }
+        static void SuppressBring(object? _, RequestBringIntoViewEventArgs ev) => ev.Handled = true;
+        lbi.RequestBringIntoView += SuppressBring;
+        bool ok;
+        try { ok = lbi.Focus() || Keyboard.Focus(lbi) == lbi; }
+        finally { lbi.RequestBringIntoView -= SuppressBring; }
+        if (scrollY is { } offset2)
+        {
+            scroller.ScrollToVerticalOffset(offset2);
+            SetTopBarSolid(scroller.VerticalOffset > 4);
+        }
+        return ok;
+    }
+
     bool FocusFirstSync()
     {
         if (Stage.Visibility == Visibility.Visible) return false;
@@ -1020,37 +1109,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     var retIdx = _homeReturnIndex;
                     var retCtrl = _homeReturnControl;
                     ClearHomePosition();
-                    if (y is { } offset)
-                    {
-                        HomePage.UpdateLayout();
-                        HomePage.ScrollToVerticalOffset(offset);
-                        SetTopBarSolid(HomePage.VerticalOffset > 4);
-                    }
-                    if (retList is { IsVisible: true } && retIdx >= 0 && retIdx < retList.Items.Count)
-                    {
-                        retList.SelectedIndex = retIdx;
-                        if (retList.ItemContainerGenerator.ContainerFromIndex(retIdx) is not ListBoxItem retLbi)
-                        {
-                            retList.ApplyTemplate();
-                            retList.UpdateLayout();
-                            if (retList.ItemContainerGenerator.ContainerFromIndex(retIdx) is ListBoxItem built) retLbi = built;
-                            else retLbi = null!;
-                        }
-                        if (retLbi != null)
-                        {
-                            static void SuppressBring(object? _, RequestBringIntoViewEventArgs ev) => ev.Handled = true;
-                            retLbi.RequestBringIntoView += SuppressBring;
-                            bool ok;
-                            try { ok = retLbi.Focus() || Keyboard.Focus(retLbi) == retLbi; }
-                            finally { retLbi.RequestBringIntoView -= SuppressBring; }
-                            if (y is { } offset2)
-                            {
-                                HomePage.ScrollToVerticalOffset(offset2);
-                                SetTopBarSolid(HomePage.VerticalOffset > 4);
-                            }
-                            if (ok) return true;
-                        }
-                    }
+                    if (RestoreListFocusNoVerticalJump(retList, retIdx, HomePage, y)) return true;
                     if (retCtrl is { IsVisible: true, IsEnabled: true } && retCtrl.Focus())
                     {
                         if (y is { } offset2)
@@ -1072,6 +1131,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 if (LibList.Visibility == Visibility.Visible && FocusListItem(LibList)) return true;
                 return FirstFocusable(LibraryPage)?.Focus() == true;
             case Page.Details:
+                if (_restoreDetails)
+                {
+                    var dy = _restoreDetailsScroll;
+                    var castIdx = _restoreDetailsCastIndex;
+                    _restoreDetails = false;
+                    _restoreDetailsScroll = null;
+                    _restoreDetailsCastIndex = -1;
+                    if (RestoreListFocusNoVerticalJump(DCast, castIdx, DetailsPage, dy)) return true;
+                }
                 return DPlay.Focus();
             case Page.Folders:
                 return FirstFocusable(FoldersPage)?.Focus() == true;
@@ -1163,7 +1231,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 OnDetailsBack(this, new RoutedEventArgs());
                 e.Handled = true;
             }
-            else if (_page == Page.Library && _libMode is "genre" or "collection" or "person" or "search")
+            else if (_page == Page.Library && _libMode == "person")
+            {
+                FocusMode.SetKeyboard(this, true);
+                ClearSearchQuietly();
+                ReturnFromPerson();
+                e.Handled = true;
+            }
+            else if (_page == Page.Library && _libMode is "genre" or "collection" or "search")
             {
                 FocusMode.SetKeyboard(this, true);
                 ClearSearchQuietly();
@@ -1644,6 +1719,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         _detailsKey = null;
         ClearSearchQuietly();
+        ClearPersonReturn();
         SetNav(key);
         switch (key)
         {
@@ -1701,8 +1777,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>A cast card was pressed: open the person's page.</summary>
     void OnCastClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(DCast, d) is ListBoxItem { DataContext: CastCard { HasPerson: true } card })
+        if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(DCast, d) is ListBoxItem { DataContext: CastCard { HasPerson: true } card } lbi)
+        {
+            lbi.IsSelected = true;
             OpenPerson(card.PersonId, card.Name);
+        }
     }
 
     void OnCastKey(object sender, KeyEventArgs e)
@@ -1717,6 +1796,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>The Library page showing the titles in your library a person is in, above what TMDB says about them (fetched once, then kept).</summary>
     void OpenPerson(long id, string name)
     {
+        if (_page == Page.Details)
+        {
+            _personReturnDetailsKey = _detailsKey ?? _entry?.Key;
+            _personReturnPrevPage = _prevPage;
+            _personReturnLibMode = _libMode;
+            _personReturnScroll = DetailsPage.VerticalOffset;
+            _personReturnCastIndex = DCast.SelectedIndex;
+            if (_personReturnCastIndex < 0 && Keyboard.FocusedElement is DependencyObject d && FindAncestor<ListBoxItem>(d) is { } lbi && DCast.IsAncestorOf(lbi))
+                _personReturnCastIndex = DCast.ItemContainerGenerator.IndexFromContainer(lbi);
+            _detailsReplacedSincePerson = false;
+        }
         _detailsKey = null;
         ClearSearchQuietly();
         _personId = id;
@@ -2088,6 +2178,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (en != null) key = en.Key;
         if (en == null) { _detailsKey = null; if (_page == Page.Details && _prevPage == Page.Home) ReturnToHome(); else ShowPage(_page == Page.Details ? _prevPage : _page); return; } // removed or rescanned away
         if (_page != Page.Details) _prevPage = _page;
+        if (!inPlace && _personReturnDetailsKey != null) _detailsReplacedSincePerson = true;
         _detailsKey = key;
         _entry = en;
 
@@ -2122,7 +2213,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         ShowPage(Page.Details, animate: _page != Page.Details);
         FitHero();
-        if (!inPlace) DetailsPage.ScrollToTop();       // a refresh while pictures arrive must not move what the user is reading
+        if (!inPlace && !_restoreDetails) DetailsPage.ScrollToTop();       // a refresh while pictures arrive must not move what the user is reading
     }
 
     /// <summary>Everything on the page that depends on which file is chosen: its heading, facts, summary, scores, Play, progress, actions and footer.</summary>
@@ -2360,6 +2451,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         _detailsKey = null;
         if (_prevPage == Page.Home) ReturnToHome();
+        else if (_prevPage == Page.Library && _detailsBackLibMode is { Length: > 0 } backMode)
+        {
+            _detailsBackLibMode = null;
+            _libMode = backMode;
+            RenderLibrary();
+            ShowPage(Page.Library);
+        }
         else ShowPage(_prevPage);
     }
 
