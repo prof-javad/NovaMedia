@@ -18,6 +18,11 @@
         <GradientStop Color="#FF3BA7FF" Offset="0.52" />
         <GradientStop Color="#FF3D7FFF" Offset="1" />
     </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Lumina.Brush.AccentBarGradient" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#FF22D3EE" Offset="0" />
+        <GradientStop Color="#FF3B82F6" Offset="0.52" />
+        <GradientStop Color="#FFA855F7" Offset="1" />
+    </LinearGradientBrush>
     <SolidColorBrush x:Key="Lumina.Brush.OnPlay" Color="#FF0B1120" />
     <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="{StaticResource Lumina.Color.Text}" />
     <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="{StaticResource Lumina.Color.TextMuted}" />

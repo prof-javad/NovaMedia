@@ -74,7 +74,15 @@ public static class Accent
         r["Lumina.Brush.AccentGradient"] = new SolidColorBrush(accent);
         var (playGrad, onPlay) = MakePlayGradient(hex, accent, on);
         r["Lumina.Brush.PlayGradient"] = playGrad;
+        r["Lumina.Brush.AccentBarGradient"] = MakeVertical(playGrad);
         r["Lumina.Brush.OnPlay"] = onPlay;
+    }
+
+    static LinearGradientBrush MakeVertical(LinearGradientBrush h)
+    {
+        var g = new LinearGradientBrush(h.GradientStops.Clone(), new Point(0.5, 0), new Point(0.5, 1));
+        g.Freeze();
+        return g;
     }
 
     static LinearGradientBrush Grad(string c1, string c2, string c3)

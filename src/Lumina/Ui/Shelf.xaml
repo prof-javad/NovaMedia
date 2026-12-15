@@ -4,7 +4,11 @@
              xmlns:app="clr-namespace:Lumina"
              x:Name="Self">
     <StackPanel Margin="0,0,0,30">
-        <TextBlock Text="{Binding Title, ElementName=Self}" Style="{StaticResource Lumina.Text.Section}" Margin="0,0,0,3" />
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,3" VerticalAlignment="Center">
+            <Border Width="4" Height="20" CornerRadius="2" Margin="0,1,10,0" VerticalAlignment="Center"
+                    Background="{DynamicResource Lumina.Brush.AccentBarGradient}" IsHitTestVisible="False" />
+            <TextBlock Text="{Binding Title, ElementName=Self}" Style="{StaticResource Lumina.Text.Section}" VerticalAlignment="Center" />
+        </StackPanel>
         <ListBox x:Name="List" Style="{StaticResource Lumina.Shelf.List}" app:ScrollForward.Enabled="True"
                  PreviewMouseLeftButtonUp="OnClick" KeyDown="OnKey" Padding="6,8,6,8" Margin="-6,-8,-6,-4" />
     </StackPanel>
