@@ -105,6 +105,8 @@ public static class ThemeManager
                 new Point(0, 0), new Point(1, 1));
             r["Lumina.Brush.AuroraBorder"] = auroraBorder;
             r["Lumina.Brush.AccentGradient"] = accentGrad;
+            r["Lumina.Brush.PlayGradient"] = accentGrad;
+            r["Lumina.Brush.OnPlay"] = new SolidColorBrush(Colors.White);
             r["Lumina.Brush.NeonGlow"] = new SolidColorBrush(Color.FromArgb(0x48, 0x22, 0xD3, 0xEE));
         }
         else

@@ -6,7 +6,7 @@ namespace Lumina;
 /// <summary>Themed replacement for MessageBox: a title, a sentence or two, and one or two buttons.</summary>
 public partial class ConfirmDialog : Window
 {
-    ConfirmDialog(string title, string body, string okText, bool showCancel, UIElement? extra = null, double width = 460)
+    ConfirmDialog(string title, string body, string okText, bool showCancel, UIElement? extra = null, double width = 460, bool defaultCancel = false)
     {
         InitializeComponent();
         Width = width;
@@ -16,6 +16,14 @@ public partial class ConfirmDialog : Window
         BodyText.Text = body;
         OkBtn.Content = okText;
         CancelBtn.Visibility = showCancel ? Visibility.Visible : Visibility.Collapsed;
+        if (defaultCancel && showCancel)
+        {
+            OkBtn.IsDefault = false;
+            CancelBtn.IsDefault = true;
+            CancelBtn.IsCancel = true;
+            OkBtn.Style = (Style)Application.Current.FindResource("Lumina.Btn.Secondary");
+            CancelBtn.Style = (Style)Application.Current.FindResource("Lumina.Btn.Primary");
+        }
         // Dragging the card moves the dialog, since it has no title bar.
         MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
         DialogNav.Attach(this);
@@ -29,6 +37,7 @@ public partial class ConfirmDialog : Window
                 else lb.Focus();
             }
             else if (extra != null && DialogNav.FirstFocusable(extra) is { } first) first.Focus();
+            else if (defaultCancel && showCancel) CancelBtn.Focus();
             else OkBtn.Focus();
         };
         PreviewKeyDown += OnDialogPreviewKeyDown;
@@ -119,11 +128,8 @@ public partial class ConfirmDialog : Window
     /// <summary>Yes/No confirmation defaulting to No (for destructive actions such as Restart or Shut down).</summary>
     public static bool ConfirmNo(Window? owner, string title, string body, string yesText = "Yes", string noText = "No")
     {
-        var d = new ConfirmDialog(title, body, yesText, showCancel: true) { Owner = owner };
+        var d = new ConfirmDialog(title, body, yesText, showCancel: true, defaultCancel: true) { Owner = owner };
         d.CancelBtn.Content = noText;
-        d.OkBtn.IsDefault = false;
-        d.CancelBtn.IsDefault = true;
-        d.Loaded += (_, _) => d.CancelBtn.Focus();
         return d.ShowDialog() == true;
     }
 

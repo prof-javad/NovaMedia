@@ -634,7 +634,11 @@
                                 <Image x:Name="DLogo" MaxHeight="130" MaxWidth="340" HorizontalAlignment="Left" Stretch="Uniform" Visibility="Collapsed" Margin="0,0,0,18"
                                        AutomationProperties.Name="Title logo" />
                                 <TextBlock x:Name="DTitle" Style="{StaticResource Lumina.Text.Display}" TextWrapping="Wrap" Margin="0,0,0,16" />
-                                <Button x:Name="DPlay" Style="{StaticResource Lumina.Btn.Primary}" Background="{DynamicResource Lumina.Brush.Primary}" Foreground="{DynamicResource Lumina.Brush.OnPrimary}" Click="OnDetailsPlay" HorizontalAlignment="Stretch" MinHeight="48">
+                                <Button x:Name="DPlay" Style="{StaticResource Lumina.Btn.Primary}"
+                                        Background="{DynamicResource Lumina.Brush.PlayGradient}"
+                                        Foreground="{DynamicResource Lumina.Brush.OnPlay}"
+                                        FontSize="15" FontWeight="SemiBold"
+                                        Click="OnDetailsPlay" HorizontalAlignment="Stretch" MinHeight="48">
                                     <StackPanel Orientation="Horizontal">
                                         <ui:SymbolIcon Symbol="Play24" Filled="True" FontSize="18" Margin="0,0,10,0" />
                                         <TextBlock x:Name="DPlayText" />

@@ -29,19 +29,19 @@ public sealed class ScreenKeyboard : Border
         SetResourceReference(BackgroundProperty, "Lumina.Brush.SurfaceRaised");
         SetResourceReference(BorderBrushProperty, "Lumina.Brush.Border");
         BorderThickness = new Thickness(1);
-        CornerRadius = new CornerRadius(14);
-        Padding = new Thickness(14, 12, 14, 12);
+        CornerRadius = new CornerRadius(20);
+        Padding = new Thickness(22, 18, 22, 18);
 
         var panel = new StackPanel();
         foreach (var row in KeyRows) panel.Children.Add(KeyRow(row));
 
-        var last = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
+        var last = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
         var lastRow = new List<Button>
         {
-            MakeKey("Space", 236, () => Insert(" ")),
-            MakeKey("Del", 92, Backspace),                       // the ⌫ sign is missing from some UI fonts
-            MakeKey("Clear", 92, ClearText),
-            MakeKey("\u2715", 56, () => CloseRequested?.Invoke()),   // ✕
+            MakeKey("Space", 440, () => Insert(" "), 24),
+            MakeKey("Del", 160, Backspace, 24),                       // the ⌫ sign is missing from some UI fonts
+            MakeKey("Clear", 160, ClearText, 24),
+            MakeKey("\u2715", 96, () => CloseRequested?.Invoke(), 28),   // ✕
         };
         foreach (var key in lastRow) last.Children.Add(key);
         _rows.Add(lastRow);
@@ -66,12 +66,12 @@ public sealed class ScreenKeyboard : Border
 
     StackPanel KeyRow(string keys)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
         var buttons = new List<Button>();
         foreach (var key in keys)
         {
             var text = key.ToString();
-            var button = MakeKey(text, 56, () => Insert(text));
+            var button = MakeKey(text, 90, () => Insert(text), 30);
             buttons.Add(button);
             row.Children.Add(button);
         }
@@ -79,17 +79,29 @@ public sealed class ScreenKeyboard : Border
         return row;
     }
 
-    Button MakeKey(string label, double width, Action press)
+    Button MakeKey(string label, double width, Action press, double fontSize = 30)
     {
+        var text = new TextBlock
+        {
+            Text = label,
+            FontSize = fontSize,
+            FontWeight = FontWeights.Bold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false,
+        };
+        text.SetResourceReference(TextBlock.FontFamilyProperty, "Lumina.Font.Display");
+        text.SetResourceReference(TextBlock.ForegroundProperty, "Lumina.Brush.Text");
+
         var key = new Button
         {
-            Content = label,
+            Content = text,
             Width = width,
-            Height = 46,
-            Margin = new Thickness(3),
-            FontSize = 17,
+            Height = 70,
+            Margin = new Thickness(4),
             Style = (Style)Application.Current.FindResource("Lumina.Key"),
         };
+        System.Windows.Automation.AutomationProperties.SetName(key, label);
         key.Click += (_, _) => press();
         key.GotKeyboardFocus += (s, _) => _lastKey = (Button)s;   // remembered, so the next Enter starts there
         return key;

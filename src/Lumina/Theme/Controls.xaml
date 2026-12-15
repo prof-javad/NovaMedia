@@ -13,6 +13,12 @@
     <Color x:Key="Lumina.Color.BgA60">#990C0D10</Color>
     <Color x:Key="Lumina.Color.BgA0">#000C0D10</Color>
     <SolidColorBrush x:Key="Lumina.Brush.ScrollThumb" Color="#55FFFFFF" />
+    <LinearGradientBrush x:Key="Lumina.Brush.PlayGradient" StartPoint="0,0.5" EndPoint="1,0.5">
+        <GradientStop Color="#FF38E0FF" Offset="0" />
+        <GradientStop Color="#FF3BA7FF" Offset="0.52" />
+        <GradientStop Color="#FF3D7FFF" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="Lumina.Brush.OnPlay" Color="#FF0B1120" />
     <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="{StaticResource Lumina.Color.Text}" />
     <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="{StaticResource Lumina.Color.TextMuted}" />
     <SolidColorBrush x:Key="ControlFillColorDefaultBrush" Color="{StaticResource Lumina.Color.SurfaceRaised}" />
@@ -101,6 +107,8 @@
     <!-- Key: one button of the in-app keyboard (Ui/ScreenKeyboard.cs). Focusable, so a remote's arrow keys and Enter can type;
          Tab never stops on a key, so a real keyboard still reaches the page controls. -->
     <Style x:Key="Lumina.Key" TargetType="Button">
+        <Setter Property="FontFamily" Value="{StaticResource Lumina.Font.Display}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
         <Setter Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceHover}" />
         <Setter Property="Cursor" Value="Hand" />
@@ -352,35 +360,46 @@
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.TextMuted}" />
-        <Setter Property="Height" Value="38" />
+        <Setter Property="Height" Value="46" />
         <Setter Property="Margin" Value="4,0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bg" CornerRadius="{StaticResource Lumina.Radius.Pill}" Background="Transparent"
-                            BorderThickness="2" BorderBrush="Transparent" Padding="16,0">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Grid Background="Transparent">
+                        <Border x:Name="Glow" Opacity="0" IsHitTestVisible="False"
+                                Background="{DynamicResource Lumina.Brush.AccentGradient}">
+                            <Border.OpacityMask>
+                                <RadialGradientBrush Center="0.5,1" GradientOrigin="0.5,1" RadiusX="0.65" RadiusY="0.95">
+                                    <GradientStop Color="#4D000000" Offset="0" />
+                                    <GradientStop Color="#1E000000" Offset="0.5" />
+                                    <GradientStop Color="#00000000" Offset="1" />
+                                </RadialGradientBrush>
+                            </Border.OpacityMask>
+                        </Border>
+                        <Border x:Name="FocusRing" CornerRadius="8" Margin="4,3" BorderThickness="1.5" BorderBrush="Transparent" IsHitTestVisible="False" />
+                        <Border x:Name="Bar" Height="3" VerticalAlignment="Bottom" CornerRadius="1.5,1.5,0,0"
+                                Background="{DynamicResource Lumina.Brush.AccentGradient}" Opacity="0" IsHitTestVisible="False" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0">
                             <ContentPresenter x:Name="Glyph" Content="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
                                               VerticalAlignment="Center" />
                             <ContentPresenter VerticalAlignment="Center" />
                         </StackPanel>
-                    </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceRaised}" />
                             <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
+                            <Setter TargetName="Glow" Property="Opacity" Value="0.35" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.AccentDim}" />
-                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
-                            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
-                            <!-- the current section's icon wears the accent (HIG sidebars.md: the app's accent marks the current place) -->
+                            <Setter TargetName="Glow" Property="Opacity" Value="1" />
+                            <Setter TargetName="Bar" Property="Opacity" Value="1" />
+                            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Accent}" />
                             <Setter TargetName="Glyph" Property="TextElement.Foreground" Value="{DynamicResource Lumina.Brush.Accent}" />
                         </Trigger>
                         <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsKeyboardFocused" Value="True" /><Condition Property="app:FocusMode.Keyboard" Value="True" /></MultiTrigger.Conditions>
-                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                            <Setter TargetName="FocusRing" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
                         </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -532,7 +551,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Border x:Name="T" CornerRadius="3" Background="{DynamicResource Lumina.Brush.SurfaceHover}" Opacity="0.7" />
+                    <Border x:Name="T" CornerRadius="3" Background="{DynamicResource Lumina.Brush.SurfaceHover}" Opacity="0.75" />
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="T" Property="Opacity" Value="1" /></Trigger>
                         <Trigger Property="IsDragging" Value="True"><Setter TargetName="T" Property="Background" Value="{DynamicResource Lumina.Brush.BorderInput}" /></Trigger>
@@ -542,21 +561,25 @@
         </Setter>
     </Style>
     <Style TargetType="ScrollBar">
-        <Setter Property="Width" Value="10" />
+        <Setter Property="Width" Value="8" />
+        <Setter Property="MinWidth" Value="8" />
+        <Setter Property="MinHeight" Value="0" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollBar">
                     <Grid x:Name="Root" Background="Transparent">
-                        <Track x:Name="PART_Track" IsDirectionReversed="True" Margin="2">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True" Margin="1">
                             <Track.Thumb><Thumb Style="{StaticResource Lumina.ScrollThumb}" /></Track.Thumb>
                         </Track>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Orientation" Value="Horizontal">
                             <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
-                            <Setter Property="Height" Value="10" />
+                            <Setter Property="Height" Value="8" />
+                            <Setter Property="MinHeight" Value="8" />
                             <Setter Property="Width" Value="Auto" />
+                            <Setter Property="MinWidth" Value="0" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

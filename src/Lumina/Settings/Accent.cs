@@ -70,6 +70,52 @@ public static class Accent
         Set("AccentDim", dim);
         Set("OnAccent", on);
         Set("AccentFill", Fill(hex, ThemeManager.IsLight));
+        var r = Application.Current.Resources;
+        r["Lumina.Brush.AccentGradient"] = new SolidColorBrush(accent);
+        var (playGrad, onPlay) = MakePlayGradient(hex, accent, on);
+        r["Lumina.Brush.PlayGradient"] = playGrad;
+        r["Lumina.Brush.OnPlay"] = onPlay;
+    }
+
+    static LinearGradientBrush Grad(string c1, string c2, string c3)
+    {
+        Color H(string h) => (Color)ColorConverter.ConvertFromString("#" + h);
+        var g = new LinearGradientBrush(
+            new GradientStopCollection { new(H(c1), 0.0), new(H(c2), 0.52), new(H(c3), 1.0) },
+            new Point(0, 0.5), new Point(1, 0.5));
+        g.Freeze();
+        return g;
+    }
+
+    static (LinearGradientBrush Brush, SolidColorBrush On) MakePlayGradient(string hex, Color accent, Color fallbackOn)
+    {
+        var darkText = new SolidColorBrush(Color.FromRgb(0x0B, 0x11, 0x20)); darkText.Freeze();
+        var lightText = new SolidColorBrush(Colors.White); lightText.Freeze();
+
+        return hex.ToUpperInvariant() switch
+        {
+            "5CE1C6" => (Grad("2EE6C8", "38BDF8", "3B82F6"), darkText),   // Mint → Electric Cyan → Blue
+            "6CB8FF" => (Grad("38E0FF", "3BA7FF", "3D7FFF"), darkText),   // Sky → Bright Cyan → Royal Blue
+            "F5B84B" => (Grad("FDE047", "F59E0B", "EA580C"), darkText),   // Amber → Gold → Tangerine
+            "F28C1E" => (Grad("FB923C", "F97316", "E11D48"), lightText),  // Orange → Tangerine → Crimson
+            "FF8A7A" => (Grad("FF8A7A", "F43F5E", "BE123C"), lightText),  // Coral → Rose → Ruby
+            "FF7BAC" => (Grad("F472B6", "EC4899", "9333EA"), lightText),  // Pink → Magenta → Purple
+            "B8E65A" => (Grad("BEF264", "4ADE80", "10B981"), darkText),   // Lime → Neon Green → Emerald
+            "A99BFF" => (Grad("A78BFA", "6366F1", "C026D3"), lightText),  // Lilac → Indigo → Fuchsia
+            "D9DEE8" => (Grad("FFFFFF", "E2E8F0", "94A3B8"), darkText),   // Neutral → Pearl → Slate
+            _ => (MakeFallbackGradient(accent), new SolidColorBrush(fallbackOn)),
+        };
+    }
+
+    static LinearGradientBrush MakeFallbackGradient(Color accent)
+    {
+        var start = Mix(accent, Colors.White, 0.85);
+        var end = Mix(accent, Color.FromRgb(0x0B, 0x15, 0x2A), 0.72);
+        var grad = new LinearGradientBrush(
+            new GradientStopCollection { new(start, 0.0), new(accent, 0.5), new(end, 1.0) },
+            new Point(0, 0.5), new Point(1, 0.5));
+        grad.Freeze();
+        return grad;
     }
 
     static void Set(string name, Color c)

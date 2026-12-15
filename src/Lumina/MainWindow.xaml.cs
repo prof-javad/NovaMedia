@@ -2221,8 +2221,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         DOverview.FlowDirection = TextDirection.For(overview);
         DOverview.Visibility = string.IsNullOrWhiteSpace(overview) ? Visibility.Collapsed : Visibility.Visible;
 
-        DPlayText.Text = sel.PlayText;
-        System.Windows.Automation.AutomationProperties.SetName(DPlay, sel.PlayText);
+        var playLabel = en.IsShow && sel.Episode is > 0
+            ? (sel.CanResume ? $"Resume Episode {sel.Episode} · {MediaItem.Clock(sel.Position)}" : $"Play Episode {sel.Episode}")
+            : sel.PlayText;
+        DPlayText.Text = playLabel;
+        System.Windows.Automation.AutomationProperties.SetName(DPlay, playLabel);
         DProgressBlock.Visibility = sel.CanResume ? Visibility.Visible : Visibility.Collapsed;
         if (sel.CanResume) DProgress.Value = sel.Percent;
 
