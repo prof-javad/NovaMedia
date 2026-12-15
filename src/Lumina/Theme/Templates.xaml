@@ -6,17 +6,89 @@
 
     <!-- ===== Shelf and grid item container: no selection chrome, a quiet lift on hover, an accent ring on keyboard focus ===== -->
     <Style x:Key="Lumina.Card.Item" TargetType="ListBoxItem">
-        <Setter Property="Margin" Value="0,0,4,0" />
+        <Setter Property="Margin" Value="0,0,6,0" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
-        <Setter Property="RenderTransformOrigin" Value="0.5,0.4" />
-        <Setter Property="RenderTransform"><Setter.Value><ScaleTransform /></Setter.Value></Setter>
+        <Setter Property="Panel.ZIndex" Value="0" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
-                    <ContentPresenter Margin="4" />
+                    <Grid x:Name="CardRoot" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform>
+                            <TransformGroup>
+                                <!-- Separate scales so switching from mouse hover to keyboard focus can never let an ExitAction cancel an EnterAction. -->
+                                <ScaleTransform x:Name="KeyboardScale" ScaleX="1" ScaleY="1" />
+                                <ScaleTransform x:Name="HoverScale" ScaleX="1" ScaleY="1" />
+                            </TransformGroup>
+                        </Grid.RenderTransform>
+                        <ContentPresenter Margin="4" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}" Value="True" />
+                                <Condition Binding="{Binding (app:FocusMode.Keyboard), RelativeSource={RelativeSource AncestorType=Window}}" Value="True" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Panel.ZIndex" Value="10" />
+                            <MultiDataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="KeyboardScale" Storyboard.TargetProperty="ScaleX" To="1.04" Duration="0:0:0.15">
+                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="KeyboardScale" Storyboard.TargetProperty="ScaleY" To="1.04" Duration="0:0:0.15">
+                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiDataTrigger.EnterActions>
+                            <MultiDataTrigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="KeyboardScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.13">
+                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="KeyboardScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.13">
+                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiDataTrigger.ExitActions>
+                        </MultiDataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                <Condition Binding="{Binding (app:FocusMode.Keyboard), RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Panel.ZIndex" Value="10" />
+                            <MultiDataTrigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverScale" Storyboard.TargetProperty="ScaleX" To="1.04" Duration="0:0:0.15">
+                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="HoverScale" Storyboard.TargetProperty="ScaleY" To="1.04" Duration="0:0:0.15">
+                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiDataTrigger.EnterActions>
+                            <MultiDataTrigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="HoverScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.13">
+                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="HoverScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.13">
+                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </MultiDataTrigger.ExitActions>
+                        </MultiDataTrigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -33,25 +105,33 @@
         <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
         <Setter Property="ItemContainerStyle" Value="{StaticResource Lumina.Card.Item}" />
         <Setter Property="ItemsPanel">
-            <Setter.Value><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></Setter.Value>
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <!-- Margin lives INSIDE ScrollContentPresenter's clip box so zoomed cards and focus rings never clip on top, bottom, or left edges. -->
+                    <StackPanel Orientation="Horizontal" Margin="14,16,14,16" />
+                </ItemsPanelTemplate>
+            </Setter.Value>
         </Setter>
     </Style>
 
     <!-- Grid list: wraps, page scrolls. -->
     <Style x:Key="Lumina.Grid.List" TargetType="ListBox" BasedOn="{StaticResource Lumina.Shelf.List}">
-        <!-- room inside the list's clip edge for the hover lift and the focus ring, cancelled by the negative margin -->
-        <Setter Property="Padding" Value="8" />
-        <Setter Property="Margin" Value="-8,-8,-8,0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="-14,-16,-14,0" />
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="ItemContainerStyle">
             <Setter.Value>
                 <Style TargetType="ListBoxItem" BasedOn="{StaticResource Lumina.Card.Item}">
-                    <Setter Property="Margin" Value="0,0,4,8" />
+                    <Setter Property="Margin" Value="0,0,6,10" />
                 </Style>
             </Setter.Value>
         </Setter>
         <Setter Property="ItemsPanel">
-            <Setter.Value><ItemsPanelTemplate><app:JustifiedWrapPanel /></ItemsPanelTemplate></Setter.Value>
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <app:JustifiedWrapPanel Margin="14,16,14,16" />
+                </ItemsPanelTemplate>
+            </Setter.Value>
         </Setter>
     </Style>
 
@@ -122,9 +202,18 @@
                     <Grid.Clip><RectangleGeometry Rect="0,0,220,330" RadiusX="10" RadiusY="10" /></Grid.Clip>
                     <Border CornerRadius="{StaticResource Lumina.Radius.Poster}" Background="{DynamicResource Lumina.Brush.Surface}"
                             BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}" />
-                    <Border CornerRadius="{StaticResource Lumina.Radius.Poster}">
+                    <Border x:Name="Art" CornerRadius="{StaticResource Lumina.Radius.Poster}">
                         <Border.Background>
                             <ImageBrush ImageSource="{Binding Poster}" Stretch="UniformToFill" />
+                        </Border.Background>
+                    </Border>
+                    <Border x:Name="VividOverlay" IsHitTestVisible="False" CornerRadius="{StaticResource Lumina.Radius.Poster}" Opacity="0">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#26FFFFFF" Offset="0" />
+                                <GradientStop Color="#12FFFFFF" Offset="0.55" />
+                                <GradientStop Color="#06FFFFFF" Offset="1" />
+                            </LinearGradientBrush>
                         </Border.Background>
                     </Border>
                     <!-- no artwork yet: show the title in the slot instead of a blank box -->
@@ -155,6 +244,7 @@
                     <Condition Binding="{Binding (app:FocusMode.Keyboard), RelativeSource={RelativeSource AncestorType=Window}}" Value="True" />
                 </MultiDataTrigger.Conditions>
                 <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                <Setter TargetName="VividOverlay" Property="Opacity" Value="1" />
             </MultiDataTrigger>
             <MultiDataTrigger>
                 <MultiDataTrigger.Conditions>
@@ -162,6 +252,7 @@
                     <Condition Binding="{Binding (app:FocusMode.Keyboard), RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
                 </MultiDataTrigger.Conditions>
                 <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                <Setter TargetName="VividOverlay" Property="Opacity" Value="1" />
             </MultiDataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
@@ -248,9 +339,18 @@
                 <Border x:Name="Ring" IsHitTestVisible="False" CornerRadius="17" Margin="-4" BorderThickness="2" BorderBrush="Transparent" />
                 <Border CornerRadius="{StaticResource Lumina.Radius.Surface}" Background="{DynamicResource Lumina.Brush.Surface}"
                         BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}" />
-                <Border CornerRadius="{StaticResource Lumina.Radius.Surface}">
+                <Border x:Name="Art" CornerRadius="{StaticResource Lumina.Radius.Surface}">
                     <Border.Background>
                         <ImageBrush ImageSource="{Binding HeroImage}" Stretch="UniformToFill" AlignmentY="Top" />
+                    </Border.Background>
+                </Border>
+                <Border x:Name="VividOverlay" IsHitTestVisible="False" CornerRadius="{StaticResource Lumina.Radius.Surface}" Opacity="0">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#26FFFFFF" Offset="0" />
+                            <GradientStop Color="#12FFFFFF" Offset="0.55" />
+                            <GradientStop Color="#06FFFFFF" Offset="1" />
+                        </LinearGradientBrush>
                     </Border.Background>
                 </Border>
                 <TextBlock x:Name="NoArt" Visibility="Collapsed" Text="{Binding Title}" TextWrapping="Wrap" TextAlignment="Center"
@@ -279,17 +379,12 @@
             </DataTrigger>
             <MultiDataTrigger>
                 <MultiDataTrigger.Conditions>
-                    <Condition Binding="{Binding IsMouseOver, ElementName=Root}" Value="True" />
-                    <Condition Binding="{Binding (app:FocusMode.Keyboard), RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
-                </MultiDataTrigger.Conditions>
-                <Setter TargetName="PlayGlyph" Property="Opacity" Value="1" />
-            </MultiDataTrigger>
-            <MultiDataTrigger>
-                <MultiDataTrigger.Conditions>
                     <Condition Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
                     <Condition Binding="{Binding (app:FocusMode.Keyboard), RelativeSource={RelativeSource AncestorType=Window}}" Value="True" />
                 </MultiDataTrigger.Conditions>
                 <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                <Setter TargetName="VividOverlay" Property="Opacity" Value="1" />
+                <Setter TargetName="PlayGlyph" Property="Opacity" Value="1" />
             </MultiDataTrigger>
             <MultiDataTrigger>
                 <MultiDataTrigger.Conditions>
@@ -297,6 +392,8 @@
                     <Condition Binding="{Binding (app:FocusMode.Keyboard), RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
                 </MultiDataTrigger.Conditions>
                 <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                <Setter TargetName="VividOverlay" Property="Opacity" Value="1" />
+                <Setter TargetName="PlayGlyph" Property="Opacity" Value="1" />
             </MultiDataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>

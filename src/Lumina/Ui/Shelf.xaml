@@ -3,13 +3,13 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="clr-namespace:Lumina"
              x:Name="Self">
-    <StackPanel Margin="0,0,0,30">
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,3" VerticalAlignment="Center">
+    <StackPanel Margin="0,0,0,22">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,4" VerticalAlignment="Center">
             <Border Width="4" Height="20" CornerRadius="2" Margin="0,1,10,0" VerticalAlignment="Center"
                     Background="{DynamicResource Lumina.Brush.AccentBarGradient}" IsHitTestVisible="False" />
             <TextBlock Text="{Binding Title, ElementName=Self}" Style="{StaticResource Lumina.Text.Section}" VerticalAlignment="Center" />
         </StackPanel>
         <ListBox x:Name="List" Style="{StaticResource Lumina.Shelf.List}" app:ScrollForward.Enabled="True"
-                 PreviewMouseLeftButtonUp="OnClick" KeyDown="OnKey" Padding="6,8,6,8" Margin="-6,-8,-6,-4" />
+                 PreviewMouseLeftButtonUp="OnClick" KeyDown="OnKey" Padding="0" Margin="-18,-12,-18,-12" />
     </StackPanel>
 </UserControl>
