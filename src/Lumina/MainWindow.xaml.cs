@@ -1327,7 +1327,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 }
                 if (e.Key == Key.Left && shelf.List.SelectedIndex <= 0)
                 {
-                    FocusHeader();
                     e.Handled = true;
                     return;
                 }
@@ -1342,7 +1341,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     return;
                 }
                 if (e.Key == Key.Down) { e.Handled = true; return; } // already at the very bottom of Home
-                if (e.Key == Key.Left) { FocusHeader(); e.Handled = true; return; }
+                if (e.Key == Key.Left) { e.Handled = true; return; }
             }
         }
 
@@ -1369,7 +1368,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 }
                 if (e.Key == Key.Left && DEpisodes.SelectedIndex <= 0)
                 {
-                    FocusHeader();
                     e.Handled = true;
                     return;
                 }
@@ -1393,7 +1391,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 }
                 if (e.Key == Key.Left && DCast.SelectedIndex <= 0)
                 {
-                    FocusHeader();
                     e.Handled = true;
                     return;
                 }
@@ -1421,7 +1418,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                         return;
                     }
                     if (e.Key == Key.Up) { FirstFocusable(DHero)?.Focus(); e.Handled = true; return; }
-                    if (e.Key == Key.Left) { FocusHeader(); e.Handled = true; return; }
+                    if (e.Key == Key.Left) { e.Handled = true; return; }
                     if (e.Key == Key.Right) { e.Handled = true; return; }
                 }
 
@@ -1432,7 +1429,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     if (e.Key == Key.Left)
                     {
                         if (smallIdx > 0) smallBtns[smallIdx - 1].Focus();
-                        else FocusHeader();
                         e.Handled = true;
                         return;
                     }
@@ -1447,7 +1443,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     if (e.Key == Key.Left)
                     {
                         if (sIdx > 0) seasons[sIdx - 1].Focus();
-                        else FocusHeader();
                         e.Handled = true;
                         return;
                     }
@@ -1508,7 +1503,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 if (e.Key == Key.Left)
                 {
                     if (hdrIdx > 0) libHdr[hdrIdx - 1].Focus();
-                    else FocusHeader();
                     e.Handled = true;
                     return;
                 }
@@ -1530,13 +1524,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             {
                 if (LibList.IsVisible && LibList.IsKeyboardFocusWithin)
                 {
-                    FocusHeader();
                     e.Handled = true;
                     return;
                 }
                 if (LibGrid.IsVisible && LibGrid.IsKeyboardFocusWithin && lbi.TranslatePoint(new Point(0, 0), LibGrid).X < 40)
                 {
-                    FocusHeader();
                     e.Handled = true;
                     return;
                 }
@@ -1575,7 +1567,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 if (e.Key == Key.Left)
                 {
                     if (cIdx > 0) rows[rIdx][cIdx - 1].Focus();
-                    else FocusHeader();
                     e.Handled = true;
                     return;
                 }
