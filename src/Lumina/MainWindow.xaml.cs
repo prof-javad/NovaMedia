@@ -168,6 +168,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _menuButtonPressClosed = true;
         if (MenuBtn.ContextMenu is { IsOpen: true } menu) menu.IsOpen = false;
         e.Handled = true;
+        // Clear after the current click cycle so a swallowed mouse click never eats a subsequent keyboard Enter.
+        Dispatcher.BeginInvoke(() => _menuButtonPressClosed = false, System.Windows.Threading.DispatcherPriority.Background);
     }
 
     /// <summary>The overflow button opens the menu of the sections that do not have a pill of their own.</summary>
