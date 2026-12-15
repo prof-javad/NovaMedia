@@ -84,10 +84,10 @@
 
     <sys:Double x:Key="Lumina.Size.Sidebar">248</sys:Double>
     <GridLength x:Key="Lumina.Grid.Sidebar">248</GridLength>
-    <sys:Double x:Key="Lumina.Size.PosterW">156</sys:Double>
-    <GridLength x:Key="Lumina.Grid.PosterW">156</GridLength>
-    <sys:Double x:Key="Lumina.Size.PosterH">234</sys:Double>
-    <GridLength x:Key="Lumina.Grid.PosterH">234</GridLength>
+    <sys:Double x:Key="Lumina.Size.PosterW">220</sys:Double>
+    <GridLength x:Key="Lumina.Grid.PosterW">220</GridLength>
+    <sys:Double x:Key="Lumina.Size.PosterH">330</sys:Double>
+    <GridLength x:Key="Lumina.Grid.PosterH">330</GridLength>
     <sys:Double x:Key="Lumina.Size.HeroW">320</sys:Double>
     <GridLength x:Key="Lumina.Grid.HeroW">320</GridLength>
     <sys:Double x:Key="Lumina.Size.HeroH">180</sys:Double>

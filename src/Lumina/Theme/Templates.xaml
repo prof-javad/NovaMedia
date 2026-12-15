@@ -6,7 +6,7 @@
 
     <!-- ===== Shelf and grid item container: no selection chrome, a quiet lift on hover, an accent ring on keyboard focus ===== -->
     <Style x:Key="Lumina.Card.Item" TargetType="ListBoxItem">
-        <Setter Property="Margin" Value="0,0,10,0" />
+        <Setter Property="Margin" Value="0,0,4,0" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -46,7 +46,7 @@
         <Setter Property="ItemContainerStyle">
             <Setter.Value>
                 <Style TargetType="ListBoxItem" BasedOn="{StaticResource Lumina.Card.Item}">
-                    <Setter Property="Margin" Value="0,0,18,26" />
+                    <Setter Property="Margin" Value="0,0,4,8" />
                 </Style>
             </Setter.Value>
         </Setter>
@@ -119,7 +119,7 @@
             <Grid Height="{StaticResource Lumina.Size.PosterH}">
                 <Border x:Name="Ring" IsHitTestVisible="False" CornerRadius="13" Margin="-4" BorderThickness="2" BorderBrush="Transparent" />
                 <Grid>
-                    <Grid.Clip><RectangleGeometry Rect="0,0,156,234" RadiusX="10" RadiusY="10" /></Grid.Clip>
+                    <Grid.Clip><RectangleGeometry Rect="0,0,220,330" RadiusX="10" RadiusY="10" /></Grid.Clip>
                     <Border CornerRadius="{StaticResource Lumina.Radius.Poster}" Background="{DynamicResource Lumina.Brush.Surface}"
                             BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}" />
                     <Border CornerRadius="{StaticResource Lumina.Radius.Poster}">
