@@ -867,6 +867,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             ApplyVoiceSettings();
             Lumina.Themes.ThemeManager.ThemeChanged += UpdateAurora;
             UpdateAurora();
+            WireNavPreview();
         };
         Loaded += (_, _) => Dispatcher.BeginInvoke(NameTitleBarButtons, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         Refresh();
@@ -1677,6 +1678,36 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         e.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
         t.BeginAnimation(TranslateTransform.YProperty,
             new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
+
+    bool _navPreviewWired;
+
+    void WireNavPreview()
+    {
+        if (_navPreviewWired) return;
+        _navPreviewWired = true;
+        foreach (var r in new[] { NavHome, NavMovies, NavShows, NavResume, NavUnwatched, NavPlaylists })
+        {
+            r.MouseEnter += (_, _) => UpdateNavPreview(hovered: r);
+            r.MouseLeave += (_, _) => UpdateNavPreview();
+            r.GotKeyboardFocus += (_, _) => UpdateNavPreview();
+            r.LostKeyboardFocus += (_, _) => Dispatcher.BeginInvoke(() => UpdateNavPreview(), System.Windows.Threading.DispatcherPriority.Input);
+        }
+    }
+
+    void UpdateNavPreview(RadioButton? hovered = null)
+    {
+        var pills = new[] { NavHome, NavMovies, NavShows, NavResume, NavUnwatched, NavPlaylists };
+        RadioButton? target = null;
+        if (FocusMode.GetKeyboard(this))
+            target = pills.FirstOrDefault(r => r.IsKeyboardFocused);
+        target ??= hovered ?? pills.FirstOrDefault(r => r.IsMouseOver);
+
+        foreach (var r in pills)
+        {
+            NavPreview.SetHighlighted(r, target != null && ReferenceEquals(r, target));
+            NavPreview.SetDimChecked(r, target != null && !ReferenceEquals(r, target));
+        }
     }
 
     void SetNav(string key)

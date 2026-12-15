@@ -378,7 +378,6 @@
                                 </RadialGradientBrush>
                             </Border.OpacityMask>
                         </Border>
-                        <Border x:Name="FocusRing" CornerRadius="8" Margin="4,3" BorderThickness="1.5" BorderBrush="Transparent" IsHitTestVisible="False" />
                         <Border x:Name="Bar" Height="3" VerticalAlignment="Bottom" CornerRadius="1.5,1.5,0,0"
                                 Background="{DynamicResource Lumina.Brush.AccentGradient}" Opacity="0" IsHitTestVisible="False" />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0">
@@ -388,19 +387,22 @@
                         </StackPanel>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
-                            <Setter TargetName="Glow" Property="Opacity" Value="0.35" />
-                        </Trigger>
-                        <Trigger Property="IsChecked" Value="True">
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsChecked" Value="True" />
+                                <Condition Property="app:NavPreview.DimChecked" Value="False" />
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Glow" Property="Opacity" Value="1" />
+                            <Setter TargetName="Bar" Property="Opacity" Value="1" />
+                            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Accent}" />
+                            <Setter TargetName="Glyph" Property="TextElement.Foreground" Value="{DynamicResource Lumina.Brush.Accent}" />
+                        </MultiTrigger>
+                        <Trigger Property="app:NavPreview.Highlighted" Value="True">
                             <Setter TargetName="Glow" Property="Opacity" Value="1" />
                             <Setter TargetName="Bar" Property="Opacity" Value="1" />
                             <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Accent}" />
                             <Setter TargetName="Glyph" Property="TextElement.Foreground" Value="{DynamicResource Lumina.Brush.Accent}" />
                         </Trigger>
-                        <MultiTrigger><MultiTrigger.Conditions><Condition Property="IsKeyboardFocused" Value="True" /><Condition Property="app:FocusMode.Keyboard" Value="True" /></MultiTrigger.Conditions>
-                            <Setter TargetName="FocusRing" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
-                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
