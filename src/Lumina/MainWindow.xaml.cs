@@ -4455,13 +4455,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     Lumina.Voice.VoiceService? _voice;
 
-    void ShowGlobalToast(string message, int ms = 3000)
-    {
-        if (IsActive && Visibility == Visibility.Visible && WindowState != WindowState.Minimized)
-            ShowAppToast(message, ms);
-        else
-            FloatingToast.ShowMessage(message, ms);
-    }
+    void ShowGlobalToast(string message, int ms = 3000, FloatingToast.ToastKind? kind = null) =>
+        FloatingToast.ShowMessage(message, ms, this, kind);
 
     internal void ApplyVoiceSettings()
     {
@@ -4477,8 +4472,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _voice ??= new Lumina.Voice.VoiceService(
             System.IO.Path.Combine(AppContext.BaseDirectory, "voice-model"),
             OnVoiceCommand,
-            listening => Dispatcher.BeginInvoke(() => { if (listening) ShowGlobalToast("Listening...", 1500); }),
-            err => Dispatcher.BeginInvoke(() => ShowGlobalToast(err, 4000)));
+            listening => Dispatcher.BeginInvoke(() => { if (listening) ShowGlobalToast("Listening...", 1500, FloatingToast.ToastKind.Listening); }),
+            err => Dispatcher.BeginInvoke(() => ShowGlobalToast(err, 4000, FloatingToast.ToastKind.Error)));
         _voice.ApplyConfig(new Lumina.Voice.VoiceService.Config(enabled, mode, pttKey, mic, cmds));
     }
 

@@ -707,6 +707,51 @@ public class KeyboardNavTests : IDisposable
         });
     }
 
+    [Fact]
+    public void FloatingToastAdaptsToThemesAndStaysTopLeft()
+    {
+        RunSta(() =>
+        {
+            FloatingToast.CloseCurrent();
+            Lumina.Themes.ThemeManager.Apply("dark");
+            FloatingToast.ShowMessage("Voice: Nova Play", 1500);
+            Pump(220);
+
+            var toast = Application.Current.Windows.OfType<FloatingToast>().SingleOrDefault();
+            Assert.NotNull(toast);
+            Assert.True(toast!.IsVisible);
+            Assert.False(toast.ShowActivated);
+            Assert.False(toast.Focusable);
+            Assert.False(toast.IsHitTestVisible);
+            var card = Assert.IsType<Border>(toast.Content);
+            var darkBg = Assert.IsType<System.Windows.Media.SolidColorBrush>(card.Background).Color;
+
+            // Switching to Light and Neon Aurora updates the visible toast live
+            Lumina.Themes.ThemeManager.Apply("light");
+            Pump(60);
+            var lightBg = Assert.IsType<System.Windows.Media.SolidColorBrush>(card.Background).Color;
+            Assert.NotEqual(darkBg, lightBg);
+
+            Lumina.Themes.ThemeManager.Apply("aurora");
+            Pump(60);
+            var auroraBg = Assert.IsType<System.Windows.Media.SolidColorBrush>(card.Background).Color;
+            Assert.NotEqual(lightBg, auroraBg);
+
+            // Listening and Error states work cleanly
+            FloatingToast.ShowMessage("Listening...", 1200, kind: FloatingToast.ToastKind.Listening);
+            Pump(60);
+            FloatingToast.ShowMessage("No microphone found", 1200, kind: FloatingToast.ToastKind.Error);
+            Pump(60);
+
+            // Top-left anchored near edge (accounting for 12px WindowPad)
+            Assert.InRange(toast.Top, SystemParameters.WorkArea.Top - 20, SystemParameters.WorkArea.Top + 120);
+            Assert.InRange(toast.Left, SystemParameters.WorkArea.Left - 20, SystemParameters.WorkArea.Left + 120);
+
+            FloatingToast.CloseCurrent();
+            Lumina.Themes.ThemeManager.Apply("dark");
+        });
+    }
+
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
     struct RECT { public int Left, Top, Right, Bottom; }
