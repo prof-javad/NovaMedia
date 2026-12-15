@@ -830,7 +830,25 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         };
         Pages.AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, ev) =>
         {
-            if (FocusMode.GetKeyboard(this) && ev.NewFocus is FrameworkElement fe) fe.BringIntoView();
+            if (!FocusMode.GetKeyboard(this) || ev.NewFocus is not FrameworkElement fe) return;
+            if (LibraryPage.IsVisible && fe.IsDescendantOf(LibraryPage))
+            {
+                if (ReferenceEquals(fe, FilterAll) || ReferenceEquals(fe, FilterUnwatched) || ReferenceEquals(fe, FilterProgress)
+                    || ReferenceEquals(fe, SortBox) || ReferenceEquals(fe, ViewGrid) || ReferenceEquals(fe, ViewList) || ReferenceEquals(fe, SizeBox)
+                    || (LibGrid.IsVisible && fe is ListBoxItem topLbi && topLbi.IsDescendantOf(LibGrid) && topLbi.TranslatePoint(new Point(0, 0), LibGrid).Y < 40)
+                    || (LibList.IsVisible && fe is ListBoxItem topRow && topRow.IsDescendantOf(LibList) && LibList.ItemContainerGenerator.IndexFromContainer(topRow) == 0))
+                {
+                    LibraryPage.ScrollToTop();
+                    return;
+                }
+                if ((LibGrid.IsVisible && fe is ListBoxItem botLbi && botLbi.IsDescendantOf(LibGrid) && IsLastGridRow(botLbi))
+                    || (LibList.IsVisible && fe is ListBoxItem botRow && botRow.IsDescendantOf(LibList) && LibList.ItemContainerGenerator.IndexFromContainer(botRow) >= LibList.Items.Count - 1))
+                {
+                    LibraryPage.ScrollToBottom();
+                    return;
+                }
+            }
+            fe.BringIntoView();
         }));
         Pages.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, ev) =>
         {
@@ -1489,7 +1507,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     if (e.Key == Key.Left && (SizeBox.CaretIndex > 0 || SizeBox.SelectionLength > 0)) return;
                     if (e.Key == Key.Right && (SizeBox.CaretIndex < SizeBox.Text.Length || SizeBox.SelectionLength > 0)) return;
                 }
-                if (e.Key == Key.Up) { FocusHeader(); e.Handled = true; return; }
+                if (e.Key == Key.Up) { LibraryPage.ScrollToTop(); FocusHeader(); e.Handled = true; return; }
                 if (e.Key == Key.Down)
                 {
                     if (LibGrid.IsVisible) FocusListItem(LibGrid);
@@ -1512,6 +1530,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             }
             if (e.Key == Key.Up && LibList.IsVisible && LibList.IsKeyboardFocusWithin && LibList.SelectedIndex <= 0)
             {
+                LibraryPage.ScrollToTop();
                 libHdr.FirstOrDefault()?.Focus();
                 e.Handled = true;
                 return;
@@ -1519,6 +1538,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (e.Key == Key.Up && LibGrid.IsVisible && LibGrid.IsKeyboardFocusWithin && focused is ListBoxItem upLbi
                 && (ScrollForward.FindScroller(LibGrid)?.VerticalOffset ?? 0) < 2 && upLbi.TranslatePoint(new Point(0, 0), LibGrid).Y < 40)
             {
+                LibraryPage.ScrollToTop();
                 libHdr.FirstOrDefault()?.Focus();
                 e.Handled = true;
                 return;
@@ -1531,6 +1551,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     return;
                 }
                 if (LibGrid.IsVisible && LibGrid.IsKeyboardFocusWithin && lbi.TranslatePoint(new Point(0, 0), LibGrid).X < 40)
+                {
+                    e.Handled = true;
+                    return;
+                }
+            }
+            if (e.Key == Key.Down && focused is ListBoxItem downLbi)
+            {
+                if (LibList.IsVisible && LibList.IsKeyboardFocusWithin && LibList.SelectedIndex >= LibList.Items.Count - 1)
+                {
+                    e.Handled = true;
+                    return;
+                }
+                if (LibGrid.IsVisible && LibGrid.IsKeyboardFocusWithin && IsLastGridRow(downLbi))
                 {
                     e.Handled = true;
                     return;
@@ -2191,6 +2224,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(LibGrid, d) is ListBoxItem { DataContext: { } item })
             OpenEntry(item);
+    }
+
+    bool IsLastGridRow(ListBoxItem item)
+    {
+        var curY = item.TranslatePoint(new Point(0, 0), LibGrid).Y;
+        var start = Math.Max(0, LibGrid.ItemContainerGenerator.IndexFromContainer(item) + 1);
+        for (var i = start; i < LibGrid.Items.Count; i++)
+        {
+            if (LibGrid.ItemContainerGenerator.ContainerFromIndex(i) is ListBoxItem other
+                && other.TranslatePoint(new Point(0, 0), LibGrid).Y > curY + 10)
+                return false;
+        }
+        return true;
     }
 
     void OnGridKey(object sender, KeyEventArgs e)
