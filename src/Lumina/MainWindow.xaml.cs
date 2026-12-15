@@ -2834,7 +2834,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         ScanBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    async Task Rescan()
+    async Task Rescan(bool alwaysRefresh = false)
     {
         if (_busy) return;
         SetBusy(true);
@@ -2843,11 +2843,29 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             Status.Text = "Scanning folders";
             var n = await Task.Run(Scanner.ScanAll);
             try { Db.KvSet("last_scan", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()); } catch (Microsoft.Data.Sqlite.SqliteException) { }
-            Refresh();
-            // Resumes on the UI thread, so the callback can touch controls directly.
-            int steps = 0;
-            var err = !AppSettings.Bool("privacy.fetchArtwork") ? "" : await Tmdb.FillAsync(msg => { Status.Text = msg; if (++steps % 10 == 0) Refresh(); });
-            Refresh();
+            // Rebuilding the rows costs a few hundred milliseconds, so only do it when the scan changed something.
+            var dirty = n > 0 || alwaysRefresh;
+            if (dirty) { Refresh(); dirty = false; }
+
+            var err = "";
+            if (AppSettings.Bool("privacy.fetchArtwork"))
+            {
+                // Run the TMDB pass on the thread pool so waiting for the network and the file checks never hold the window.
+                // Progress comes back to the UI thread; the rows are rebuilt at most once every couple of seconds while art arrives.
+                var lastRefresh = Environment.TickCount64;
+                err = await Task.Run(() => Tmdb.FillAsync(msg => Dispatcher.BeginInvoke(() =>
+                {
+                    Status.Text = msg;
+                    dirty = true;
+                    if (Environment.TickCount64 - lastRefresh >= 2000)
+                    {
+                        Refresh();
+                        dirty = false;
+                        lastRefresh = Environment.TickCount64;
+                    }
+                })));
+            }
+            if (dirty) Refresh();
             Status.Text = err != "" ? err : n > 0 ? $"{n} new or changed" : "";
             if (Trakt.IsConnected) { Status.Text = "Syncing Trakt"; Status.Text = await Trakt.SyncAsync(); Refresh(); }
         }
@@ -3150,7 +3168,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (dlg.ShowDialog() != true) return null;
         Db.AddRoot(dlg.FolderName);
         if (_page == Page.Folders) RenderFolders();
-        _ = Rescan();
+        _ = Rescan(alwaysRefresh: true);   // the folder count changes even when the folder holds no videos yet
         return dlg.FolderName;
     }
 
@@ -3160,6 +3178,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void ShowAppToast(string message, int ms = 3500)
     {
+        // An empty message would show an empty box at the bottom of the window, so say nothing instead.
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            _appToastTimer?.Stop();
+            AppToastText.Text = "";
+            AppToast.Visibility = Visibility.Collapsed;
+            return;
+        }
         AppToastText.Text = message;
         AppToast.Visibility = Visibility.Visible;
         _appToastTimer?.Stop();

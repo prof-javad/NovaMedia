@@ -436,7 +436,7 @@ public static class Db
             Cmd(c, "DELETE FROM media WHERE id=@i", ("@i", gone.id)).ExecuteNonQuery();
         }
         tx.Commit();
-        return touched;
+        return touched + have.Count;   // removed files count as a change too
     }
 
     public static List<MediaItem> List()

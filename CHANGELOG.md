@@ -5,6 +5,8 @@ All notable changes to **Nova Media** (formerly Lumina) are listed here. The for
 ## [Unreleased]
 
 ### Fixed
+- **Rescan folders no longer freezes the window.** Each refresh of the Home shelves decoded every poster and backdrop again on the UI thread, and a rescan refreshed every shelf twice even when nothing had changed. Decoded images are now remembered until the file changes, the rows are only rebuilt when the scan or TMDB actually changed something, and the TMDB pass runs off the UI thread with progress refreshes at most every two seconds.
+- **An empty box no longer appears at the bottom of the window after Rescan folders.** When a scan found nothing new there was nothing to report, but the toast still opened with an empty message. It now stays closed when the message is empty.
 - **Clicking the menu button again closes the open menu.** Windows closed the menu on the press first, then the button's click opened it again. The button now keeps the menu closed when its own press closed it.
 - **Alt+Tab and Win+D work in fullscreen.** Fullscreen sits on top of the taskbar by being always on top, so Windows kept it over the window you switched to and the switch seemed to do nothing. It now steps behind whichever window comes to the front and comes back on top when you choose it again; Win+D brings the desktop up.
 

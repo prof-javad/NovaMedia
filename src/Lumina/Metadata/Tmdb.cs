@@ -134,8 +134,8 @@ public static class Tmdb
         var text = chosen.Text;
         if (Blank(text?.Overview) && !Blank(english.Text?.Overview)) text = (text ?? new Localised(null, null, null, null)) with { Overview = english.Text!.Overview };
         var language = MetadataLanguage.Short(lang);
-        if (!MetadataLanguage.IsEnglish(lang) && !Blank(english.Text?.Title) &&
-            !Blank(text?.Title) && !Blank(text?.OriginalTitle) &&
+        if (text != null && !MetadataLanguage.IsEnglish(lang) && !Blank(english.Text?.Title) &&
+            !Blank(text.Title) && !Blank(text.OriginalTitle) &&
             string.Equals(text.Title, text.OriginalTitle, StringComparison.Ordinal) &&
             !string.Equals(text.OriginalLanguage, language, StringComparison.OrdinalIgnoreCase))
             text = text with { Title = english.Text!.Title };

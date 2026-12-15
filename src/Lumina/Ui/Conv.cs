@@ -17,10 +17,38 @@ public static class Conv
 
     sealed class ImageLoader : IValueConverter
     {
+        // Decoding a poster takes a few milliseconds on the UI thread, and every Refresh (a rescan calls it more than once) asks for all of them
+        // again. Remember the decoded images so a rescan does not decode the whole Home page once more. A changed file (new size or time)
+        // misses the cache, so replaced artwork still shows up.
+        readonly object _gate = new();
+        readonly Dictionary<(string Path, int MaxWidth, long Size, long Ticks), BitmapImage?> _cache = new();
+        readonly Queue<(string Path, int MaxWidth, long Size, long Ticks)> _order = new();
+        const int MaxEntries = 220;
+
         public object? Convert(object? value, Type t, object? p, CultureInfo c)
         {
-            if (value is not string path || string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return null;
+            if (value is not string path || string.IsNullOrWhiteSpace(path)) return null;
             int maxWidth = p is int i ? i : (p is string s && int.TryParse(s, out var parsed) ? parsed : 0);
+            FileInfo fi;
+            try { fi = new FileInfo(path); if (!fi.Exists) return null; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException) { return null; }
+            var key = (path, maxWidth, fi.Length, fi.LastWriteTimeUtc.Ticks);
+            lock (_gate) if (_cache.TryGetValue(key, out var cached)) return cached;
+            var loaded = Load(path, maxWidth);
+            lock (_gate)
+            {
+                if (!_cache.ContainsKey(key))
+                {
+                    _cache[key] = loaded;
+                    _order.Enqueue(key);
+                    while (_cache.Count > MaxEntries && _order.Count > 0) _cache.Remove(_order.Dequeue());
+                }
+            }
+            return loaded;
+        }
+
+        static BitmapImage? Load(string path, int maxWidth)
+        {
             try
             {
                 byte[] bytes;
@@ -60,7 +88,7 @@ public static class Conv
             }
         }
 
-        public object ConvertBack(object? value, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
+        public object? ConvertBack(object? value, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
     }
 
     /// <summary>Loads an image without keeping an OS file lock, optionally downscaling wide artwork to save GPU memory.</summary>
