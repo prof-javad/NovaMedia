@@ -4,12 +4,12 @@ using System.Windows;
 namespace Lumina.Ui;
 
 /// <summary>
-/// The app's typeface (Garet) is compiled into the program as a resource. The player's on-screen controller is drawn by
-/// libmpv, which can only read fonts from a folder, so the two files are written once to a folder of the app's own.
+/// The app's typeface (Inter) is compiled into the program as a resource. The player's on-screen controller is drawn by
+/// libmpv, which can only read fonts from a folder, so the files are written once to a folder of the app's own.
 /// </summary>
 public static class AppFonts
 {
-    static readonly string[] Files = { "Garet-Book.ttf", "Garet-Heavy.ttf" };
+    static readonly string[] Files = { "Inter-Regular.ttf", "Inter-Medium.ttf", "Inter-SemiBold.ttf", "Inter-Bold.ttf", "Inter-ExtraBold.ttf" };
 
     public static string Folder
     {

@@ -44,8 +44,8 @@
     <SolidColorBrush x:Key="Lumina.Brush.AccentGradient" Color="{StaticResource Lumina.Color.Accent}" />
     <SolidColorBrush x:Key="Lumina.Brush.NeonGlow" Color="Transparent" />
 
-    <FontFamily x:Key="Lumina.Font.Display">pack://application:,,,/Assets/Fonts/#Garet, Segoe UI Variable Display, Segoe UI</FontFamily>
-    <FontFamily x:Key="Lumina.Font.Text">pack://application:,,,/Assets/Fonts/#Garet, Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="Lumina.Font.Display">pack://application:,,,/Assets/Fonts/#Inter, Segoe UI Variable Display, Segoe UI</FontFamily>
+    <FontFamily x:Key="Lumina.Font.Text">pack://application:,,,/Assets/Fonts/#Inter, Segoe UI Variable Text, Segoe UI</FontFamily>
     <FontFamily x:Key="Lumina.Font.Mono">Cascadia Mono, Consolas</FontFamily>
 
     <sys:Double x:Key="Lumina.FontSize.Caption">12</sys:Double>

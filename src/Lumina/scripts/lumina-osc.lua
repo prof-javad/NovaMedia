@@ -13,16 +13,15 @@ local C = {
     onprim  = "100D0C",  -- #0C0D10
     black   = "000000",
 }
--- The app writes its font files to a folder libmpv reads (osd-fonts-dir). libass matches the names inside the files, "Garet Book" and
--- "Garet Heavy" (each is its own family there), so bold text asks for the Heavy file instead of a bold flag.
-local FONT = "Garet Book"
-local FONT_BOLD = "Garet Heavy"
+-- The app writes its Inter font files to a folder libmpv reads (osd-fonts-dir).
+local FONT = "Inter"
+local FONT_BOLD = "Inter"
 
 -- Set from Settings through script-opts=lumina-osc-<name>=<value>.
 local opt = { hide_ms = 2600, autohide = "always", skip = 10, click = "none", dclick = "fullscreen", wheel = "volume", controls = "cc+audio+speed+queue+chap+snap+gear", style = "classic", thumbs = "yes", theme = "dark", accent = "5CE1C6" }
-opt.font = "garet"
+opt.font = "inter"
 require("mp.options").read_options(opt, "lumina-osc")
-if opt.font == "system" then FONT, FONT_BOLD = "Segoe UI", "Segoe UI" end     -- no Garet files (the public source has none)
+if opt.font == "system" then FONT, FONT_BOLD = "Segoe UI", "Segoe UI" end     -- fallback when bundled fonts are absent
 local HIDE_AFTER = opt.hide_ms / 1000
 
 -- Which optional buttons sit in the right cluster, left to right. Unknown names and repeats are dropped,
@@ -138,8 +137,8 @@ end
 local function text(x, y, s, size, color, a, anchor, bold, face)
     local is_bold = bold or face == FONT_BOLD
     local family = is_bold and FONT_BOLD or (face or FONT)
-    -- Garet Heavy is its own family (bold is a different font file); the Segoe UI fallback has to ask for bold instead
-    local flag = (opt.font == "system" and is_bold) and 1 or 0
+    -- Inter and Segoe UI both select bold via libass \b1
+    local flag = is_bold and 1 or 0
     L[#L + 1] = string.format("{\\an%d\\pos(%.1f,%.1f)\\fn%s\\fs%.1f\\b%d\\bord0\\shad0\\3a&HFF&\\4a&HFF&\\1c&H%s&\\1a%s}%s",
         anchor or 7, x, y, family, size, flag, color, alpha(a), s)
 end

@@ -11,7 +11,6 @@ artifacts/
 secrets.local.json
 
 # not part of the public source
-src/Lumina/Assets/Fonts/*.ttf
 Logos/
 replica/screens/
 replica/recon.md

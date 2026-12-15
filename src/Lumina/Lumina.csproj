@@ -26,7 +26,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- the Garet typeface is not in the public repository (its licence forbids redistributing the files on their own); without it the program uses Segoe UI -->
+    <!-- Inter (SIL OFL 1.1) typeface compiled into the app; without it the program falls back to Segoe UI -->
     <Resource Include="Assets\Fonts\*.ttf" Condition="'$(NoFonts)' != 'true'" />
     <Resource Include="..\..\assets\brand\app-icon\lumina.ico" Link="Assets\Brand\lumina.ico" />
     <Resource Include="..\..\assets\brand\logo\nova-mark.png" Link="Assets\Brand\nova-mark.png" />
