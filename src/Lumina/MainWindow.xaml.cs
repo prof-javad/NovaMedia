@@ -831,24 +831,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Pages.AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, ev) =>
         {
             if (!FocusMode.GetKeyboard(this) || ev.NewFocus is not FrameworkElement fe) return;
-            if (LibraryPage.IsVisible && fe.IsDescendantOf(LibraryPage))
-            {
-                if (ReferenceEquals(fe, FilterAll) || ReferenceEquals(fe, FilterUnwatched) || ReferenceEquals(fe, FilterProgress)
-                    || ReferenceEquals(fe, SortBox) || ReferenceEquals(fe, ViewGrid) || ReferenceEquals(fe, ViewList) || ReferenceEquals(fe, SizeBox)
-                    || (LibGrid.IsVisible && fe is ListBoxItem topLbi && topLbi.IsDescendantOf(LibGrid) && topLbi.TranslatePoint(new Point(0, 0), LibGrid).Y < 40)
-                    || (LibList.IsVisible && fe is ListBoxItem topRow && topRow.IsDescendantOf(LibList) && LibList.ItemContainerGenerator.IndexFromContainer(topRow) == 0))
-                {
-                    LibraryPage.ScrollToTop();
-                    return;
-                }
-                if ((LibGrid.IsVisible && fe is ListBoxItem botLbi && botLbi.IsDescendantOf(LibGrid) && IsLastGridRow(botLbi))
-                    || (LibList.IsVisible && fe is ListBoxItem botRow && botRow.IsDescendantOf(LibList) && LibList.ItemContainerGenerator.IndexFromContainer(botRow) >= LibList.Items.Count - 1))
-                {
-                    LibraryPage.ScrollToBottom();
-                    return;
-                }
-            }
-            fe.BringIntoView();
+            EnsureKeyboardTargetInView(fe);
         }));
         Pages.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, ev) =>
         {
@@ -1057,6 +1040,97 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }
         if (animate) Fade(target);
         if (Stage.Visibility != Visibility.Visible) FocusFirstInPage();
+    }
+
+    void EnsureKeyboardTargetInView(FrameworkElement fe)
+    {
+        if (fe.ActualHeight <= 0) fe.UpdateLayout();
+
+        // Keep horizontal lists (shelves, cast, episodes) framed with room for the 1.04x zoom + focus ring.
+        var innerSv = FindAncestor<ScrollViewer>(fe);
+        var pageSv = FindPageScroller(fe);
+        if (innerSv != null && innerSv != pageSv && innerSv.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled)
+        {
+            if (innerSv.CanContentScroll)
+            {
+                innerSv.CanContentScroll = false;
+                innerSv.UpdateLayout();
+            }
+            if (innerSv.ScrollableWidth > 0)
+            {
+                var left = fe.TranslatePoint(new Point(0, 0), innerSv).X - 16;
+                var right = fe.TranslatePoint(new Point(fe.ActualWidth, 0), innerSv).X + 16;
+                if (right > innerSv.ViewportWidth)
+                    innerSv.ScrollToHorizontalOffset(Math.Min(innerSv.ScrollableWidth, innerSv.HorizontalOffset + (right - innerSv.ViewportWidth)));
+                else if (left < 0)
+                    innerSv.ScrollToHorizontalOffset(Math.Max(0, innerSv.HorizontalOffset + left));
+            }
+        }
+
+        if (pageSv == null)
+        {
+            fe.BringIntoView();
+            return;
+        }
+
+        if (pageSv == LibraryPage)
+        {
+            if (ReferenceEquals(fe, FilterAll) || ReferenceEquals(fe, FilterUnwatched) || ReferenceEquals(fe, FilterProgress)
+                || ReferenceEquals(fe, SortBox) || ReferenceEquals(fe, ViewGrid) || ReferenceEquals(fe, ViewList) || ReferenceEquals(fe, SizeBox)
+                || (LibGrid.IsVisible && fe is ListBoxItem topLbi && topLbi.IsDescendantOf(LibGrid) && topLbi.TranslatePoint(new Point(0, 0), LibGrid).Y < 40)
+                || (LibList.IsVisible && fe is ListBoxItem topRow && topRow.IsDescendantOf(LibList) && LibList.ItemContainerGenerator.IndexFromContainer(topRow) == 0))
+            {
+                LibraryPage.ScrollToTop();
+                return;
+            }
+            if ((LibGrid.IsVisible && fe is ListBoxItem botLbi && botLbi.IsDescendantOf(LibGrid) && IsLastGridRow(botLbi))
+                || (LibList.IsVisible && fe is ListBoxItem botRow && botRow.IsDescendantOf(LibList) && LibList.ItemContainerGenerator.IndexFromContainer(botRow) >= LibList.Items.Count - 1))
+            {
+                LibraryPage.ScrollToBottom();
+                return;
+            }
+        }
+
+        if (pageSv == HomePage && FindAncestor<Shelf>(fe) is { } firstShelf
+            && KeyBanner.Visibility != Visibility.Visible && Tiles.Visibility != Visibility.Visible
+            && ReferenceEquals(firstShelf, HomeRows.Children.OfType<Shelf>().FirstOrDefault(s => s.IsVisible)))
+        {
+            HomePage.ScrollToTop();
+            return;
+        }
+
+        if (pageSv.ScrollableHeight <= 0) return;
+
+        // Reserve ~22px above and ~24px below the card's layout box so the 1.04x zoom (~7px), focus ring,
+        // and comfortable breathing margin never clip at either viewport edge.
+        const double padTop = 22;
+        const double padBottom = 24;
+        var cardTop = fe.TranslatePoint(new Point(0, 0), pageSv).Y - padTop;
+        var cardBottom = fe.TranslatePoint(new Point(0, fe.ActualHeight), pageSv).Y + padBottom;
+
+        if (pageSv == HomePage && FindAncestor<Shelf>(fe) is { } shelf)
+        {
+            var shelfTop = shelf.TranslatePoint(new Point(0, 0), pageSv).Y - 12;
+            if (cardBottom - shelfTop <= pageSv.ViewportHeight)
+                cardTop = Math.Min(cardTop, shelfTop);
+        }
+
+        if (cardBottom > pageSv.ViewportHeight)
+            pageSv.ScrollToVerticalOffset(Math.Min(pageSv.ScrollableHeight, pageSv.VerticalOffset + (cardBottom - pageSv.ViewportHeight)));
+        else if (cardTop < 0)
+            pageSv.ScrollToVerticalOffset(Math.Max(0, pageSv.VerticalOffset + cardTop));
+
+        SetTopBarSolid(pageSv.VerticalOffset > 4);
+    }
+
+    ScrollViewer? FindPageScroller(DependencyObject d)
+    {
+        for (var cur = d; cur != null && cur != Pages; cur = VisualTreeHelper.GetParent(cur))
+        {
+            if (cur is ScrollViewer sv && (sv == HomePage || sv == LibraryPage || sv == DetailsPage || sv == FoldersPage || sv == PlaylistsPage || sv.IsDescendantOf(SettingsPage)))
+                return sv;
+        }
+        return null;
     }
 
     static bool FocusListItem(ListBox list, int index = -1)

@@ -752,7 +752,130 @@ public class KeyboardNavTests : IDisposable
         });
     }
 
+    [Fact]
+    public void KeyboardArrowNavigationKeepsFocusedCardsFullyInView()
+    {
+        var trace = new List<string>();
+        try
+        {
+            RunSta(() =>
+            {
+                Config.Save(new Dictionary<string, string>
+                {
+                    ["general.tour"] = "false",
+                    ["general.scanOnStart"] = "false",
+                    ["updates.onStart"] = "false",
+                    ["privacy.fetchArtwork"] = "false",
+                    ["interface.startFullscreen"] = "false",
+                });
+                var mediaDir = Path.Combine(_dir, "media");
+                for (int i = 1; i <= 24; i++)
+                {
+                    File.WriteAllBytes(Path.Combine(mediaDir, $"Film {i:00} (2024).mkv"), new byte[32]);
+                    if (i <= 6) File.WriteAllBytes(Path.Combine(mediaDir, $"Series {i:00} S01E01.mkv"), new byte[32]);
+                }
+                Scanner.ScanAll();
+                for (int i = 1; i <= 24; i++)
+                {
+                    Db.SetMatch("movie", $"Film {i:00}", 2024, new Meta("movie", 5000 + i, $"Film {i:00}", "", null, null, 7.5, 2024));
+                    Db.SetDetail("movie", 5000 + i, Detail.Empty with { Genres = new[] { "Action", "Drama", "Sci-Fi", "Thriller" } });
+                }
+                for (int i = 1; i <= 6; i++)
+                {
+                    Db.SetMatch("tv", $"Series {i:00}", null, new Meta("tv", 6000 + i, $"Series {i:00}", "", null, null, 8.0, 2024));
+                    Db.SetDetail("tv", 6000 + i, Detail.Empty with { Genres = new[] { "Thriller", "Mystery", "Crime" } });
+                }
+
+                var win = new MainWindow { Width = 1280, Height = 760 };
+                win.Show();
+                Pump(250);
+
+                var homePage = (ScrollViewer)win.FindName("HomePage");
+                var libPage = (ScrollViewer)win.FindName("LibraryPage");
+                var libGrid = (ListBox)win.FindName("LibGrid");
+                var navMovies = (RadioButton)win.FindName("NavMovies");
+
+                void CheckFocused(string step, ScrollViewer scroller)
+                {
+                    if (Keyboard.FocusedElement is not ListBoxItem lbi) { trace.Add($"{step}: not LBI ({Keyboard.FocusedElement?.GetType().Name})"); return; }
+                    // Account for 1.04x CardRoot scale (~8px visual overhang around layout box)
+                    var topLeft = lbi.TranslatePoint(new Point(0, -8), scroller);
+                    var botRight = lbi.TranslatePoint(new Point(lbi.ActualWidth, lbi.ActualHeight + 8), scroller);
+                    trace.Add($"{step}: y=[{topLeft.Y:0.0}..{botRight.Y:0.0}] vp=[0..{scroller.ViewportHeight:0.0}] off={scroller.VerticalOffset:0.0}/{scroller.ScrollableHeight:0.0}");
+                    Assert.True(topLeft.Y >= -1.0, $"{step} clipped at top: {topLeft.Y:0.0} (scroll={scroller.VerticalOffset:0.0})");
+                    Assert.True(botRight.Y <= scroller.ViewportHeight + 1.0, $"{step} clipped at bottom: {botRight.Y:0.0} > vp {scroller.ViewportHeight:0.0} (scroll={scroller.VerticalOffset:0.0})");
+                    DependencyObject? cur = lbi;
+                    while (cur != null && cur is not Shelf) cur = System.Windows.Media.VisualTreeHelper.GetParent(cur);
+                    if (cur is Shelf shelf)
+                    {
+                        var shelfTop = shelf.TranslatePoint(new Point(0, 0), scroller).Y;
+                        Assert.True(shelfTop >= -1.0, $"{step} shelf '{shelf.Title}' heading clipped at top: {shelfTop:0.0}");
+                    }
+                }
+
+                // Enter HomePage first shelf and walk Down across all shelves
+                Press(win, Key.Down);
+                CheckFocused("Home Down #1", homePage);
+                var firstShelf = (Shelf)win.FindName("ShelfRecent");
+                var firstShelfSv = ScrollForward.FindScroller(firstShelf.FindName("List") as DependencyObject ?? firstShelf);
+                Assert.NotNull(firstShelfSv);
+                Assert.Equal(0.0, firstShelfSv!.HorizontalOffset, 1.0);
+                // Pressing Right stays smoothly near the start, then scrolls horizontally without jumping straight to the end
+                Press(win, Key.Right);
+                Assert.Equal(0.0, firstShelfSv.HorizontalOffset, 1.0);
+                for (int i = 0; i < 6; i++) Press(win, Key.Right);
+                Assert.True(firstShelfSv.HorizontalOffset > 0 && firstShelfSv.HorizontalOffset < firstShelfSv.ScrollableWidth,
+                    $"Expected partial horizontal scroll, got {firstShelfSv.HorizontalOffset}/{firstShelfSv.ScrollableWidth}");
+                for (int i = 0; i < 7; i++) Press(win, Key.Left);
+                Assert.Equal(0.0, firstShelfSv.HorizontalOffset, 1.0);
+                // After keyboard navigation (hidden cursor / pointer over top bar), a two-finger horizontal swipe (WM_MOUSEHWHEEL) still scrolls the focused shelf.
+                var hWnd = new System.Windows.Interop.WindowInteropHelper(win).Handle;
+                int sx = (int)(win.Left + 20), sy = (int)(win.Top + 10);
+                SendMessage(hWnd, 0x020E, (IntPtr)(120 << 16), (IntPtr)((sy << 16) | (sx & 0xFFFF)));
+                Pump(250);
+                Assert.True(firstShelfSv.HorizontalOffset > 0, "Expected horizontal touchpad swipe (WM_MOUSEHWHEEL) after keyboard use to scroll the focused shelf");
+                firstShelfSv.ScrollToHorizontalOffset(0);
+                Pump(50);
+                for (int i = 2; i <= 8; i++)
+                {
+                    Press(win, Key.Down);
+                    CheckFocused($"Home Down #{i}", homePage);
+                }
+                for (int i = 1; i <= 7; i++)
+                {
+                    Press(win, Key.Up);
+                    CheckFocused($"Home Up #{i}", homePage);
+                }
+
+                // Switch to Movies and walk Down then Up through LibGrid rows
+                navMovies.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Pump(150);
+                // Move from top bar -> FilterAll -> LibGrid row 0
+                Press(win, Key.Down);
+                Press(win, Key.Down);
+                for (int i = 0; i < 6; i++)
+                {
+                    CheckFocused($"Movies Down row {i}", libPage);
+                    Press(win, Key.Down);
+                }
+                for (int i = 0; i < 5; i++)
+                {
+                    Press(win, Key.Up);
+                    CheckFocused($"Movies Up step {i}", libPage);
+                }
+
+                win.Close();
+            });
+        }
+        catch (Exception ex)
+        {
+            throw new Exception(string.Join("\n", trace), ex);
+        }
+    }
+
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
     struct RECT { public int Left, Top, Right, Bottom; }
 }

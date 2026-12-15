@@ -65,7 +65,12 @@ public static class SmoothScroll
         int delta = (short)((long)wParam >> 16);
         var screen = new Point((short)((long)lParam & 0xFFFF), (short)(((long)lParam >> 16) & 0xFFFF));
         var hit = VisualTreeHelper.HitTest(root, root.PointFromScreen(screen))?.VisualHit;
-        if (FindSideways(hit) is { } sv) { By(sv, delta, true); handled = true; }
+        var hitSv = FindSideways(hit);
+        var focusedSv = FindSideways(Keyboard.FocusedElement as DependencyObject);
+        // After keyboard navigation the cursor is hidden (OverrideCursor == None) and often parked over TopBar or margin,
+        // so let two-finger horizontal swipes drive the focused shelf/row instead of silently dropping the gesture.
+        var sv = Mouse.OverrideCursor == Cursors.None ? (focusedSv ?? hitSv) : (hitSv ?? focusedSv);
+        if (sv != null) { By(sv, delta, true); handled = true; }
         return IntPtr.Zero;
     }
 
