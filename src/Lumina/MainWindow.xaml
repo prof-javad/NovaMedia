@@ -240,10 +240,10 @@
 
                 <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,22,0">
-                        <Image Source="{StaticResource Lumina.Brand.Mark}" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality"
+                        <Image Source="{StaticResource Lumina.Brand.Mark}" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality"
                                VerticalAlignment="Center" AutomationProperties.Name="Nova Media logo" />
-                        <TextBlock x:Name="Wordmark" Text="Nova" Margin="9,0,0,0" FontFamily="{StaticResource Lumina.Font.Display}" FontSize="19"
-                                   FontWeight="SemiBold" Foreground="{DynamicResource Lumina.Brush.Text}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="Wordmark" Text="OVA" Margin="2,0,0,0" FontFamily="{StaticResource Lumina.Font.Display}" FontSize="27"
+                                   FontWeight="Bold" Foreground="{DynamicResource Lumina.Brush.Text}" VerticalAlignment="Center" />
                     </StackPanel>
 
                     <!-- The five everyday sections as pills; exactly one is current. -->
