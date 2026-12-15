@@ -70,6 +70,8 @@ public static class ThemeManager
         r["Lumina.Color.BgA60"] = Color.FromArgb(0x99, bg.R, bg.G, bg.B);
         r["Lumina.Color.BgA0"] = Color.FromArgb(0x00, bg.R, bg.G, bg.B);
         r["Lumina.Brush.ScrollThumb"] = new SolidColorBrush(IsLight ? Color.FromArgb(0x66, 0x14, 0x16, 0x1A) : Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF));
+        r["Lumina.Brush.SearchGlass"] = new SolidColorBrush(IsLight ? Color.FromArgb(0x88, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
+        r["Lumina.Brush.SearchGlassBorder"] = new SolidColorBrush(IsLight ? Color.FromArgb(0x33, 0x14, 0x16, 0x1A) : Color.FromArgb(0x45, 0xFF, 0xFF, 0xFF));
 
         // the sidebar is frosted glass when the setting is on: 85% of its colour, so text on it holds 4.5:1 even over a white desktop
         if (AppSettings.Bool("interface.translucency"))

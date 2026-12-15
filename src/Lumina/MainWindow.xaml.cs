@@ -348,7 +348,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Wordmark.Visibility = room ? Visibility.Visible : Visibility.Collapsed;
         foreach (var icon in new[] { NavHomeIcon, NavMoviesIcon, NavShowsIcon, NavResumeIcon, NavUnwatchedIcon, NavPlaylistsIcon })
             icon.Visibility = room ? Visibility.Visible : Visibility.Collapsed;
-        SearchField.Width = room ? 260 : 210;   // the section names come first; the field gives up the room they need
+        if (_searchExpanded) SearchField.Width = ExpandedSearchWidth;
         FitBillboard();
     }
 
@@ -1322,9 +1322,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             }
             else if (e.Key is Key.Left or Key.Right && focused == SearchBox && TopBar.IsKeyboardFocusWithin)
             {
-                // At either end of the text the arrow keys leave the field for the next top-bar control.
-                if (e.Key == Key.Left && (SearchBox.CaretIndex > 0 || SearchBox.SelectionLength > 0)) return;
-                if (e.Key == Key.Right && (SearchBox.CaretIndex < SearchBox.Text.Length || SearchBox.SelectionLength > 0)) return;
+                // When collapsed to the magnifying-glass icon, Left/Right always move across the top bar instead of an invisible caret.
+                if (_searchExpanded)
+                {
+                    if (e.Key == Key.Left && (SearchBox.CaretIndex > 0 || SearchBox.SelectionLength > 0)) return;
+                    if (e.Key == Key.Right && (SearchBox.CaretIndex < SearchBox.Text.Length || SearchBox.SelectionLength > 0)) return;
+                }
                 HeaderTraverse(SearchBox, e.Key == Key.Right);
                 e.Handled = true;
             }
@@ -2033,6 +2036,31 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     bool _suppressSearchKeyboard;
 
+    bool _searchExpanded;
+    const double CollapsedSearchWidth = 38;
+    double ExpandedSearchWidth => ActualWidth >= 1260 ? 260 : 210;
+
+    void SetSearchExpanded(bool expanded)
+    {
+        if (_searchExpanded == expanded) return;
+        _searchExpanded = expanded;
+        double targetW = expanded ? ExpandedSearchWidth : CollapsedSearchWidth;
+        double targetOpacity = expanded ? 1.0 : 0.0;
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            SearchField.BeginAnimation(WidthProperty, null);
+            SearchInputWrap.BeginAnimation(OpacityProperty, null);
+            SearchField.Width = targetW;
+            SearchInputWrap.Opacity = targetOpacity;
+            return;
+        }
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        SearchField.BeginAnimation(WidthProperty,
+            new DoubleAnimation(double.IsNaN(SearchField.Width) ? CollapsedSearchWidth : SearchField.Width, targetW, TimeSpan.FromMilliseconds(expanded ? 220 : 180)) { EasingFunction = ease });
+        SearchInputWrap.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(SearchInputWrap.Opacity, targetOpacity, TimeSpan.FromMilliseconds(expanded ? 180 : 130)) { EasingFunction = ease });
+    }
+
     // An air mouse has no keyboard, so a click or tap in the search field opens the keyboard inside the window.
     // Arriving with the arrow keys does not open it by itself: Enter (the OK button of the air mouse) opens it.
     void OnSearchFocus(object sender, KeyboardFocusChangedEventArgs e)
@@ -2042,7 +2070,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     // A click in the field opens it again even when the field already has the focus, e.g. after Escape or the close key.
-    void OnSearchClick(object sender, MouseButtonEventArgs e) => ShowKeyboard(SearchBox);
+    void OnSearchClick(object sender, MouseButtonEventArgs e)
+    {
+        if (!SearchBox.IsKeyboardFocusWithin) SearchBox.Focus();
+        ShowKeyboard(SearchBox);
+    }
 
     // Enter opens it with the focus in the keys, so the arrow keys pick a key and Enter types it.
     void OnSearchEnter(object sender, KeyEventArgs e)
@@ -2055,11 +2087,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>True when the click landed inside the search field or the keyboard, so the keyboard stays.</summary>
     bool InSearchArea(object source) =>
         source is DependencyObject d
-        && (d == SearchBox || SearchBox.IsAncestorOf(d) || d == KeyPadHost || (KeyPadHost.Child != null && KeyPadHost.IsAncestorOf(d)));
+        && (d == SearchField || SearchField.IsAncestorOf(d) || d == SearchBox || SearchBox.IsAncestorOf(d) || d == KeyPadHost || (KeyPadHost.Child != null && KeyPadHost.IsAncestorOf(d)));
 
     // The keyboard is drawn with the app's own theme and writes into the field, so it needs no extra process.
     void ShowKeyboard(TextBox target, bool keys = false)
     {
+        SetSearchExpanded(true);
         if (_keyboard == null)
         {
             _keyboard = new ScreenKeyboard(target);
@@ -2078,6 +2111,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var toResults = _page == Page.Library && _libMode == "search" && (LibGrid.Items.Count > 0 || LibList.Items.Count > 0);
         KeyPadHost.Child = null;
         KeyPadHost.Visibility = Visibility.Collapsed;
+        SetSearchExpanded(false);
         if (toResults)
         {
             Dispatcher.BeginInvoke(() =>
@@ -2099,6 +2133,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
         if (_quietSearch) return;
+        if (!_searchExpanded && SearchBox.Text.Length > 0 && SearchBox.IsKeyboardFocused) SetSearchExpanded(true);
         _query = SearchBox.Text.Trim();
         if (_query.Length == 0)
         {

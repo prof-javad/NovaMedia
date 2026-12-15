@@ -1019,6 +1019,79 @@ public class KeyboardNavTests : IDisposable
         });
     }
 
+    [Fact]
+    public void CollapsibleSearchExpandsWithKeyboardAndCollapsesOnClose()
+    {
+        RunSta(() =>
+        {
+            Config.Save(new Dictionary<string, string>
+            {
+                ["general.tour"] = "false",
+                ["general.scanOnStart"] = "false",
+                ["updates.onStart"] = "false",
+                ["privacy.fetchArtwork"] = "false",
+                ["interface.startFullscreen"] = "false",
+            });
+
+            var win = new MainWindow { Width = 1320, Height = 760 };
+            win.Show();
+            Pump(200);
+
+            var searchField = (Grid)win.FindName("SearchField");
+            var searchInputWrap = (Grid)win.FindName("SearchInputWrap");
+            var searchBox = (TextBox)win.FindName("SearchBox");
+            var menuBtn = (Button)win.FindName("MenuBtn");
+            var keyPadHost = (Border)win.FindName("KeyPadHost");
+            var libGrid = (ListBox)win.FindName("LibGrid");
+
+            // Collapsed at startup: only the 38px magnifying-glass icon shows
+            Assert.Equal(38.0, searchField.Width, 0.5);
+            Assert.Equal(0.0, searchInputWrap.Opacity, 0.05);
+            Assert.Equal(Visibility.Collapsed, keyPadHost.Visibility);
+
+            // Walking right along top bar reaches SearchBox (still collapsed) and continues smoothly to MenuBtn
+            for (int i = 0; i < 6; i++) Press(win, Key.Right);
+            Assert.Same(searchBox, Keyboard.FocusedElement);
+            Assert.Equal(38.0, searchField.Width, 0.5);
+
+            Press(win, Key.Right);
+            Assert.Same(menuBtn, Keyboard.FocusedElement);
+            Press(win, Key.Left);
+            Assert.Same(searchBox, Keyboard.FocusedElement);
+
+            // Pressing Enter expands the search box beside the icon and opens the on-screen keyboard
+            Press(win, Key.Enter);
+            Pump(320);
+            Assert.Equal(260.0, searchField.Width, 0.5);
+            Assert.Equal(1.0, searchInputWrap.Opacity, 0.05);
+            Assert.Equal(Visibility.Visible, keyPadHost.Visibility);
+
+            // Typing shows the query in SearchBox and renders results
+            searchBox.Text = "Movie";
+            Pump(150);
+            Assert.True(libGrid.Items.Count >= 1);
+
+            // Closing the keyboard collapses SearchField back to 38px while keeping search results and moving focus to first poster
+            Press(win, Key.Escape);
+            Pump(300);
+            Assert.Equal(Visibility.Collapsed, keyPadHost.Visibility);
+            Assert.Equal(38.0, searchField.Width, 0.5);
+            Assert.Equal(0.0, searchInputWrap.Opacity, 0.05);
+            Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+
+            // Returning to TopBar with existing query lets Left/Right traverse past the collapsed search icon without caret trapping
+            Press(win, Key.Escape);
+            Pump(100);
+            menuBtn.Focus();
+            Press(win, Key.Left);
+            Assert.Same(searchBox, Keyboard.FocusedElement);
+            Press(win, Key.Left);
+            Assert.NotSame(searchBox, Keyboard.FocusedElement);
+
+            win.Close();
+        });
+    }
+
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
     [System.Runtime.InteropServices.DllImport("user32.dll")]

@@ -271,24 +271,48 @@
 
                 <!-- Search and the menu. With the window buttons in the menu, this cluster owns the right edge. -->
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
-                    <Grid x:Name="SearchField" Width="260" Margin="0,0,10,0">
-                        <TextBox x:Name="SearchBox" Style="{StaticResource Lumina.Search}" TextChanged="OnSearchChanged"
-                                 GotKeyboardFocus="OnSearchFocus" PreviewMouseDown="OnSearchClick" PreviewKeyDown="OnSearchEnter"
-                                 AutomationProperties.Name="Search your library" />
-                        <ui:SymbolIcon Symbol="Search20" FontSize="16" Foreground="{DynamicResource Lumina.Brush.TextMuted}"
-                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False" />
-                        <TextBlock Text="Search movies, shows..." Margin="36,0,12,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsHitTestVisible="False">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource Lumina.Text.Muted}">
+                    <Grid x:Name="SearchField" Width="38" Height="38" ClipToBounds="True" Margin="0,0,10,0" Cursor="Hand"
+                          Background="Transparent" PreviewMouseDown="OnSearchClick">
+                        <Grid x:Name="SearchInputWrap" Opacity="0">
+                            <TextBox x:Name="SearchBox" Style="{StaticResource Lumina.Search}"
+                                     TextChanged="OnSearchChanged" GotKeyboardFocus="OnSearchFocus" PreviewKeyDown="OnSearchEnter"
+                                     AutomationProperties.Name="Search your library" />
+                            <TextBlock Text="Search movies, shows..." Margin="40,0,12,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Lumina.Text.Muted}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text.Length, ElementName=SearchBox}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <ui:SymbolIcon x:Name="SearchIcon" Symbol="Search24" FontSize="23" Panel.ZIndex="1"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="7.5,0,0,0" IsHitTestVisible="False">
+                            <ui:SymbolIcon.Style>
+                                <Style TargetType="ui:SymbolIcon">
+                                    <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Text.Length, ElementName=SearchBox}" Value="0">
-                                            <Setter Property="Visibility" Value="Visible" />
+                                        <DataTrigger Binding="{Binding IsMouseOver, ElementName=SearchField}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                                        </DataTrigger>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding IsKeyboardFocused, ElementName=SearchBox}" Value="True" />
+                                                <Condition Binding="{Binding (app:FocusMode.Keyboard), RelativeSource={RelativeSource AncestorType=Window}}" Value="True" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                                        </MultiDataTrigger>
+                                        <DataTrigger Binding="{Binding Opacity, ElementName=SearchInputWrap}" Value="1">
+                                            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.TextMuted}" />
                                         </DataTrigger>
                                     </Style.Triggers>
-                                    <Setter Property="Visibility" Value="Collapsed" />
                                 </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                            </ui:SymbolIcon.Style>
+                        </ui:SymbolIcon>
                     </Grid>
                     <Button x:Name="MenuBtn" Width="38" Height="38" Background="Transparent" BorderThickness="0"
                             Cursor="Hand" FocusVisualStyle="{x:Null}"
@@ -298,9 +322,9 @@
                             <ControlTemplate TargetType="Button">
                                 <Border Background="Transparent">
                                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                        <Border x:Name="Bar1" Width="22" Height="2.4" CornerRadius="1.2" Background="{DynamicResource Lumina.Brush.TextMuted}" />
-                                        <Border x:Name="Bar2" Width="22" Height="2.4" CornerRadius="1.2" Margin="0,5,0,5" Background="{DynamicResource Lumina.Brush.TextMuted}" />
-                                        <Border x:Name="Bar3" Width="22" Height="2.4" CornerRadius="1.2" Background="{DynamicResource Lumina.Brush.TextMuted}" />
+                                        <Border x:Name="Bar1" Width="22" Height="2.4" CornerRadius="1.2" Background="{DynamicResource Lumina.Brush.Text}" />
+                                        <Border x:Name="Bar2" Width="22" Height="2.4" CornerRadius="1.2" Margin="0,5,0,5" Background="{DynamicResource Lumina.Brush.Text}" />
+                                        <Border x:Name="Bar3" Width="22" Height="2.4" CornerRadius="1.2" Background="{DynamicResource Lumina.Brush.Text}" />
                                     </StackPanel>
                                 </Border>
                                 <ControlTemplate.Triggers>

@@ -528,9 +528,35 @@
         </Setter>
     </Style>
 
-    <!-- Top-bar search: same field with a leading magnifier slot. -->
+    <!-- Top-bar search: translucent glass field with a leading magnifier slot. -->
     <Style x:Key="Lumina.Search" TargetType="TextBox" BasedOn="{StaticResource Lumina.Input}">
-        <Setter Property="Padding" Value="34,8,12,8" />
+        <Setter Property="Padding" Value="38,8,12,8" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Bd" CornerRadius="{StaticResource Lumina.Radius.Control}"
+                            Background="{DynamicResource Lumina.Brush.SearchGlass}"
+                            BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.SearchGlassBorder}">
+                        <Grid>
+                            <ScrollViewer x:Name="PART_ContentHost" />
+                            <TextBlock x:Name="Hint" Text="{TemplateBinding Tag}" Margin="{TemplateBinding Padding}" IsHitTestVisible="False"
+                                       Foreground="{DynamicResource Lumina.Brush.TextFaint}" Visibility="Collapsed" VerticalAlignment="Top" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Text" Value="">
+                            <Setter TargetName="Hint" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.BorderInput}" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- ===== Progress (thin, accent) ===== -->
