@@ -37,8 +37,8 @@ SetupIconFile=..\assets\brand\app-icon\lumina.ico
 SetupLogging=yes
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
-Name: "assoc"; Description: "Show Nova Media in the Open with list for video files"
+Name: "desktopicon"; Description: "Create a desktop shortcut"
+Name: "assoc"; Description: "Show Nova Media in the Open with list for video files"; Flags: unchecked
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
@@ -49,7 +49,7 @@ Name: "{autodesktop}\Nova Media"; Filename: "{app}\NovaMedia.exe"; Tasks: deskto
 
 [Run]
 Filename: "{app}\NovaMedia.exe"; Parameters: "--register-types"; Tasks: assoc; Flags: runhidden waituntilterminated
-Filename: "{app}\NovaMedia.exe"; Description: "Start Nova Media"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\NovaMedia.exe"; Description: "Start Nova Media"; Flags: nowait postinstall skipifsilent unchecked
 
 [UninstallRun]
 Filename: "{app}\NovaMedia.exe"; Parameters: "--unregister-types"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterTypes"
