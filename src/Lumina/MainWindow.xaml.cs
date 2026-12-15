@@ -4969,6 +4969,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 ShowGlobalToast("Opened Quick Setup", 1800);
                 break;
             case "minimize-app":
+                _fs.RememberMonitor();
                 WindowState = WindowState.Minimized;
                 ShowGlobalToast("Nova Media hidden", 1800);
                 break;

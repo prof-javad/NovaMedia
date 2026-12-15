@@ -94,6 +94,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
     ResizeMode _resize;
     bool _topmost;
     Rect _bounds;
+    (int X, int Y, int W, int H)? _fsBounds;
     HwndSource? _source;
     WinEventProc? _foregroundProc;    // the system holds only the pointer, so it must stay alive as a field
     IntPtr _foregroundHook;
@@ -159,6 +160,16 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
 
     void OnActivated(object? s, EventArgs e) { if (On) window.Topmost = true; }
 
+    /// <summary>Records the monitor the window currently occupies so restoring from minimized returns to the same monitor.</summary>
+    public void RememberMonitor()
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd != IntPtr.Zero && !IsIconic(hwnd))
+            _fsBounds = MonitorBounds(hwnd);
+    }
+
+    (int X, int Y, int W, int H) TargetBounds(IntPtr hwnd) => _fsBounds ?? MonitorBounds(hwnd);
+
     /// <summary>Re-asserts fullscreen bounds and topmost z-order when already in fullscreen (e.g. after restoring from minimized).</summary>
     public void EnsureFullscreen()
     {
@@ -167,7 +178,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
         window.Topmost = true;
         var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return;
-        var (x, y, w, h) = LeaveTaskbarEdge(MonitorBounds(hwnd));
+        var (x, y, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
         SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
     }
     void OnStateChanged(object? s, EventArgs e)
@@ -175,7 +186,8 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
         if (!On || window.WindowState == WindowState.Minimized) return;
         if (window.WindowState == WindowState.Maximized) window.WindowState = WindowState.Normal;
         var hwnd = new WindowInteropHelper(window).Handle;
-        var (x, y, w, h) = LeaveTaskbarEdge(MonitorBounds(hwnd));
+        if (hwnd == IntPtr.Zero || IsIconic(hwnd)) return;
+        var (x, y, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
         SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
     }
 
@@ -184,7 +196,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
         if (!On || IsIconic(hwnd) || window.WindowState == WindowState.Minimized) return IntPtr.Zero;
         if (msg == WM_GETMINMAXINFO)
         {
-            var (_, _, w, h) = LeaveTaskbarEdge(MonitorBounds(hwnd));
+            var (_, _, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
             var info = Marshal.PtrToStructure<MinMaxInfo>(lParam);
             info.MaxPosition = new Point32 { X = 0, Y = 0 };
             info.MaxSize = new Point32 { X = w, Y = h };
@@ -197,7 +209,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
             var wp = Marshal.PtrToStructure<WindowPos>(lParam);
             if ((wp.Flags & SWP_NOSIZE) == 0)
             {
-                var (x, y, w, h) = LeaveTaskbarEdge(MonitorBounds(hwnd));
+                var (x, y, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
                 // Prevent WPF / WindowChrome from clamping fullscreen bounds back to MonitorWorkArea.
                 bool nearScreen = wp.Cx >= w - 100 && wp.Cy >= h - 150
                     && ((wp.Flags & SWP_NOMOVE) != 0 || (wp.X > -10000 && wp.Y > -10000));
@@ -272,7 +284,8 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
         if (chrome != null) chrome.Visibility = keepChrome ? Visibility.Visible : Visibility.Collapsed;
 
         var hwnd = new WindowInteropHelper(window).Handle;
-        var (x, y, w, h) = LeaveTaskbarEdge(MonitorBounds(hwnd));
+        if (_fsBounds == null && !IsIconic(hwnd)) _fsBounds = MonitorBounds(hwnd);
+        var (x, y, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
         _reveal.Start();
         On = true;
         _foregroundProc = OnForegroundEvent;
@@ -287,6 +300,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
     {
         if (!On) return;
         On = false;
+        _fsBounds = null;
         if (_foregroundHook != IntPtr.Zero) { UnhookWinEvent(_foregroundHook); _foregroundHook = IntPtr.Zero; }
         _foregroundProc = null;
         _source?.RemoveHook(Hook);
