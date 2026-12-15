@@ -247,7 +247,7 @@
                     </StackPanel>
 
                     <!-- The five everyday sections as pills; exactly one is current. -->
-                    <StackPanel x:Name="NavRow" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel x:Name="NavRow" Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent">
                     <RadioButton x:Name="NavHome" Content="Home" GroupName="nav" IsChecked="True" Style="{StaticResource Lumina.Nav.Pill}" Click="OnNav" CommandParameter="home">
                         <RadioButton.Tag><ui:SymbolIcon x:Name="NavHomeIcon" Symbol="Home24" FontSize="17" Margin="0,0,8,0" /></RadioButton.Tag>
                     </RadioButton>

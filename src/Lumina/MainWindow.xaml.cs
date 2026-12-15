@@ -1683,27 +1683,45 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     bool _navPreviewWired;
+    RadioButton? _navHovered;
 
     void WireNavPreview()
     {
         if (_navPreviewWired) return;
         _navPreviewWired = true;
+        // Keep the preview pinned while the pointer crosses the margin gap inside NavRow so the checked tab never flashes back on.
+        NavRow.MouseLeave += (_, _) =>
+        {
+            _navHovered = null;
+            UpdateNavPreview();
+        };
         foreach (var r in new[] { NavHome, NavMovies, NavShows, NavResume, NavUnwatched, NavPlaylists })
         {
-            r.MouseEnter += (_, _) => UpdateNavPreview(hovered: r);
-            r.MouseLeave += (_, _) => UpdateNavPreview();
+            r.MouseEnter += (_, _) =>
+            {
+                _navHovered = r;
+                UpdateNavPreview();
+            };
+            r.MouseLeave += (_, _) =>
+            {
+                if (!NavRow.IsMouseOver)
+                {
+                    _navHovered = null;
+                    UpdateNavPreview();
+                }
+            };
             r.GotKeyboardFocus += (_, _) => UpdateNavPreview();
             r.LostKeyboardFocus += (_, _) => Dispatcher.BeginInvoke(() => UpdateNavPreview(), System.Windows.Threading.DispatcherPriority.Input);
         }
     }
 
-    void UpdateNavPreview(RadioButton? hovered = null)
+    void UpdateNavPreview()
     {
         var pills = new[] { NavHome, NavMovies, NavShows, NavResume, NavUnwatched, NavPlaylists };
         RadioButton? target = null;
         if (FocusMode.GetKeyboard(this))
             target = pills.FirstOrDefault(r => r.IsKeyboardFocused);
-        target ??= hovered ?? pills.FirstOrDefault(r => r.IsMouseOver);
+        target ??= _navHovered ?? pills.FirstOrDefault(r => r.IsMouseOver);
 
         foreach (var r in pills)
         {
