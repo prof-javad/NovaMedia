@@ -873,6 +873,112 @@ public class KeyboardNavTests : IDisposable
         }
     }
 
+    [Fact]
+    public void HomeBillboardDisplaysSlidesAndSupportsDpadNavigation()
+    {
+        RunSta(() =>
+        {
+            Config.Save(new Dictionary<string, string>
+            {
+                ["general.tour"] = "false",
+                ["general.scanOnStart"] = "false",
+                ["updates.onStart"] = "false",
+                ["privacy.fetchArtwork"] = "false",
+                ["interface.startFullscreen"] = "false",
+            });
+
+            var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=");
+            foreach (var name in new[] { "/bb1.png", "/bb2.png", "/bb1logo.png" })
+            {
+                var fp = Db.ArtPath(name);
+                Directory.CreateDirectory(Path.GetDirectoryName(fp)!);
+                File.WriteAllBytes(fp, png);
+            }
+
+            Db.SetMatch("movie", "Movie One", 2024, new Meta("movie", 999, "Movie One", "An epic adventure across uncharted worlds.", null, "/bb1.png", 8.4, 2024));
+            Db.SetDetail("movie", 999, Detail.Empty with { Runtime = 173, Logo = "/bb1logo.png", Genres = new[] { "Action", "Adventure", "Drama" } });
+            Db.SetRatings("movie", 999, new Ratings("8.4", "92%"));
+
+            Db.SetMatch("movie", "Movie Two", 2023, new Meta("movie", 998, "Movie Two", "A quiet mystery in winter.", null, "/bb2.png", 7.8, 2023));
+            Db.SetDetail("movie", 998, Detail.Empty with { Runtime = 112, Genres = new[] { "Mystery", "Drama" } });
+
+            var win = new MainWindow { Width = 1280, Height = 760 };
+            win.Show();
+            Pump(250);
+
+            var billboard = Assert.IsType<HeroBillboard>(win.FindName("Billboard"));
+            var homePage = (ScrollViewer)win.FindName("HomePage");
+            var navHome = (RadioButton)win.FindName("NavHome");
+            var detailsPage = (ScrollViewer)win.FindName("DetailsPage");
+            var dotsPanel = Assert.IsType<StackPanel>(billboard.FindName("DotsPanel"));
+
+            Assert.Equal(Visibility.Visible, billboard.Visibility);
+            Assert.Equal(2, billboard.SlideCount);
+            Assert.Equal(0, billboard.CurrentIndex);
+            Assert.Equal(0.0, homePage.Margin.Top);
+
+            // Verify active slide dot has a colored fill that actually animates forward
+            if (SystemParameters.ClientAreaAnimation)
+            {
+                var dot0 = Assert.IsType<Border>(dotsPanel.Children[0]);
+                var fill0 = Assert.IsType<Border>(dot0.Child);
+                Assert.Equal(Visibility.Visible, fill0.Visibility);
+                var tt0 = Assert.IsType<System.Windows.Media.TranslateTransform>(fill0.RenderTransform);
+                Assert.True(tt0.X > -56.0, $"Expected active dot loading progress to advance from -56, got {tt0.X}");
+            }
+
+            // Down from header lands on Billboard Play button
+            Press(win, Key.Down);
+            Assert.Same(billboard.PrimaryButton, Keyboard.FocusedElement);
+
+            // Right moves to More Info, Right again clamps cleanly; Left goes back to Play
+            Press(win, Key.Right);
+            Assert.Same(billboard.SecondaryButton, Keyboard.FocusedElement);
+            Press(win, Key.Right);
+            Assert.Same(billboard.SecondaryButton, Keyboard.FocusedElement);
+            Press(win, Key.Left);
+            Assert.Same(billboard.PrimaryButton, Keyboard.FocusedElement);
+
+            // Down drops into the first shelf below Billboard; Up returns to Billboard Play at scroll 0
+            Press(win, Key.Down);
+            Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+            Press(win, Key.Up);
+            Assert.Same(billboard.PrimaryButton, Keyboard.FocusedElement);
+            Assert.Equal(0.0, homePage.VerticalOffset);
+
+            // Up from Billboard returns to top header
+            Press(win, Key.Up);
+            Assert.Same(navHome, Keyboard.FocusedElement);
+
+            // Slide switching and More Info -> Details -> Escape return
+            billboard.JumpTo(1);
+            Pump(450);
+            Assert.Equal(1, billboard.CurrentIndex);
+
+            Press(win, Key.Down);
+            Press(win, Key.Right);
+            Assert.Same(billboard.SecondaryButton, Keyboard.FocusedElement);
+            billboard.SecondaryButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Pump(250);
+            Assert.Equal(Visibility.Visible, detailsPage.Visibility);
+
+            Press(win, Key.Escape);
+            Pump(250);
+            Assert.Equal(Visibility.Visible, homePage.Visibility);
+            Assert.Same(billboard.SecondaryButton, Keyboard.FocusedElement);
+
+            // Switching across Dark / Light / Neon Aurora keeps Billboard healthy
+            Lumina.Themes.ThemeManager.Apply("light");
+            Pump(60);
+            Lumina.Themes.ThemeManager.Apply("aurora");
+            Pump(60);
+            Lumina.Themes.ThemeManager.Apply("dark");
+            Pump(60);
+
+            win.Close();
+        });
+    }
+
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
     [System.Runtime.InteropServices.DllImport("user32.dll")]

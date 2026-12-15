@@ -349,7 +349,18 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         foreach (var icon in new[] { NavHomeIcon, NavMoviesIcon, NavShowsIcon, NavResumeIcon, NavUnwatchedIcon, NavPlaylistsIcon })
             icon.Visibility = room ? Visibility.Visible : Visibility.Collapsed;
         SearchField.Width = room ? 260 : 210;   // the section names come first; the field gives up the room they need
+        FitBillboard();
     }
+
+    void FitBillboard()
+    {
+        if (Billboard.Visibility != Visibility.Visible || ActualHeight <= 0 || ActualWidth <= 0) return;
+        Billboard.Height = Math.Clamp(Math.Min(ActualHeight * 0.72, ActualWidth * 0.46), 400, 620);
+    }
+
+    void UpdateBillboardPlayback() =>
+        Billboard.SetActive(_page == Page.Home && IsActive && WindowState != WindowState.Minimized
+                            && Stage.Visibility != Visibility.Visible && Billboard.IsVisible);
 
     // ================= right-click menus =================
 
@@ -752,10 +763,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         SmoothScroll.Attach(this);
         // A maximized window with its own title bar hides an auto-hiding taskbar; let hovering the screen edge bring it up anyway.
         void UpdateReveal() { if (WindowState == WindowState.Maximized && !_fs.On) _taskbarReveal.Start(); else if (!_fs.On) _taskbarReveal.Stop(); }
-        StateChanged += (_, _) => UpdateReveal();
+        StateChanged += (_, _) => { UpdateReveal(); UpdateBillboardPlayback(); };
         Loaded += (_, _) => UpdateReveal();
+        Activated += (_, _) => UpdateBillboardPlayback();
+        Deactivated += (_, _) => UpdateBillboardPlayback();
         SourceInitialized += (_, _) => System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle)?.AddHook(TouchHook);
-        Stage.IsVisibleChanged += (_, _) => { UpdateTitleRow(); Lumina.Windows.PlaybackPriority.Set(Stage.IsVisible); ApplyTranslucency(); };
+        Stage.IsVisibleChanged += (_, _) => { UpdateTitleRow(); Lumina.Windows.PlaybackPriority.Set(Stage.IsVisible); ApplyTranslucency(); UpdateBillboardPlayback(); };
+        Billboard.PlayRequested += en => { var next = en.Next; Play(next.Path, next); };
+        Billboard.InfoRequested += en => { SaveHomePosition(); _homeReturnControl = Billboard.SecondaryButton; ShowDetails(en.Key); };
         SizeChanged += (_, _) => FitTopBar();
         Loaded += (_, _) => ApplyTranslucency();
         Loaded += (_, _) => FitTopBar();
@@ -1039,6 +1054,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             SetTopBarSolid(DetailsPage.VerticalOffset > 4);
         }
         if (animate) Fade(target);
+        UpdateBillboardPlayback();
         if (Stage.Visibility != Visibility.Visible) FocusFirstInPage();
     }
 
@@ -1091,9 +1107,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             }
         }
 
-        if (pageSv == HomePage && FindAncestor<Shelf>(fe) is { } firstShelf
-            && KeyBanner.Visibility != Visibility.Visible && Tiles.Visibility != Visibility.Visible
-            && ReferenceEquals(firstShelf, HomeRows.Children.OfType<Shelf>().FirstOrDefault(s => s.IsVisible)))
+        if (pageSv == HomePage && (fe.IsDescendantOf(Billboard) ||
+            (FindAncestor<Shelf>(fe) is { } firstShelf
+             && Billboard.Visibility != Visibility.Visible && KeyBanner.Visibility != Visibility.Visible && Tiles.Visibility != Visibility.Visible
+             && ReferenceEquals(firstShelf, HomeRows.Children.OfType<Shelf>().FirstOrDefault(s => s.IsVisible)))))
         {
             HomePage.ScrollToTop();
             return;
@@ -1102,23 +1119,25 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (pageSv.ScrollableHeight <= 0) return;
 
         // Reserve ~22px above and ~24px below the card's layout box so the 1.04x zoom (~7px), focus ring,
-        // and comfortable breathing margin never clip at either viewport edge.
+        // and comfortable breathing margin never clip at either viewport edge. When Home sits full-bleed
+        // behind TopBar (billboard active), keep scrolled-to shelves clear of the 64px top bar.
         const double padTop = 22;
         const double padBottom = 24;
+        var topSafe = pageSv == HomePage && HomePage.Margin.Top < 1 && pageSv.VerticalOffset > 0 ? 72.0 : 0.0;
         var cardTop = fe.TranslatePoint(new Point(0, 0), pageSv).Y - padTop;
         var cardBottom = fe.TranslatePoint(new Point(0, fe.ActualHeight), pageSv).Y + padBottom;
 
         if (pageSv == HomePage && FindAncestor<Shelf>(fe) is { } shelf)
         {
             var shelfTop = shelf.TranslatePoint(new Point(0, 0), pageSv).Y - 12;
-            if (cardBottom - shelfTop <= pageSv.ViewportHeight)
+            if (cardBottom - shelfTop <= pageSv.ViewportHeight - topSafe)
                 cardTop = Math.Min(cardTop, shelfTop);
         }
 
         if (cardBottom > pageSv.ViewportHeight)
             pageSv.ScrollToVerticalOffset(Math.Min(pageSv.ScrollableHeight, pageSv.VerticalOffset + (cardBottom - pageSv.ViewportHeight)));
-        else if (cardTop < 0)
-            pageSv.ScrollToVerticalOffset(Math.Max(0, pageSv.VerticalOffset + cardTop));
+        else if (cardTop < topSafe)
+            pageSv.ScrollToVerticalOffset(Math.Max(0, pageSv.VerticalOffset + (cardTop - topSafe)));
 
         SetTopBarSolid(pageSv.VerticalOffset > 4);
     }
@@ -1215,6 +1234,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                         return true;
                     }
                 }
+                if (Billboard.Visibility == Visibility.Visible && Billboard.PrimaryButton.Focus()) return true;
                 if (HomeRows.Visibility == Visibility.Visible)
                 {
                     foreach (var c in HomeRows.Children.OfType<Shelf>().Where(s => s.Visibility == Visibility.Visible))
@@ -1414,7 +1434,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     }
                     else if (e.Key == Key.Up)
                     {
-                        FocusHeader();                        // the top bar sits above the first shelf
+                        if (Billboard.Visibility == Visibility.Visible) Billboard.PrimaryButton.Focus();
+                        else FocusHeader();                        // the top bar sits above the first shelf
                         HomePage.ScrollToTop();
                     }
                     e.Handled = true;
@@ -1425,6 +1446,30 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     e.Handled = true;
                     return;
                 }
+            }
+            else if (Billboard.Visibility == Visibility.Visible && Billboard.IsKeyboardFocusWithin)
+            {
+                if (e.Key == Key.Up)
+                {
+                    FocusHeader();
+                    HomePage.ScrollToTop();
+                }
+                else if (e.Key == Key.Down)
+                {
+                    var visible = HomeRows.Children.OfType<FrameworkElement>().Where(c => c.IsVisible && (c is Shelf or Button)).ToList();
+                    if (visible.FirstOrDefault() is Shelf firstShelf) FocusListItem(firstShelf.List);
+                    else visible.FirstOrDefault()?.Focus();
+                }
+                else if (e.Key == Key.Right && ReferenceEquals(focused, Billboard.PrimaryButton))
+                {
+                    Billboard.SecondaryButton.Focus();
+                }
+                else if (e.Key == Key.Left && ReferenceEquals(focused, Billboard.SecondaryButton))
+                {
+                    Billboard.PrimaryButton.Focus();
+                }
+                e.Handled = true;
+                return;
             }
             else if (focused is Button btn && HomeRows.Children.Contains(btn))
             {
@@ -2091,6 +2136,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         EmptyState.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         HomeRows.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         KeyBanner.Visibility = !empty && string.IsNullOrEmpty(Config.TmdbKey) ? Visibility.Visible : Visibility.Collapsed;
+        RefreshBillboard();
 
         var movies = _entries.Where(e => !e.IsShow).ToList();
         var shows = _entries.Where(e => e.IsShow).ToList();
@@ -2113,6 +2159,48 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         ShelfShows.SetItems(big ? shows.Take(20) : Array.Empty<LibraryEntry>());
         ApplyHomeSize();
         ArrangeHome();
+        FitBillboard();
+        UpdateBillboardPlayback();
+    }
+
+    void RefreshBillboard()
+    {
+        if (_entries.Count == 0)
+        {
+            Billboard.SetSlides(Array.Empty<BillboardSlide>());
+        }
+        else
+        {
+            var slides = new List<BillboardSlide>();
+            var candidates = _entries
+                .Where(e => e.Backdrop is { } bp && File.Exists(bp))
+                .Select(e =>
+                {
+                    var detail = e.TmdbId > 0 ? Db.GetDetail(e.Kind, e.TmdbId) : null;
+                    var logo = !e.TitleEdited && detail?.Logo is { } lp && File.Exists(Db.ArtPath(lp)) ? Db.ArtPath(lp) : null;
+                    var ratings = e.TmdbId > 0 ? Db.GetRatings(e.Kind, e.TmdbId) : new Ratings(null, null);
+                    var genres = e.Genres.Count > 0 ? e.Genres : detail?.Genres ?? Array.Empty<string>();
+                    var next = e.Next;
+                    var playText = e.IsShow && next.Episode is > 0
+                        ? (next.CanResume ? $"Resume Episode {next.Episode}" : $"Play Episode {next.Episode}")
+                        : (next.CanResume ? "Resume" : "Play");
+                    var score = (logo != null ? 100.0 : 0.0)
+                                + (!string.IsNullOrWhiteSpace(e.Overview) ? 50.0 : 0.0)
+                                + (!string.IsNullOrWhiteSpace(ratings.Imdb) ? 20.0 : 0.0)
+                                + (e.Rating ?? 0.0) * 4.0
+                                + (e.AddedAt / 1_000_000_000.0);
+                    return (Score: score, Slide: new BillboardSlide(e, e.Backdrop!, logo, ratings.Imdb, e.IsShow ? next.EpRuntime ?? detail?.Runtime : detail?.Runtime, genres, e.Overview, playText));
+                })
+                .OrderByDescending(x => x.Score)
+                .Take(6)
+                .Select(x => x.Slide)
+                .ToList();
+            Billboard.SetSlides(candidates);
+        }
+
+        bool hasHero = Billboard.Visibility == Visibility.Visible;
+        HomePage.Margin = hasHero ? new Thickness(0) : new Thickness(0, 64, 0, 0);
+        HomeBody.Margin = hasHero ? new Thickness(36, 14, 36, 48) : new Thickness(36, 18, 36, 48);
     }
 
     internal static double ParseScale(string? raw)
