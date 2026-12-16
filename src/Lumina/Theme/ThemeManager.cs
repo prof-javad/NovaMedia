@@ -81,9 +81,8 @@ public static class ThemeManager
         }
 
         var accentHex = AppSettings.Get("general.accent");
-        if (IsAurora && (string.IsNullOrEmpty(accentHex) || string.Equals(accentHex, Palette.Dark["accent"], StringComparison.OrdinalIgnoreCase)))
+        if (IsAurora && string.IsNullOrEmpty(accentHex))
             accentHex = Palette.NeonAurora["accent"];
-        Accent.Apply(accentHex);
 
         if (IsAurora)
         {
@@ -96,30 +95,15 @@ public static class ThemeManager
                     new(Color.FromArgb(0x75, 0xEC, 0x48, 0x99), 1.0),
                 },
                 new Point(0, 0), new Point(1, 1));
-            var accentGrad = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new(Hex("22D3EE"), 0.0),
-                    new(Hex("3B82F6"), 0.35),
-                    new(Hex("A855F7"), 0.7),
-                    new(Hex("EC4899"), 1.0),
-                },
-                new Point(0, 0), new Point(1, 1));
             r["Lumina.Brush.AuroraBorder"] = auroraBorder;
-            r["Lumina.Brush.AccentGradient"] = accentGrad;
-            r["Lumina.Brush.PlayGradient"] = accentGrad;
-            var barGrad = new LinearGradientBrush(accentGrad.GradientStops.Clone(), new Point(0.5, 0), new Point(0.5, 1));
-            barGrad.Freeze();
-            r["Lumina.Brush.AccentBarGradient"] = barGrad;
-            r["Lumina.Brush.OnPlay"] = new SolidColorBrush(Colors.White);
             r["Lumina.Brush.NeonGlow"] = new SolidColorBrush(Color.FromArgb(0x48, 0x22, 0xD3, 0xEE));
         }
         else
         {
             r["Lumina.Brush.AuroraBorder"] = r["Lumina.Brush.Border"];
-            r["Lumina.Brush.AccentGradient"] = r["Lumina.Brush.Accent"];
             r["Lumina.Brush.NeonGlow"] = Brushes.Transparent;
         }
+        Accent.Apply(accentHex);
 
         try { ApplicationThemeManager.Apply(IsLight ? ApplicationTheme.Light : ApplicationTheme.Dark, updateAccent: false); }
         catch (InvalidOperationException) { }   // WPF-UI needs a window to repaint; before one exists the colours above are enough

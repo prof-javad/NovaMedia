@@ -3009,6 +3009,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 try { _mpv?.Command("script-message", "lumina-accent", AppSettings.Get(key)); } catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { }
                 break;
             case "general.theme":
+                if (string.Equals(AppSettings.Get(key), "aurora", StringComparison.OrdinalIgnoreCase))
+                {
+                    AppSettings.Set("general.accent", Accent.NeonHex);
+                    _settings?.Refresh("general.accent");
+                }
                 Lumina.Themes.ThemeManager.Apply();
                 break;
             case "interface.keepOnTop": Topmost = AppSettings.Bool(key); break;
@@ -4940,8 +4945,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 break;
             case "theme-neon":
                 AppSettings.Set("general.theme", "aurora");
+                AppSettings.Set("general.accent", Accent.NeonHex);
                 Lumina.Themes.ThemeManager.Apply();
                 _settings?.Refresh("general.theme");
+                _settings?.Refresh("general.accent");
                 ShowGlobalToast("Theme: Neon Aurora", 2200);
                 break;
             case "nav-home":

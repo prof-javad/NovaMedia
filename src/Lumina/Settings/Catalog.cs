@@ -9,7 +9,7 @@ public static class Catalog
     /// <summary>The nine interface accents, in the order the picker shows them. The aperture logo never takes any of these colours.</summary>
     public static readonly (string Hex, string Name)[] AccentThemes =
     {
-        ("5CE1C6", "Mint"), ("6CB8FF", "Sky"), ("F5B84B", "Amber"), ("F28C1E", "Orange"), ("FF8A7A", "Coral"),
+        ("5CE1C6", "Mint"), ("22D3EE", "Neon"), ("6CB8FF", "Sky"), ("F5B84B", "Amber"), ("F28C1E", "Orange"), ("FF8A7A", "Coral"),
         ("FF7BAC", "Pink"), ("B8E65A", "Lime"), ("A99BFF", "Lilac"), ("D9DEE8", "Neutral"),
     };
 

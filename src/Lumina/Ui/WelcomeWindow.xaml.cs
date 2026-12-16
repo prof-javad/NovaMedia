@@ -668,16 +668,25 @@ public partial class WelcomeWindow : Window
 
         var theme = new StackPanel { Orientation = Orientation.Horizontal };
         var current = AppSettings.Get("general.theme");
+        var accents = SettingsView.AccentRow(AppSettings.Get("general.accent"), hex => { AppSettings.Set("general.accent", hex); Accent.Apply(hex); }, "welcome-accent");
+        accents.Margin = new Thickness(0, 14, 0, 0);
         foreach (var (v, label) in new[] { ("dark", "Dark"), ("light", "Light"), ("aurora", "Neon Aurora"), ("system", "Match Windows") })
         {
             var rb = new RadioButton { Content = label, GroupName = "welcome-theme", Style = S("Lumina.Seg.Item"), IsChecked = v == current };
             AutomationProperties.SetName(rb, "Theme " + label);
-            rb.Click += (_, _) => { AppSettings.Set("general.theme", v); Lumina.Themes.ThemeManager.Apply(); };
+            rb.Click += (_, _) =>
+            {
+                AppSettings.Set("general.theme", v);
+                if (v == "aurora")
+                {
+                    AppSettings.Set("general.accent", Accent.NeonHex);
+                    SettingsView.SelectAccent(accents, Accent.NeonHex);
+                }
+                Lumina.Themes.ThemeManager.Apply();
+            };
             theme.Children.Add(rb);
         }
         var segmented = new Border { Style = S("Lumina.Group"), CornerRadius = new CornerRadius(12), Padding = new Thickness(3), Child = theme, HorizontalAlignment = HorizontalAlignment.Left };
-        var accents = SettingsView.AccentRow(AppSettings.Get("general.accent"), hex => { AppSettings.Set("general.accent", hex); Accent.Apply(hex); }, "welcome-accent");
-        accents.Margin = new Thickness(0, 14, 0, 0);
         panel.Children.Add(segmented);
         panel.Children.Add(accents);
         return panel;

@@ -236,7 +236,11 @@ public sealed class SettingsView : UserControl
                 return new StackPanel { Orientation = Orientation.Horizontal, Children = { sw, tb } };
             }
             case Kind.Swatches:
-                return AccentRow(value, hex => Commit(d, hex), d.Key);
+            {
+                var row = AccentRow(value, hex => Commit(d, hex), d.Key);
+                _updaters[d.Key] = v => SelectAccent(row, v);
+                return row;
+            }
             default: // Button
             {
                 var b = new System.Windows.Controls.Button { Content = Verbs.GetValueOrDefault(d.Action!, "Run"), Style = Res<Style>("Lumina.Btn.Secondary") };
@@ -298,7 +302,7 @@ public sealed class SettingsView : UserControl
         return new StackPanel { Orientation = Orientation.Horizontal, Children = { s, read } };
     }
 
-    /// <summary>The nine accent swatches as a row of radio buttons: named, with a ring and a check mark on the chosen one. Used here and in the welcome.</summary>
+    /// <summary>The accent swatches as a row of radio buttons: named, with a ring and a check mark on the chosen one. Used here and in the welcome.</summary>
     public static StackPanel AccentRow(string current, Action<string> picked, string group)
     {
         var p = new StackPanel { Orientation = Orientation.Horizontal };
@@ -306,7 +310,7 @@ public sealed class SettingsView : UserControl
         {
             var rb = new System.Windows.Controls.RadioButton
             {
-                GroupName = group, IsChecked = string.Equals(hex, current, StringComparison.OrdinalIgnoreCase), Cursor = Cursors.Hand,
+                GroupName = group, Tag = hex, IsChecked = string.Equals(hex, current, StringComparison.OrdinalIgnoreCase), Cursor = Cursors.Hand,
                 Margin = new Thickness(0, 0, 12, 0), MinWidth = 0, Width = 30, Height = 30, Padding = new Thickness(0), Template = Swatch(hex), ToolTip = Catalog.AccentName(hex),
             };
             System.Windows.Automation.AutomationProperties.SetName(rb, "Accent " + Catalog.AccentName(hex));
@@ -316,8 +320,29 @@ public sealed class SettingsView : UserControl
         return p;
     }
 
+    public static void SelectAccent(StackPanel row, string hex)
+    {
+        foreach (var rb in row.Children.OfType<System.Windows.Controls.RadioButton>())
+            rb.IsChecked = rb.Tag is string tag && string.Equals(tag, hex, StringComparison.OrdinalIgnoreCase);
+    }
+
     static ControlTemplate Swatch(string hex)
     {
+        if (string.Equals(hex, Accent.NeonHex, StringComparison.OrdinalIgnoreCase))
+        {
+            const string neonGrad = "<LinearGradientBrush StartPoint='0,0' EndPoint='1,1'><GradientStop Color='#22D3EE' Offset='0'/><GradientStop Color='#3B82F6' Offset='0.35'/><GradientStop Color='#A855F7' Offset='0.7'/><GradientStop Color='#EC4899' Offset='1'/></LinearGradientBrush>";
+            var neonXaml = $@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='RadioButton'>
+  <Grid Width='30' Height='30'>
+    <Ellipse x:Name='Ring' Stroke='Transparent' StrokeThickness='2' />
+    <Ellipse Margin='5'><Ellipse.Fill>{neonGrad}</Ellipse.Fill></Ellipse>
+    <Path x:Name='Tick' Data='M 9,15.5 L 13.2,19.5 L 21,10.5' Stroke='#FFFFFF' StrokeThickness='2.4' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' Visibility='Collapsed' />
+  </Grid>
+  <ControlTemplate.Triggers>
+    <Trigger Property='IsChecked' Value='True'><Setter TargetName='Ring' Property='Stroke'><Setter.Value>{neonGrad}</Setter.Value></Setter><Setter TargetName='Tick' Property='Visibility' Value='Visible' /></Trigger>
+  </ControlTemplate.Triggers>
+</ControlTemplate>";
+            return (ControlTemplate)System.Windows.Markup.XamlReader.Parse(neonXaml);
+        }
         // the check mark sits on the swatch, so its colour is whichever of near-black and white reads better on that swatch
         var chosen = (Color)ColorConverter.ConvertFromString("#" + hex);
         var tick = Accent.Contrast(Colors.Black, chosen) >= Accent.Contrast(Colors.White, chosen) ? "#0C0D10" : "#FFFFFF";

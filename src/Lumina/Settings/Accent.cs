@@ -62,6 +62,24 @@ public static class Accent
         return c;
     }
 
+    public const string NeonHex = "22D3EE";
+
+    public static LinearGradientBrush MakeNeonGradient()
+    {
+        Color H(string h) => (Color)ColorConverter.ConvertFromString("#" + h);
+        var g = new LinearGradientBrush(
+            new GradientStopCollection
+            {
+                new(H("22D3EE"), 0.0),
+                new(H("3B82F6"), 0.35),
+                new(H("A855F7"), 0.70),
+                new(H("EC4899"), 1.0),
+            },
+            new Point(0, 0), new Point(1, 1));
+        g.Freeze();
+        return g;
+    }
+
     public static void Apply(string hex)
     {
         if (hex.Length != 6 || !hex.All(Uri.IsHexDigit) || Application.Current == null) return;
@@ -71,6 +89,16 @@ public static class Accent
         Set("OnAccent", on);
         Set("AccentFill", Fill(hex, ThemeManager.IsLight));
         var r = Application.Current.Resources;
+        if (string.Equals(hex, NeonHex, StringComparison.OrdinalIgnoreCase))
+        {
+            var neonGrad = MakeNeonGradient();
+            r["Lumina.Brush.AccentGradient"] = neonGrad;
+            r["Lumina.Brush.PlayGradient"] = neonGrad;
+            r["Lumina.Brush.AccentBarGradient"] = MakeVertical(neonGrad);
+            var white = new SolidColorBrush(Colors.White); white.Freeze();
+            r["Lumina.Brush.OnPlay"] = white;
+            return;
+        }
         r["Lumina.Brush.AccentGradient"] = new SolidColorBrush(accent);
         var (playGrad, onPlay) = MakePlayGradient(hex, accent, on);
         r["Lumina.Brush.PlayGradient"] = playGrad;
@@ -102,6 +130,7 @@ public static class Accent
 
         return hex.ToUpperInvariant() switch
         {
+            "22D3EE" => (MakeNeonGradient(), lightText),                       // Neon Aurora gradient
             "5CE1C6" => (Grad("2EE6C8", "38BDF8", "3B82F6"), darkText),   // Mint → Electric Cyan → Blue
             "6CB8FF" => (Grad("38E0FF", "3BA7FF", "3D7FFF"), darkText),   // Sky → Bright Cyan → Royal Blue
             "F5B84B" => (Grad("FDE047", "F59E0B", "EA580C"), darkText),   // Amber → Gold → Tangerine

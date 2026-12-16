@@ -94,6 +94,23 @@ public class ThemeTests
     }
 
     [Fact]
+    public void AccentRowParsesEverySwatchTemplateIncludingNeon()
+    {
+        var ex = Record.Exception(() =>
+        {
+            var t = new System.Threading.Thread(() =>
+            {
+                var row = SettingsView.AccentRow(Accent.NeonHex, _ => { }, "test-group");
+                Assert.Equal(Catalog.AccentSwatches.Length, row.Children.Count);
+            });
+            t.SetApartmentState(System.Threading.ApartmentState.STA);
+            t.Start();
+            t.Join();
+        });
+        Assert.Null(ex);
+    }
+
+    [Fact]
     public void TheDefaultAccentUsesThePalettesOwnColoursExactly()
     {
         var (a, dim, on) = Accent.For(Palette.Dark["accent"], light: false);
