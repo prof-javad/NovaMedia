@@ -120,9 +120,54 @@ public static class Tmdb
         if (!tv && Obj(root, "belongs_to_collection", out var bc) && bc.TryGetProperty("id", out var bid) && bid.ValueKind == JsonValueKind.Number && Str(bc, "name") is { } bname)
             box = new BoxSet(bid.GetInt64(), bname, Str(bc, "backdrop_path"));
 
+        var trailerKey = PickTrailerKey(root, lang);
         var text = new Localised(Str(root, tv ? "name" : "title"), Str(root, "overview"), Str(root, "poster_path"), Str(root, "backdrop_path"),
             Str(root, tv ? "original_name" : "original_title"), Str(root, "original_language"));
-        return new Detail(runtime, cert, genres, Str(root, "tagline"), logo, imdb, cast, box, text is { Title: null, Overview: null, Poster: null, Backdrop: null, OriginalTitle: null, OriginalLanguage: null } ? null : text);
+        return new Detail(runtime, cert, genres, Str(root, "tagline"), logo, imdb, cast, box,
+            text is { Title: null, Overview: null, Poster: null, Backdrop: null, OriginalTitle: null, OriginalLanguage: null } ? null : text,
+            trailerKey);
+    }
+
+    /// <summary>Best YouTube trailer key from either a title payload with <c>videos</c> or a direct <c>/videos</c> response.</summary>
+    public static string? PickTrailerKey(JsonElement root, string lang = MetadataLanguage.Default)
+    {
+        JsonElement list;
+        if (Obj(root, "videos", out var vids) && vids.TryGetProperty("results", out var r1) && r1.ValueKind == JsonValueKind.Array)
+            list = r1;
+        else if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("results", out var r2) && r2.ValueKind == JsonValueKind.Array)
+            list = r2;
+        else
+            return null;
+
+        var chosen = MetadataLanguage.Short(lang);
+        string? bestKey = null;
+        int bestScore = int.MinValue;
+        foreach (var item in list.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object) continue;
+            if (!string.Equals(Str(item, "site"), "YouTube", StringComparison.OrdinalIgnoreCase)) continue;
+            var key = Str(item, "key");
+            if (key == null) continue;
+            var type = Str(item, "type") ?? "";
+            int score = type switch
+            {
+                "Trailer" => 100,
+                "Teaser" => 60,
+                _ => 10,
+            };
+            if (item.TryGetProperty("official", out var off) && off.ValueKind == JsonValueKind.True) score += 30;
+            var vLang = Str(item, "iso_639_1");
+            if (string.Equals(vLang, chosen, StringComparison.OrdinalIgnoreCase)) score += 20;
+            else if (string.Equals(vLang, "en", StringComparison.OrdinalIgnoreCase)) score += 10;
+            if (Int(item, "size") is >= 1080) score += 5;
+
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestKey = key;
+            }
+        }
+        return bestKey;
     }
 
     /// <summary>
@@ -139,7 +184,12 @@ public static class Tmdb
             string.Equals(text.Title, text.OriginalTitle, StringComparison.Ordinal) &&
             !string.Equals(text.OriginalLanguage, language, StringComparison.OrdinalIgnoreCase))
             text = text with { Title = english.Text!.Title };
-        return chosen with { Tagline = Blank(chosen.Tagline) ? english.Tagline : chosen.Tagline, Text = text };
+        return chosen with
+        {
+            Tagline = Blank(chosen.Tagline) ? english.Tagline : chosen.Tagline,
+            TrailerKey = Blank(chosen.TrailerKey) ? english.TrailerKey : chosen.TrailerKey,
+            Text = text
+        };
     }
 
     /// <summary>Episodes in the chosen language, with English names and summaries where TMDB has none.</summary>
@@ -171,6 +221,34 @@ public static class Tmdb
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
         }
         return person;
+    }
+
+    /// <summary>Fetches and caches the best YouTube trailer key on demand for titles matched before trailer_key existed.</summary>
+    public static async Task<string?> FetchTrailerKeyAsync(string kind, long id, CancellationToken ct = default)
+    {
+        if (id <= 0 || string.IsNullOrEmpty(Config.TmdbKey)) return null;
+        var cached = Db.GetTrailerKey(kind, id);
+        if (cached != null) return cached.Length == 0 ? null : cached;
+
+        var tv = kind == "show";
+        var lang = MetadataLanguage.Current;
+        string? key = null;
+        try
+        {
+            using var doc = await GetJson($"{(tv ? "tv" : "movie")}/{id}/videos", "", lang);
+            key = PickTrailerKey(doc.RootElement, lang);
+            if (key == null && !MetadataLanguage.IsEnglish(lang) && !ct.IsCancellationRequested)
+            {
+                using var en = await GetJson($"{(tv ? "tv" : "movie")}/{id}/videos", "", MetadataLanguage.Default);
+                key = PickTrailerKey(en.RootElement, MetadataLanguage.Default);
+            }
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
+        {
+            return null;
+        }
+        Db.SetTrailerKey(kind, id, key ?? "");
+        return key;
     }
 
     /// <summary>The US certificate if there is one, otherwise the first the list offers.</summary>
@@ -440,7 +518,7 @@ public static class Tmdb
                 {
                     var path = $"{(tv ? "tv" : "movie")}/{need[i].Id}";
                     using var doc = await GetJson(path,
-                        "append_to_response=" + (tv ? "credits,images,content_ratings,external_ids" : "credits,images,release_dates") + "&include_image_language=" + MetadataLanguage.ImageLanguages(lang), lang);
+                        "append_to_response=" + (tv ? "credits,images,content_ratings,external_ids,videos" : "credits,images,release_dates,videos") + "&include_image_language=" + MetadataLanguage.ImageLanguages(lang), lang);
                     var detail = ParseDetail(doc.RootElement, tv, lang);
                     var titleNeedsEnglish = !MetadataLanguage.IsEnglish(lang) && !string.IsNullOrWhiteSpace(detail.Text?.Title) &&
                         string.Equals(detail.Text.Title, detail.Text.OriginalTitle, StringComparison.Ordinal) &&

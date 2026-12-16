@@ -31,3 +31,13 @@ public static class NavPreview
     public static bool GetDimChecked(DependencyObject d) => (bool)d.GetValue(DimCheckedProperty);
     public static void SetDimChecked(DependencyObject d, bool v) => d.SetValue(DimCheckedProperty, v);
 }
+
+/// <summary>True on the poster tile currently loading a trailer before entering fullscreen playback.</summary>
+public static class TrailerLoading
+{
+    public static readonly DependencyProperty IsActiveProperty = DependencyProperty.RegisterAttached(
+        "IsActive", typeof(bool), typeof(TrailerLoading), new PropertyMetadata(false));
+
+    public static bool GetIsActive(DependencyObject d) => (bool)d.GetValue(IsActiveProperty);
+    public static void SetIsActive(DependencyObject d, bool v) => d.SetValue(IsActiveProperty, v);
+}

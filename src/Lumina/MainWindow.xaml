@@ -715,7 +715,14 @@
                                     </Button>
                                     <Button x:Name="DMore" Style="{StaticResource Lumina.Btn.Icon}" Width="46" Height="46" Click="OnDetailsMore"
                                             ToolTip="More options" AutomationProperties.Name="More options">
-                                        <ui:SymbolIcon Symbol="MoreHorizontal24" FontSize="20" />
+                                        <Grid Width="22" Height="22">
+                                            <ui:SymbolIcon x:Name="DMoreDots" Symbol="MoreHorizontal24" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Grid x:Name="DMoreSpin" Width="20" Height="20" Visibility="Collapsed" RenderTransformOrigin="0.5,0.5">
+                                                <Grid.RenderTransform><RotateTransform x:Name="DMoreSpinRot" Angle="0" /></Grid.RenderTransform>
+                                                <Ellipse Stroke="#35FFFFFF" StrokeThickness="2.5" />
+                                                <Path Data="M 10,2 A 8,8 0 0 1 18,10" Stroke="{DynamicResource Lumina.Brush.Accent}" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                            </Grid>
+                                        </Grid>
                                     </Button>
                                 </StackPanel>
                             </StackPanel>
@@ -836,5 +843,7 @@
         <Border x:Name="Stage" Grid.Row="1" Grid.RowSpan="3" Background="Black" Visibility="Collapsed" Panel.ZIndex="2" />
         <!-- For screen readers: the controller's twin (see PlayerMirror). Invisible, never hit by the mouse, only present while a video plays. -->
         <Border x:Name="MirrorHost" Grid.Row="1" Grid.RowSpan="3" Panel.ZIndex="3" Opacity="0" IsHitTestVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Center" Visibility="Collapsed" />
+        <!-- Fullscreen online trailer theatre; lazily initialized only when a trailer is opened. -->
+        <Border x:Name="TrailerHost" Grid.Row="0" Grid.RowSpan="4" Background="Black" Visibility="Collapsed" Panel.ZIndex="10" />
     </Grid>
 </ui:FluentWindow>

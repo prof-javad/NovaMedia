@@ -351,4 +351,28 @@ public class TitleDetailDbTests : IDisposable
         var e = await Assert.ThrowsAsync<HttpRequestException>(() => Omdb.FetchAsync("tt1"));
         Assert.DoesNotContain("secretomdb", e.Message);
     }
+
+    [Fact]
+    public void PickTrailerKeyPrefersOfficialYouTubeTrailerAndRoundTripsInDb()
+    {
+        using var nested = System.Text.Json.JsonDocument.Parse("""
+        {
+          "videos": {
+            "results": [
+              { "site": "Vimeo", "type": "Trailer", "official": true, "iso_639_1": "en", "key": "vimeo1" },
+              { "site": "YouTube", "type": "Teaser", "official": true, "iso_639_1": "en", "key": "teaser1" },
+              { "site": "YouTube", "type": "Trailer", "official": false, "iso_639_1": "en", "key": "fan1" },
+              { "site": "YouTube", "type": "Trailer", "official": true, "iso_639_1": "en", "size": 1080, "key": "off1080" }
+            ]
+          }
+        }
+        """);
+        Assert.Equal("off1080", Tmdb.PickTrailerKey(nested.RootElement, MetadataLanguage.Default));
+
+        Seed(M());
+        Db.SetTrailerKey("movie", 100, "off1080");
+        Assert.Equal("off1080", Db.GetTrailerKey("movie", 100));
+        Db.SetDetail("movie", 100, Detail.Empty with { TrailerKey = "off1080" });
+        Assert.Equal("off1080", Db.GetDetail("movie", 100)!.TrailerKey);
+    }
 }

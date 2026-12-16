@@ -219,6 +219,10 @@ public static class Db
         """
         CREATE TABLE smart_playlists(id INTEGER PRIMARY KEY, name TEXT UNIQUE NOT NULL COLLATE NOCASE, rules TEXT NOT NULL, created_at INTEGER NOT NULL);
         """,
+        // v14: online YouTube trailer key from TMDB (kept null until fetched so existing titles do not re-download details during rescan)
+        """
+        ALTER TABLE meta ADD COLUMN trailer_key TEXT;
+        """,
     };
 
     public static List<SkipMark> Marks(string scope)
@@ -693,9 +697,9 @@ public static class Db
     {
         using var c = Open();
         using var tx = c.BeginTransaction();
-        Cmd(c, "UPDATE meta SET runtime=@rt,certification=@cert,genres=@g,tagline=@t,logo_path=@l,imdb_id=@i,detail_at=@now WHERE kind=@k AND tmdb_id=@id",
+        Cmd(c, "UPDATE meta SET runtime=@rt,certification=@cert,genres=@g,tagline=@t,logo_path=@l,imdb_id=@i,trailer_key=@tk,detail_at=@now WHERE kind=@k AND tmdb_id=@id",
             ("@rt", d.Runtime), ("@cert", d.Certification), ("@g", d.Genres.Count == 0 ? null : string.Join("|", d.Genres)), ("@t", d.Tagline),
-            ("@l", d.Logo), ("@i", d.ImdbId), ("@now", DateTimeOffset.UtcNow.ToUnixTimeSeconds()), ("@k", kind), ("@id", id)).ExecuteNonQuery();
+            ("@l", d.Logo), ("@i", d.ImdbId), ("@tk", d.TrailerKey), ("@now", DateTimeOffset.UtcNow.ToUnixTimeSeconds()), ("@k", kind), ("@id", id)).ExecuteNonQuery();
         if (d.Text is { } text)   // in the metadata language; what TMDB has no value for keeps the old one
             Cmd(c, "UPDATE meta SET title=COALESCE(NULLIF(@t,''),title), overview=COALESCE(NULLIF(@o,''),overview), poster_path=COALESCE(@p,poster_path), backdrop_path=COALESCE(@bd,backdrop_path) WHERE kind=@k AND tmdb_id=@id",
                 ("@t", text.Title), ("@o", text.Overview), ("@p", text.Poster), ("@bd", text.Backdrop), ("@k", kind), ("@id", id)).ExecuteNonQuery();
@@ -714,19 +718,33 @@ public static class Db
     public static Detail? GetDetail(string kind, long id)
     {
         using var c = Open();
-        using var r = Cmd(c, "SELECT runtime,certification,genres,tagline,logo_path,imdb_id,detail_at FROM meta WHERE kind=@k AND tmdb_id=@id", ("@k", kind), ("@id", id)).ExecuteReader();
+        using var r = Cmd(c, "SELECT runtime,certification,genres,tagline,logo_path,imdb_id,detail_at,trailer_key FROM meta WHERE kind=@k AND tmdb_id=@id", ("@k", kind), ("@id", id)).ExecuteReader();
         if (!r.Read()) return null;
         // detail_at is empty both for "never fetched" and for "fetch again" (RequeueMetadata); data that is already stored must stay visible in the second case
         if (r.IsDBNull(6) && Enumerable.Range(0, 6).All(r.IsDBNull)) return null;
         int? runtime = r.IsDBNull(0) ? null : r.GetInt32(0);
         string? S(int i) => r.IsDBNull(i) ? null : r.GetString(i);
         var genres = S(2)?.Split('|', StringSplitOptions.RemoveEmptyEntries) ?? Array.Empty<string>();
-        var d = new Detail(runtime, S(1), genres, S(3), S(4), S(5), Array.Empty<Credit>());
+        var d = new Detail(runtime, S(1), genres, S(3), S(4), S(5), Array.Empty<Credit>(), TrailerKey: S(7));
         r.Close();
         var cast = new List<Credit>();
         using var cr = Cmd(c, "SELECT person,role,photo_path,person_id FROM credits WHERE kind=@k AND tmdb_id=@id ORDER BY pos", ("@k", kind), ("@id", id)).ExecuteReader();
         while (cr.Read()) cast.Add(new Credit(cr.GetString(0), cr.IsDBNull(1) ? "" : cr.GetString(1), cr.IsDBNull(2) ? null : cr.GetString(2), cr.IsDBNull(3) ? null : cr.GetInt64(3)));
         return d with { Cast = cast };
+    }
+
+    /// <summary>Cached YouTube trailer key (<c>null</c> if never checked, <c>""</c> if TMDB had none).</summary>
+    public static string? GetTrailerKey(string kind, long id)
+    {
+        using var c = Open();
+        using var r = Cmd(c, "SELECT trailer_key FROM meta WHERE kind=@k AND tmdb_id=@id", ("@k", kind), ("@id", id)).ExecuteReader();
+        return r.Read() && !r.IsDBNull(0) ? r.GetString(0) : null;
+    }
+
+    public static void SetTrailerKey(string kind, long id, string? key)
+    {
+        using var c = Open();
+        Cmd(c, "UPDATE meta SET trailer_key=@tk WHERE kind=@k AND tmdb_id=@id", ("@tk", key), ("@k", kind), ("@id", id)).ExecuteNonQuery();
     }
 
     /// <summary>The films and shows (kind, TMDB id) whose cast row has this person, from the details already stored.</summary>

@@ -81,8 +81,6 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid>
-                        <Border x:Name="Glow" CornerRadius="{StaticResource Lumina.Radius.Pill}" Margin="-4"
-                                BorderThickness="2" BorderBrush="{DynamicResource Lumina.Brush.NeonGlow}" IsHitTestVisible="False" />
                         <Border x:Name="Ring" CornerRadius="{StaticResource Lumina.Radius.Pill}" Margin="-3"
                                 BorderThickness="2" BorderBrush="Transparent" />
                         <Border x:Name="Bg" CornerRadius="{StaticResource Lumina.Radius.Pill}" Background="{TemplateBinding Background}"

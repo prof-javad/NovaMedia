@@ -1092,6 +1092,121 @@ public class KeyboardNavTests : IDisposable
         });
     }
 
+    [Fact]
+    public void TrailerVoiceCommandsAndContextMenuPreservePageScrollAndFocus()
+    {
+        var oldNoWeb = Environment.GetEnvironmentVariable("LUMINA_TRAILER_NO_WEBVIEW");
+        Environment.SetEnvironmentVariable("LUMINA_TRAILER_NO_WEBVIEW", "1");
+        try
+        {
+            RunSta(() =>
+            {
+                Config.Save(new Dictionary<string, string>
+                {
+                    ["general.tour"] = "false",
+                    ["general.scanOnStart"] = "false",
+                    ["updates.onStart"] = "false",
+                    ["privacy.fetchArtwork"] = "false",
+                    ["interface.startFullscreen"] = "false",
+                });
+
+                Db.SetTrailerKey("movie", 998L, "dQw4w9WgXcQ");
+
+                Assert.Contains(Lumina.Voice.VoiceCommands.AppActions, a => a.Id == "watch-trailer");
+                Assert.Contains(Lumina.Voice.VoiceCommands.AppActions, a => a.Id == "close-trailer");
+
+                var win = new MainWindow { Width = 1280, Height = 720 };
+                win.Show();
+                Pump(200);
+
+                // Navigate to Movies page and focus second movie poster ("Movie Two", TmdbId 998)
+                var navMovies = (RadioButton)win.FindName("NavMovies");
+                navMovies.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                Pump(180);
+
+                var libGrid = (ListBox)win.FindName("LibGrid");
+                var targetItem = (ListBoxItem?)libGrid.ItemContainerGenerator.ContainerFromIndex(1);
+                if (targetItem == null)
+                {
+                    targetItem = (ListBoxItem)libGrid.ItemContainerGenerator.ContainerFromIndex(0);
+                }
+                Assert.NotNull(targetItem);
+                var entry = Assert.IsType<LibraryEntry>(targetItem!.DataContext);
+                Db.SetTrailerKey(entry.Kind, entry.TmdbId, "abc123XYZ");
+                targetItem.Focus();
+                Keyboard.Focus(targetItem);
+                Pump(60);
+
+                // Verify poster right-click menu exposes "Watch trailer"
+                var showMenu = typeof(MainWindow).GetMethod("ShowItemMenu",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                showMenu.Invoke(win, new object[] { entry, targetItem, true });
+                Pump(60);
+                var openMenus = PresentationSource.CurrentSources.OfType<System.Windows.Interop.HwndSource>()
+                    .Select(s => s.RootVisual)
+                    .OfType<FrameworkElement>()
+                    .Select(r => FindVisual<ContextMenu>(r))
+                    .Where(m => m != null && m.IsOpen)
+                    .ToList();
+                var ctx = openMenus.FirstOrDefault();
+                Assert.NotNull(ctx);
+                Assert.Contains(ctx!.Items.OfType<MenuItem>(), m => (m.Header as string) == "Watch trailer");
+                ctx.IsOpen = false;
+                Pump(60);
+                targetItem.IsSelected = true;
+                targetItem.Focus();
+                Keyboard.Focus(targetItem);
+                Pump(40);
+
+                var trailerHost = (Border)win.FindName("TrailerHost");
+                Assert.Equal(Visibility.Collapsed, trailerHost.Visibility);
+
+                // Invoke voice command "watch-trailer": while preloading, spinner sits inside the poster (no separate fullscreen loading page)
+                var execVoice = typeof(MainWindow).GetMethod("ExecuteAppVoiceCommandAsync",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                var watchCmd = new Lumina.Voice.VoiceCommand("Watch Trailer", Lumina.Voice.VoiceActionKind.App, "watch-trailer");
+                execVoice.Invoke(win, new object[] { watchCmd });
+
+                Assert.True(TrailerLoading.GetIsActive(targetItem));
+                Assert.NotEqual(ResizeMode.NoResize, win.ResizeMode);
+                Assert.True(trailerHost.Margin.Left < -1000);
+
+                // Once video playback starts, in-poster spinner clears and trailer promotes seamlessly to fullscreen
+                Pump(260);
+                Assert.False(TrailerLoading.GetIsActive(targetItem));
+                Assert.Equal(Visibility.Visible, trailerHost.Visibility);
+                Assert.Equal(0, trailerHost.Margin.Left);
+                Assert.Equal(ResizeMode.NoResize, win.ResizeMode);
+
+                // Invoke voice command "close-trailer" and assert exact return to Movies + exact focused poster
+                var closeCmd = new Lumina.Voice.VoiceCommand("Close Trailer", Lumina.Voice.VoiceActionKind.App, "close-trailer");
+                execVoice.Invoke(win, new object[] { closeCmd });
+                Pump(180);
+
+                Assert.Equal(Visibility.Collapsed, trailerHost.Visibility);
+                Assert.True(navMovies.IsChecked == true);
+                Assert.Same(targetItem, Keyboard.FocusedElement);
+
+                win.Close();
+            });
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LUMINA_TRAILER_NO_WEBVIEW", oldNoWeb);
+        }
+    }
+
+    static T? FindVisual<T>(DependencyObject root) where T : DependencyObject
+    {
+        if (root is T match) return match;
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var found = FindVisual<T>(System.Windows.Media.VisualTreeHelper.GetChild(root, i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
     [System.Runtime.InteropServices.DllImport("user32.dll")]

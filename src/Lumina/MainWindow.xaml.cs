@@ -360,7 +360,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void UpdateBillboardPlayback() =>
         Billboard.SetActive(_page == Page.Home && IsActive && WindowState != WindowState.Minimized
-                            && Stage.Visibility != Visibility.Visible && Billboard.IsVisible);
+                            && Stage.Visibility != Visibility.Visible && !_trailerFullscreen && Billboard.IsVisible);
 
     // ================= right-click menus =================
 
@@ -375,7 +375,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void OnContextRequest(object sender, MouseButtonEventArgs e)
     {
-        if (Stage.Visibility == Visibility.Visible || e.OriginalSource is not DependencyObject src || ItemAt(src) is not { } item) return;
+        if (Stage.Visibility == Visibility.Visible || _trailerFullscreen || e.OriginalSource is not DependencyObject src || ItemAt(src) is not { } item) return;
         ShowItemMenu(item, (FrameworkElement)src);
         e.Handled = true;
     }
@@ -384,7 +384,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;      // F10 arrives as a "system" key
         var menuKey = key == Key.Apps || (key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift);
-        if (!menuKey || Stage.Visibility == Visibility.Visible) return;
+        if (!menuKey || Stage.Visibility == Visibility.Visible || _trailerFullscreen) return;
         if (Keyboard.FocusedElement is DependencyObject f && ItemAt(f) is { } item)
         {
             ShowItemMenu(item, (FrameworkElement)f, viaKeyboard: true);
@@ -412,11 +412,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             menu.Items.Add(mi);
             return mi;
         }
+        static FrameworkElement? ItemContainer(DependencyObject? d)
+        {
+            for (; d != null; d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                if (d is ListBoxItem lbi) return lbi;
+            return null;
+        }
+        var itemTarget = ItemContainer(anchor) as IInputElement ?? (anchor == DMore ? (IInputElement)DMore : null) ?? Keyboard.FocusedElement ?? anchor as IInputElement;
         switch (item)
         {
             case LibraryEntry en:
                 Add(en.PlayLabel, () => Play(en.Next.Path, en.Next));
                 menu.Items.Add(PlayWithMenu(en.Next.Path, en.Next));
+                Add("Watch trailer", () => _ = WatchTrailerAsync(en, itemTarget));
                 Add(en.AllWatched ? "Mark as unwatched" : "Mark as watched", () => SetWatched(en.Items, !en.AllWatched));
                 menu.Items.Add(new Separator());
                 Add(en.IsShow ? "Find subtitles for all episodes..." : "Find subtitles...", () => _ = FindSubtitlesFor(en.Items, en.Title), enabled: SubtitleSource.HasActiveKey);
@@ -469,6 +477,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 AddMoveItems(menu, new[] { ep }, _entries.FirstOrDefault(x => x.Items.Any(i => i.Id == ep.Id)));
                 if (_entries.FirstOrDefault(x => x.Items.Any(i => i.Id == ep.Id)) is { } owner)
                 {
+                    Add("Watch trailer", () => _ = WatchTrailerAsync(owner, itemTarget));
                     Add("Edit details...", () => EditDetails(owner));
                     AddCollectionItems(menu, owner, $"Add {owner.Title} to a collection");   // the show page's ... button opens this menu (issue #43)
                 }
@@ -780,7 +789,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (Environment.GetEnvironmentVariable("LUMINA_SEED_ROOT") is { Length: > 0 } seed) Db.AddRoot(seed);
         Closing += OnWindowClosing;
         Application.Current.SessionEnding += (_, _) => _quitting = true;       // Windows is signing out or shutting down: never hold that up
-        Closed += (_, _) => { FloatingToast.CloseCurrent(); Lumina.Themes.ThemeManager.ThemeChanged -= UpdateAurora; _auroraStory?.Stop(); _voice?.Dispose(); LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
+        Closed += (_, _) => { FloatingToast.CloseCurrent(); Lumina.Themes.ThemeManager.ThemeChanged -= UpdateAurora; _auroraStory?.Stop(); _voice?.Dispose(); _trailerOverlay?.Dispose(); LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
         // mpv's window lives on its own thread and never gets keyboard focus from us, so forward keys to it.
         PreviewKeyDown += OnPlayerKey;
         PreviewKeyDown += OnBrowseKey;
@@ -1288,6 +1297,21 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnBrowseKey(object sender, KeyEventArgs e)
     {
         if (Stage.Visibility == Visibility.Visible) return;
+        if (_trailerFullscreen)
+        {
+            if (e.Key is Key.Escape or Key.Back or Key.BrowserBack)
+            {
+                CloseTrailer();
+                e.Handled = true;
+            }
+            return;
+        }
+        if (_trailerLoadingActive && e.Key is Key.Escape or Key.Back or Key.BrowserBack)
+        {
+            CloseTrailer();
+            e.Handled = true;
+            return;
+        }
         if (KeyPadHost.Visibility == Visibility.Visible && e.Key is Key.Escape or Key.BrowserBack)
         {
             HideKeyboard();
@@ -4984,7 +5008,269 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 ShowGlobalToast($"Playing: {pick.Title}", 2500);
                 break;
             }
+            case "watch-trailer":
+            {
+                if (Stage.Visibility == Visibility.Visible) { ShowGlobalToast("Close playback first", 2000); break; }
+                var focusedEl = Keyboard.FocusedElement;
+                var selected = SelectedTrailerEntry();
+                if (selected == null) { ShowGlobalToast("Select a movie or show first", 2200); break; }
+                BringToFront();
+                _ = WatchTrailerAsync(selected, focusedEl);
+                break;
+            }
+            case "close-trailer":
+                if (_trailerFullscreen || _trailerLoadingActive || _trailerCts != null)
+                {
+                    CloseTrailer();
+                    ShowGlobalToast("Trailer closed", 1800);
+                }
+                else
+                {
+                    ShowGlobalToast("No trailer open", 1800);
+                }
+                break;
         }
+    }
+
+    TrailerOverlay? _trailerOverlay;
+    CancellationTokenSource? _trailerCts;
+    LibraryEntry? _trailerEntry;
+    IInputElement? _trailerReturnFocus;
+    DependencyObject? _trailerSpinnerTarget;
+    double? _trailerReturnScroll;
+    Page _trailerReturnPage;
+    bool _trailerWasFullscreen;
+    bool _trailerFullscreen;
+    bool _trailerLoadingActive;
+
+    bool SetTrailerLoadingTarget(DependencyObject? source)
+    {
+        if (_trailerSpinnerTarget != null)
+        {
+            TrailerLoading.SetIsActive(_trailerSpinnerTarget, false);
+            _trailerSpinnerTarget = null;
+        }
+        if (DMoreSpin.Visibility == Visibility.Visible)
+        {
+            DMoreSpinRot.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, null);
+            DMoreSpin.Visibility = Visibility.Collapsed;
+            DMoreDots.Visibility = Visibility.Visible;
+        }
+        if (source == null) return false;
+        var card = (source as ListBoxItem) ?? FindAncestor<ListBoxItem>(source);
+        if (card != null)
+        {
+            _trailerSpinnerTarget = card;
+            TrailerLoading.SetIsActive(card, true);
+            return true;
+        }
+        if (_page == Page.Details)
+        {
+            DMoreDots.Visibility = Visibility.Collapsed;
+            DMoreSpin.Visibility = Visibility.Visible;
+            DMoreSpinRot.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(0.85))
+                {
+                    RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
+                });
+            return true;
+        }
+        return false;
+    }
+
+    LibraryEntry? SelectedTrailerEntry()
+    {
+        if (Keyboard.FocusedElement is DependencyObject focused)
+        {
+            var item = ItemAt(focused);
+            if (item is LibraryEntry en) return en;
+            if (item is MediaItem ep && _entries.FirstOrDefault(x => x.Items.Any(i => i.Id == ep.Id)) is { } owner) return owner;
+        }
+        if (_page == Page.Details && _entry != null) return _entry;
+        if (_page == Page.Home && Billboard.IsKeyboardFocusWithin && Billboard.CurrentSlide is { } slide) return slide.Entry;
+        return null;
+    }
+
+    ScrollViewer? ActivePageScroll() => _page switch
+    {
+        Page.Home => HomePage,
+        Page.Library => LibraryPage,
+        Page.Details => DetailsPage,
+        Page.Folders => FoldersPage,
+        Page.Playlists => PlaylistsPage,
+        _ => null,
+    };
+
+    async Task WatchTrailerAsync(LibraryEntry en, IInputElement? returnFocusOverride = null)
+    {
+        _trailerCts?.Cancel();
+        var cts = _trailerCts = new CancellationTokenSource();
+        _trailerLoadingActive = true;
+        _trailerFullscreen = false;
+
+        // Capture exact page, scroll offset, and focused element before buffering trailer.
+        var returnFocus = returnFocusOverride ?? Keyboard.FocusedElement ?? (_page == Page.Details ? DMore : null);
+        var returnPage = _page;
+        var returnScroll = ActivePageScroll()?.VerticalOffset;
+        bool hasPosterSpinner = SetTrailerLoadingTarget(returnFocus as DependencyObject);
+
+        if (en.TmdbId <= 0)
+        {
+            SetTrailerLoadingTarget(null);
+            _trailerLoadingActive = false;
+            ShowGlobalToast("No TMDB match for trailer", 2400);
+            return;
+        }
+
+        string? key = Db.GetTrailerKey(en.Kind, en.TmdbId);
+        if (key == null)
+        {
+            if (string.IsNullOrEmpty(Config.TmdbKey))
+            {
+                SetTrailerLoadingTarget(null);
+                _trailerLoadingActive = false;
+                ShowGlobalToast("Add a TMDB key in Settings to watch trailers", 2800);
+                return;
+            }
+            if (!hasPosterSpinner) ShowGlobalToast($"Loading trailer: {en.Title}", 2000);
+            key = await Tmdb.FetchTrailerKeyAsync(en.Kind, en.TmdbId, cts.Token);
+        }
+
+        if (cts.IsCancellationRequested)
+        {
+            SetTrailerLoadingTarget(null);
+            _trailerLoadingActive = false;
+            return;
+        }
+        if (string.IsNullOrEmpty(key))
+        {
+            SetTrailerLoadingTarget(null);
+            _trailerLoadingActive = false;
+            ShowGlobalToast($"No trailer found for {en.Title}", 2500);
+            return;
+        }
+
+        if (_trailerOverlay == null)
+        {
+            _trailerOverlay = new TrailerOverlay();
+            _trailerOverlay.CloseRequested += CloseTrailer;
+            _trailerOverlay.PlaybackStarted += PromoteTrailerToFullscreen;
+            _trailerOverlay.LoadFailed += OnTrailerLoadFailed;
+            _trailerOverlay.PlayMovieRequested += OnTrailerPlayMovie;
+            _trailerOverlay.MoreInfoRequested += OnTrailerMoreInfo;
+            TrailerHost.Child = _trailerOverlay;
+        }
+
+        _trailerEntry = en;
+        _trailerReturnFocus = returnFocus;
+        _trailerReturnPage = returnPage;
+        _trailerReturnScroll = returnScroll;
+        _trailerWasFullscreen = _fs.On;
+
+        // Preload off-screen so no separate loading screen opens; spinner stays centered on the poster until playback starts.
+        TrailerHost.Width = 640;
+        TrailerHost.Height = 360;
+        TrailerHost.HorizontalAlignment = HorizontalAlignment.Left;
+        TrailerHost.VerticalAlignment = VerticalAlignment.Top;
+        TrailerHost.Margin = new Thickness(-4000, -4000, 0, 0);
+        TrailerHost.IsHitTestVisible = false;
+        Panel.SetZIndex(TrailerHost, -1);
+        TrailerHost.Visibility = Visibility.Visible;
+
+        _trailerOverlay.Play(en.Title, key);
+    }
+
+    void PromoteTrailerToFullscreen()
+    {
+        if (!_trailerLoadingActive || _trailerFullscreen) return;
+        _trailerLoadingActive = false;
+        _trailerFullscreen = true;
+        SetTrailerLoadingTarget(null);
+
+        TrailerHost.Width = double.NaN;
+        TrailerHost.Height = double.NaN;
+        TrailerHost.HorizontalAlignment = HorizontalAlignment.Stretch;
+        TrailerHost.VerticalAlignment = VerticalAlignment.Stretch;
+        TrailerHost.Margin = new Thickness(0);
+        TrailerHost.IsHitTestVisible = true;
+        Panel.SetZIndex(TrailerHost, 10);
+        TrailerHost.Visibility = Visibility.Visible;
+
+        UpdateBillboardPlayback();
+        if (!_fs.On) _fs.Enter(keepChrome: false);
+        else _fs.SetChrome(false);
+        _trailerOverlay?.FocusPlayer();
+    }
+
+    void OnTrailerLoadFailed(string reason)
+    {
+        var wasPreloading = _trailerLoadingActive && !_trailerFullscreen;
+        CloseTrailer();
+        if (wasPreloading) ShowGlobalToast(reason, 2600);
+    }
+
+    void OnTrailerPlayMovie()
+    {
+        var en = _trailerEntry;
+        CloseTrailer();
+        if (en != null) Play(en.Next.Path, en.Next);
+    }
+
+    void OnTrailerMoreInfo()
+    {
+        var en = _trailerEntry;
+        CloseTrailer();
+        if (en != null && (_page != Page.Details || _detailsKey != en.Key)) ShowDetails(en.Key);
+    }
+
+    void CloseTrailer()
+    {
+        _trailerCts?.Cancel();
+        _trailerCts = null;
+        _trailerEntry = null;
+        _trailerLoadingActive = false;
+        SetTrailerLoadingTarget(null);
+
+        var wasFullscreen = _trailerFullscreen;
+        _trailerFullscreen = false;
+        _trailerOverlay?.Stop();
+        TrailerHost.Visibility = Visibility.Collapsed;
+
+        if (wasFullscreen)
+        {
+            if (!_trailerWasFullscreen && _fs.On) _fs.Exit();
+            else if (_trailerWasFullscreen) { _fs.SetChrome(Stage.Visibility != Visibility.Visible); _fs.EnsureFullscreen(); }
+        }
+        UpdateBillboardPlayback();
+
+        var returnEl = _trailerReturnFocus;
+        var returnPage = _trailerReturnPage;
+        var returnScroll = _trailerReturnScroll;
+        _trailerReturnFocus = null;
+        _trailerReturnScroll = null;
+
+        if (!wasFullscreen) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_page == returnPage && returnScroll is { } y && ActivePageScroll() is { } sv)
+                sv.ScrollToVerticalOffset(y);
+            if (returnEl is UIElement { IsVisible: true, Focusable: true } u)
+            {
+                if (u is ListBoxItem lbi) lbi.IsSelected = true;
+                if (u is FrameworkElement fe) fe.BringIntoView();
+                u.Focus();
+                Keyboard.Focus(u);
+            }
+            else if (returnEl is UIElement uFallback && uFallback.Focusable)
+            {
+                uFallback.Focus();
+                Keyboard.Focus(uFallback);
+            }
+            else
+            {
+                FocusFirstInPage();
+            }
+        }, System.Windows.Threading.DispatcherPriority.Input);
     }
 
     void ExecuteLuminaVoiceAction(string actionId)

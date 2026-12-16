@@ -238,6 +238,16 @@
                     </Border>
                     <ProgressBar Style="{StaticResource Lumina.Progress}" Value="{Binding Percent, Mode=OneWay}" VerticalAlignment="Bottom" Margin="10,0,10,9"
                                  Visibility="{Binding Percent, Converter={x:Static app:Conv.PositiveToVisible}}" />
+                    <Border x:Name="TrailerSpinWrap" Visibility="Collapsed" IsHitTestVisible="False" Background="#88000000">
+                        <Border Width="54" Height="54" CornerRadius="27" Background="#D810131A" BorderThickness="1" BorderBrush="#33FFFFFF"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Grid Width="32" Height="32" RenderTransformOrigin="0.5,0.5">
+                                <Grid.RenderTransform><RotateTransform x:Name="TrailerSpinRot" Angle="0" /></Grid.RenderTransform>
+                                <Ellipse Stroke="#30FFFFFF" StrokeThickness="3" />
+                                <Path Data="M 16,3 A 13,13 0 0 1 29,16" Stroke="{DynamicResource Lumina.Brush.Accent}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            </Grid>
+                        </Border>
+                    </Border>
                 </Grid>
                 <Border x:Name="Ring" IsHitTestVisible="False" CornerRadius="{StaticResource Lumina.Radius.Poster}" Margin="0" BorderThickness="2" BorderBrush="Transparent" />
             </Grid>
@@ -308,6 +318,19 @@
                     </BeginStoryboard>
                 </MultiDataTrigger.ExitActions>
             </MultiDataTrigger>
+            <DataTrigger Binding="{Binding (app:TrailerLoading.IsActive), RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                <Setter TargetName="TrailerSpinWrap" Property="Visibility" Value="Visible" />
+                <DataTrigger.EnterActions>
+                    <BeginStoryboard x:Name="PosterSpinStory">
+                        <Storyboard RepeatBehavior="Forever">
+                            <DoubleAnimation Storyboard.TargetName="TrailerSpinRot" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:0.85" />
+                        </Storyboard>
+                    </BeginStoryboard>
+                </DataTrigger.EnterActions>
+                <DataTrigger.ExitActions>
+                    <StopStoryboard BeginStoryboardName="PosterSpinStory" />
+                </DataTrigger.ExitActions>
+            </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
 
@@ -423,6 +446,16 @@
                 </Border>
                 <ProgressBar Style="{StaticResource Lumina.Progress}" Value="{Binding HeroPercent, Mode=OneWay}" VerticalAlignment="Bottom" Margin="14,0,14,12"
                              Visibility="{Binding HeroPercent, Converter={x:Static app:Conv.PositiveToVisible}}" />
+                <Border x:Name="TrailerSpinWrap" Visibility="Collapsed" IsHitTestVisible="False" CornerRadius="{StaticResource Lumina.Radius.Surface}" Background="#88000000">
+                    <Border Width="54" Height="54" CornerRadius="27" Background="#D810131A" BorderThickness="1" BorderBrush="#33FFFFFF"
+                            HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Grid Width="32" Height="32" RenderTransformOrigin="0.5,0.5">
+                            <Grid.RenderTransform><RotateTransform x:Name="HeroTrailerSpinRot" Angle="0" /></Grid.RenderTransform>
+                            <Ellipse Stroke="#30FFFFFF" StrokeThickness="3" />
+                            <Path Data="M 16,3 A 13,13 0 0 1 29,16" Stroke="{DynamicResource Lumina.Brush.Accent}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        </Grid>
+                    </Border>
+                </Border>
                 <Border x:Name="Ring" IsHitTestVisible="False" CornerRadius="{StaticResource Lumina.Radius.Surface}" Margin="0" BorderThickness="2" BorderBrush="Transparent" />
             </Grid>
             <TextBlock Text="{Binding HeroSub}" Style="{StaticResource Lumina.Text.Caption}" TextTrimming="CharacterEllipsis" Margin="2,10,2,0" />
@@ -495,6 +528,19 @@
                     </BeginStoryboard>
                 </MultiDataTrigger.ExitActions>
             </MultiDataTrigger>
+            <DataTrigger Binding="{Binding (app:TrailerLoading.IsActive), RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                <Setter TargetName="TrailerSpinWrap" Property="Visibility" Value="Visible" />
+                <DataTrigger.EnterActions>
+                    <BeginStoryboard x:Name="HeroSpinStory">
+                        <Storyboard RepeatBehavior="Forever">
+                            <DoubleAnimation Storyboard.TargetName="HeroTrailerSpinRot" Storyboard.TargetProperty="Angle" From="0" To="360" Duration="0:0:0.85" />
+                        </Storyboard>
+                    </BeginStoryboard>
+                </DataTrigger.EnterActions>
+                <DataTrigger.ExitActions>
+                    <StopStoryboard BeginStoryboardName="HeroSpinStory" />
+                </DataTrigger.ExitActions>
+            </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
 

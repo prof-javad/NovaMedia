@@ -46,6 +46,7 @@ public partial class HeroBillboard : UserControl
     public Button SecondaryButton => BtnInfo;
     public int SlideCount => _slides.Count;
     public int CurrentIndex => _index;
+    public BillboardSlide? CurrentSlide => _index >= 0 && _index < _slides.Count ? _slides[_index] : null;
 
     public event Action<LibraryEntry>? PlayRequested;
     public event Action<LibraryEntry>? InfoRequested;

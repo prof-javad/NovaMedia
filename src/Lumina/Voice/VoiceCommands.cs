@@ -47,6 +47,8 @@ public static class VoiceCommands
         new("quick-setup", "Open Quick Setup", "Show Quick Setup"),
         new("minimize-app", "Minimize Nova Media", "Hide Nova"),
         new("play-random", "Play random unwatched title", "Play Random"),
+        new("watch-trailer", "Watch trailer of selected title", "Watch Trailer"),
+        new("close-trailer", "Close trailer and return", "Close Trailer"),
     };
 
     static readonly Dictionary<string, (string Old, string New)> LegacyAppPhrases = new(StringComparer.OrdinalIgnoreCase)
