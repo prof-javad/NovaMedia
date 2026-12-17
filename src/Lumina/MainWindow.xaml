@@ -680,6 +680,14 @@
                                 Click="OnDetailsBack" ToolTip="Back" AutomationProperties.Name="Back">
                             <ui:SymbolIcon Symbol="ArrowLeft24" FontSize="18" Foreground="White" />
                         </Button>
+                        <Border x:Name="DHeroTrailerSpin" Width="60" Height="60" CornerRadius="30" Background="#CC10131A" BorderThickness="1" BorderBrush="#33FFFFFF"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,120" Visibility="Collapsed" IsHitTestVisible="False">
+                            <Grid Width="34" Height="34" RenderTransformOrigin="0.5,0.5">
+                                <Grid.RenderTransform><RotateTransform x:Name="DHeroSpinRot" Angle="0" /></Grid.RenderTransform>
+                                <Ellipse Stroke="#30FFFFFF" StrokeThickness="3" />
+                                <Path Data="M 17,3 A 14,14 0 0 1 31,17" Stroke="{DynamicResource Lumina.Brush.Accent}" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            </Grid>
+                        </Border>
                         <Grid VerticalAlignment="Bottom" Margin="44,0,44,26">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="360" />
@@ -715,14 +723,7 @@
                                     </Button>
                                     <Button x:Name="DMore" Style="{StaticResource Lumina.Btn.Icon}" Width="46" Height="46" Click="OnDetailsMore"
                                             ToolTip="More options" AutomationProperties.Name="More options">
-                                        <Grid Width="22" Height="22">
-                                            <ui:SymbolIcon x:Name="DMoreDots" Symbol="MoreHorizontal24" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            <Grid x:Name="DMoreSpin" Width="20" Height="20" Visibility="Collapsed" RenderTransformOrigin="0.5,0.5">
-                                                <Grid.RenderTransform><RotateTransform x:Name="DMoreSpinRot" Angle="0" /></Grid.RenderTransform>
-                                                <Ellipse Stroke="#35FFFFFF" StrokeThickness="2.5" />
-                                                <Path Data="M 10,2 A 8,8 0 0 1 18,10" Stroke="{DynamicResource Lumina.Brush.Accent}" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                            </Grid>
-                                        </Grid>
+                                        <ui:SymbolIcon Symbol="MoreHorizontal24" FontSize="20" />
                                     </Button>
                                 </StackPanel>
                             </StackPanel>

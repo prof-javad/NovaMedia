@@ -151,7 +151,16 @@ public sealed class TrailerOverlay : Grid, IDisposable
 
     public void FocusPlayer()
     {
-        if (_web != null && _web.IsVisible) _web.Focus();
+        if (_web != null && _web.IsVisible)
+        {
+            _web.Focus();
+            _ = Dispatcher.BeginInvoke(() =>
+            {
+                if (_closed || _disposed || _web == null || !_web.IsVisible) return;
+                _web.Focus();
+                try { _ = _web.CoreWebView2?.ExecuteScriptAsync("window.__novaFocusDefault && window.__novaFocusDefault();"); } catch (Exception) { }
+            }, System.Windows.Threading.DispatcherPriority.Input);
+        }
         else Focus();
     }
 
@@ -318,30 +327,37 @@ public sealed class TrailerOverlay : Grid, IDisposable
   .shade-bot { position: fixed; left: 0; right: 0; bottom: 0; height: 200px; z-index: 3; pointer-events: none;
                background: linear-gradient(0deg, rgba(0,0,0,.88) 0%, rgba(0,0,0,.45) 45%, rgba(0,0,0,0) 100%); transition: opacity .35s ease; }
   .top { position: fixed; left: 48px; right: 48px; top: 24px; z-index: 4; display: flex; align-items: center; justify-content: space-between;
-         transition: opacity .35s ease, transform .35s ease; }
+         will-change: opacity, transform; transform: translateZ(0); transition: opacity .35s ease, transform .35s ease; }
   .title { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 10px rgba(0,0,0,.75); }
   .bot { position: fixed; left: 48px; right: 48px; bottom: 32px; z-index: 4; display: flex; flex-direction: column; gap: 18px;
-         transition: opacity .35s ease, transform .35s ease; }
+         will-change: opacity, transform; transform: translateZ(0); transition: opacity .35s ease, transform .35s ease; }
   .controls { display: flex; align-items: center; gap: 11px; }
   .spacer { flex: 1; }
-  .th-btn { position: relative; height: 46px; padding: 0 22px 0 18px; display: inline-flex; align-items: center; gap: 9px; border: 2px solid transparent; border-radius: 6px;
+  .th-btn { position: relative; height: 46px; padding: 0 22px 0 18px; display: inline-flex; align-items: center; gap: 9px; border: 0; border-radius: 6px;
             background: rgba(109,109,110,.72); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; outline: none;
-            transition: background-color .15s, border-color .15s, transform .15s; }
+            transition: background-color .14s ease, transform .14s ease; }
+  .th-btn::after { content: ""; position: absolute; inset: -3px; border-radius: 8px; padding: 2px; background: var(--nova-accent-grad); pointer-events: none;
+                   opacity: 0; transition: opacity .14s ease;
+                   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; }
   .th-btn:hover { background: rgba(109,109,110,.48); }
   .th-btn:active { transform: scale(.97); }
   .th-btn.is-primary { background: #fff; color: #000; }
   .th-btn.is-primary:hover { background: rgba(255,255,255,.84); }
   .th-btn svg { width: 20px; height: 20px; flex: none; }
-  .th-icon { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 2px solid transparent; border-radius: 50%;
-             background: transparent; color: rgba(255,255,255,.9); cursor: pointer; outline: none; transition: color .15s, background-color .15s, border-color .15s, transform .15s; }
+  .th-icon { position: relative; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%;
+             background: rgba(255,255,255,0); color: rgba(255,255,255,.9); cursor: pointer; outline: none;
+             transition: color .14s ease, background-color .14s ease, transform .14s ease; }
+  .th-icon::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; padding: 2px; background: var(--nova-accent-grad); pointer-events: none;
+                    opacity: 0; transition: opacity .14s ease;
+                    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; }
   .th-icon:hover { color: #fff; background: rgba(255,255,255,.12); transform: scale(1.08); }
   .th-icon svg { width: 22px; height: 22px; }
-  .kbd .th-btn:focus { transform: scale(1.04); }
-  .kbd .th-btn:focus::after { content: ""; position: absolute; inset: -2px; border-radius: 7px; padding: 2px; background: var(--nova-accent-grad); pointer-events: none;
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; }
-  .kbd .th-icon:focus { color: #fff; background: linear-gradient(rgba(28,30,36,.88), rgba(28,30,36,.88)) padding-box, var(--nova-accent-grad) border-box; transform: scale(1.08); }
-  .kbd .seek:focus .track { height: 6px; }
-  .kbd .seek:focus .knob { transform: translate(-50%, -50%) scale(1); background: var(--nova-accent); }
+  .kbd .th-btn.is-selected { transform: scale(1.04); }
+  .kbd .th-btn.is-selected::after { opacity: 1; }
+  .kbd .th-icon.is-selected { color: #fff; background: rgba(255,255,255,.16); transform: scale(1.08); }
+  .kbd .th-icon.is-selected::after { opacity: 1; }
+  .kbd .seek.is-selected .track { height: 6px; }
+  .kbd .seek.is-selected .knob { transform: translate(-50%, -50%) scale(1); background: var(--nova-accent); }
   .seek { display: flex; align-items: center; gap: 16px; padding: 6px 0; cursor: pointer; outline: none; }
   .track { position: relative; flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.24); transition: height .15s ease; }
   .seek:hover .track { height: 6px; }
@@ -447,9 +463,12 @@ public sealed class TrailerOverlay : Grid, IDisposable
     clearInterval(pingTimer);
     loadingEl.classList.add('hidden');
     postHost('playing');
-    // Default keyboard focus sits safely on trailer Pause/Play toggle so accidental Enter only pauses playback.
-    playBtn.focus({ preventScroll: true });
+    // Default keyboard focus sits safely on bottom-right trailer Pause/Play toggle with its ring visible.
+    focusKbd(playBtn);
   }
+  window.__novaFocusDefault = function() {
+    if (started) focusKbd(playBtn);
+  };
   function wake() {
     wrap.classList.remove('idle');
     clearTimeout(idleTimer);
@@ -475,11 +494,16 @@ public sealed class TrailerOverlay : Grid, IDisposable
   const moreInfoBtn = document.getElementById('moreInfoBtn');
   const closeBtn = document.getElementById('closeBtn');
   const bottomRow = [playMovieBtn, moreInfoBtn, playBtn, muteBtn];
+  const allTargets = [playMovieBtn, moreInfoBtn, playBtn, muteBtn, closeBtn, seekBar];
+  let selectedEl = playBtn;
   function focusKbd(el) {
     wrap.classList.add('kbd');
     wake();
+    for (const item of allTargets) item.classList.toggle('is-selected', item === el);
+    selectedEl = el;
     el.focus({ preventScroll: true });
   }
+  focusKbd(playBtn);
 
   closeBtn.addEventListener('click', (e) => { e.stopPropagation(); closeTrailer(); });
   document.getElementById('loadCloseBtn').addEventListener('click', (e) => { e.stopPropagation(); closeTrailer(); });
@@ -497,11 +521,15 @@ public sealed class TrailerOverlay : Grid, IDisposable
     wake();
   });
 
-  window.addEventListener('mousemove', () => { wrap.classList.remove('kbd'); wake(); }, { passive: true });
+  window.addEventListener('mousemove', () => {
+    wrap.classList.remove('kbd');
+    for (const item of allTargets) item.classList.remove('is-selected');
+    wake();
+  }, { passive: true });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); closeTrailer(); return; }
     if (!started) return;
-    const cur = document.activeElement;
+    const cur = allTargets.includes(document.activeElement) ? document.activeElement : selectedEl;
     const idx = bottomRow.indexOf(cur);
     if (e.key === 'ArrowRight') {
       e.preventDefault();
@@ -524,14 +552,25 @@ public sealed class TrailerOverlay : Grid, IDisposable
     } else if (e.key === 'Tab') {
       wrap.classList.add('kbd');
       wake();
+      setTimeout(() => {
+        if (allTargets.includes(document.activeElement)) {
+          for (const item of allTargets) item.classList.toggle('is-selected', item === document.activeElement);
+          selectedEl = document.activeElement;
+        }
+      }, 0);
     } else if (e.key === ' ' || e.key.toLowerCase() === 'k') {
       e.preventDefault();
       wrap.classList.add('kbd');
       togglePlay();
-    } else if (e.key === 'Enter' && (cur === document.body || cur === seekBar)) {
-      e.preventDefault();
-      focusKbd(playBtn);
-      togglePlay();
+    } else if (e.key === 'Enter') {
+      if (cur === seekBar || cur === document.body) {
+        e.preventDefault();
+        focusKbd(playBtn);
+        togglePlay();
+      } else if (document.activeElement !== cur && cur && typeof cur.click === 'function') {
+        e.preventDefault();
+        cur.click();
+      }
     } else if (e.key.toLowerCase() === 'm') {
       e.preventDefault();
       toggleMute();

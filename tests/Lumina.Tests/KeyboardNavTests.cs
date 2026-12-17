@@ -1137,7 +1137,7 @@ public class KeyboardNavTests : IDisposable
                 Keyboard.Focus(targetItem);
                 Pump(60);
 
-                // Verify poster right-click menu exposes "Watch trailer"
+                // Verify poster right-click menu puts "Watch Trailer" first
                 var showMenu = typeof(MainWindow).GetMethod("ShowItemMenu",
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
                 showMenu.Invoke(win, new object[] { entry, targetItem, true });
@@ -1150,7 +1150,7 @@ public class KeyboardNavTests : IDisposable
                     .ToList();
                 var ctx = openMenus.FirstOrDefault();
                 Assert.NotNull(ctx);
-                Assert.Contains(ctx!.Items.OfType<MenuItem>(), m => (m.Header as string) == "Watch trailer");
+                Assert.Equal("Watch Trailer", ctx!.Items.OfType<MenuItem>().First().Header as string);
                 ctx.IsOpen = false;
                 Pump(60);
                 targetItem.IsSelected = true;

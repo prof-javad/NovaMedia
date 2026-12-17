@@ -422,9 +422,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         switch (item)
         {
             case LibraryEntry en:
+                Add("Watch Trailer", () => _ = WatchTrailerAsync(en, itemTarget));
                 Add(en.PlayLabel, () => Play(en.Next.Path, en.Next));
                 menu.Items.Add(PlayWithMenu(en.Next.Path, en.Next));
-                Add("Watch trailer", () => _ = WatchTrailerAsync(en, itemTarget));
                 Add(en.AllWatched ? "Mark as unwatched" : "Mark as watched", () => SetWatched(en.Items, !en.AllWatched));
                 menu.Items.Add(new Separator());
                 Add(en.IsShow ? "Find subtitles for all episodes..." : "Find subtitles...", () => _ = FindSubtitlesFor(en.Items, en.Title), enabled: SubtitleSource.HasActiveKey);
@@ -464,6 +464,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 }
                 break;
             case MediaItem ep:
+                var owner = _entries.FirstOrDefault(x => x.Items.Any(i => i.Id == ep.Id));
+                if (owner != null) Add("Watch Trailer", () => _ = WatchTrailerAsync(owner, itemTarget));
                 Add(ep.PlayText, () => Play(ep.Path, ep));
                 menu.Items.Add(PlayWithMenu(ep.Path, ep));
                 Add(ep.Watched ? "Mark as unwatched" : "Mark as watched", () => SetWatched(new[] { ep }, !ep.Watched));
@@ -474,10 +476,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     Add(season.All(i => i.Watched) ? "Mark season as unwatched" : "Mark season as watched", () => SetWatched(season, !season.All(i => i.Watched)));
                     Add("This file is a movie, not an episode", () => _ = SetKind(new[] { ep.Path }, "movie"));
                 }
-                AddMoveItems(menu, new[] { ep }, _entries.FirstOrDefault(x => x.Items.Any(i => i.Id == ep.Id)));
-                if (_entries.FirstOrDefault(x => x.Items.Any(i => i.Id == ep.Id)) is { } owner)
+                AddMoveItems(menu, new[] { ep }, owner);
+                if (owner != null)
                 {
-                    Add("Watch trailer", () => _ = WatchTrailerAsync(owner, itemTarget));
                     Add("Edit details...", () => EditDetails(owner));
                     AddCollectionItems(menu, owner, $"Add {owner.Title} to a collection");   // the show page's ... button opens this menu (issue #43)
                 }
@@ -5057,11 +5058,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             TrailerLoading.SetIsActive(_trailerSpinnerTarget, false);
             _trailerSpinnerTarget = null;
         }
-        if (DMoreSpin.Visibility == Visibility.Visible)
+        if (DHeroTrailerSpin.Visibility == Visibility.Visible)
         {
-            DMoreSpinRot.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, null);
-            DMoreSpin.Visibility = Visibility.Collapsed;
-            DMoreDots.Visibility = Visibility.Visible;
+            DHeroSpinRot.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, null);
+            DHeroTrailerSpin.Visibility = Visibility.Collapsed;
         }
         if (source == null) return false;
         var card = (source as ListBoxItem) ?? FindAncestor<ListBoxItem>(source);
@@ -5073,9 +5073,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }
         if (_page == Page.Details)
         {
-            DMoreDots.Visibility = Visibility.Collapsed;
-            DMoreSpin.Visibility = Visibility.Visible;
-            DMoreSpinRot.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,
+            DHeroTrailerSpin.Visibility = Visibility.Visible;
+            DHeroSpinRot.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,
                 new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(0.85))
                 {
                     RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
