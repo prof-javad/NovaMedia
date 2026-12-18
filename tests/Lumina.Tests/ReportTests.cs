@@ -23,7 +23,7 @@ public class ReportTests : IDisposable
     [InlineData(@"Scan of \\NAS\share\Films\Private Film.mp4 failed", "Scan of <path>.mp4 failed")]
     [InlineData("GET https://api.example.org/3/search?api_key=abc123&query=x", "GET https://api.example.org/3/search?api_key=<hidden>&query=x")]
     [InlineData("token: eyJhbGciOi.payload.sig", "token=<hidden>")]
-    [InlineData("INFO Lumina started, Microsoft Windows NT 10.0.26100.0", "INFO Lumina started, Microsoft Windows NT 10.0.26100.0")]
+    [InlineData("INFO Nova Media started, Microsoft Windows NT 10.0.26100.0", "INFO Nova Media started, Microsoft Windows NT 10.0.26100.0")]
     public void PathsAndSecretsAreTakenOut(string line, string expected) => Assert.Equal(expected, Report.Redact(line));
 
     [Fact]

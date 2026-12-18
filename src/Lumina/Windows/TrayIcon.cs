@@ -48,7 +48,7 @@ public sealed class TrayIcon : IDisposable
     {
         _tip = tooltip.Length > 120 ? tooltip[..120] : tooltip;
         _icon = Lumina.Ui.BrandIcons.Tray();
-        _window = new HwndSource(new HwndSourceParameters("LuminaTray") { ParentWindow = new IntPtr(-3), WindowStyle = 0 });   // HWND_MESSAGE: no visible window
+        _window = new HwndSource(new HwndSourceParameters("NovaMediaTray") { ParentWindow = new IntPtr(-3), WindowStyle = 0 });   // HWND_MESSAGE: no visible window
         _window.AddHook(WndProc);
     }
 

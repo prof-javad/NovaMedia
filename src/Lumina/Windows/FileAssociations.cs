@@ -11,8 +11,10 @@ namespace Lumina.Windows;
 /// </summary>
 public sealed class FileAssociations
 {
-    public const string ProgId = "Lumina.Video";
-    public const string AppKey = "Lumina";
+    public const string ProgId = "NovaMedia.Video";
+    public const string AppKey = "NovaMedia";
+    const string LegacyProgId = "Lumina.Video";
+    const string LegacyAppKey = "Lumina";
 
     readonly string _classes;   // normally Software\Classes
     readonly string _software;  // normally Software
@@ -65,8 +67,22 @@ public sealed class FileAssociations
         using (var k = Create($@"{_software}\{AppKey}\Capabilities\FileAssociations"))
             foreach (var e in Extensions) k.SetValue(e, ProgId);
         using (var k = Create($@"{_software}\RegisteredApplications")) k.SetValue(AppKey, $@"{_software}\{AppKey}\Capabilities");
+        RemoveLegacy();
 
         if (notifyShell) SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);   // SHCNE_ASSOCCHANGED
+    }
+
+    void RemoveLegacy()
+    {
+        foreach (var e in Extensions)
+        {
+            using var k = Registry.CurrentUser.OpenSubKey($@"{_classes}\{e}\OpenWithProgids", writable: true);
+            k?.DeleteValue(LegacyProgId, throwOnMissingValue: false);
+        }
+        Registry.CurrentUser.DeleteSubKeyTree($@"{_classes}\{LegacyProgId}", throwOnMissingSubKey: false);
+        Registry.CurrentUser.DeleteSubKeyTree($@"{_software}\{LegacyAppKey}", throwOnMissingSubKey: false);
+        using (var k = Registry.CurrentUser.OpenSubKey($@"{_software}\RegisteredApplications", writable: true))
+            k?.DeleteValue(LegacyAppKey, throwOnMissingValue: false);
     }
 
     /// <summary>Removes only what Register added. Other apps' entries on the same extensions are left alone.</summary>
@@ -83,6 +99,7 @@ public sealed class FileAssociations
         Registry.CurrentUser.DeleteSubKeyTree($@"{_software}\{AppKey}", throwOnMissingSubKey: false);
         using (var k = Registry.CurrentUser.OpenSubKey($@"{_software}\RegisteredApplications", writable: true))
             k?.DeleteValue(AppKey, throwOnMissingValue: false);
+        RemoveLegacy();
         if (notifyShell) SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
     }
 
@@ -94,7 +111,7 @@ public sealed class FileAssociations
         return cap != null;
     }
 
-    /// <summary>Opens Windows Settings at the page where the user can make Lumina the default.</summary>
+    /// <summary>Opens Windows Settings at the page where the user can make Nova Media the default.</summary>
     public static void OpenDefaultAppsSettings() =>
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:defaultapps?registeredAppUser=Lumina") { UseShellExecute = true });
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:defaultapps?registeredAppUser=NovaMedia") { UseShellExecute = true });
 }

@@ -10,7 +10,7 @@ public static class Recorder
 {
     public const long MinFreeBytes = 500L * 1024 * 1024;
 
-    public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Lumina recordings");
+    public static string DefaultFolder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Nova Media recordings");
 
     public static string FolderFor(string? setting) => string.IsNullOrWhiteSpace(setting) ? DefaultFolder : setting.Trim();
 

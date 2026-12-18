@@ -53,7 +53,7 @@ public sealed class CredentialStore
             var c = new CREDENTIAL
             {
                 Type = Generic, TargetName = Full(target), UserName = user, Persist = PersistLocal,
-                CredentialBlobSize = blob.Length, CredentialBlob = handle.AddrOfPinnedObject(), Comment = "Saved by Lumina",
+                CredentialBlobSize = blob.Length, CredentialBlob = handle.AddrOfPinnedObject(), Comment = "Saved by Nova Media",
             };
             if (!CredWriteW(ref c, 0)) throw new InvalidOperationException("Windows would not save the login (error " + Marshal.GetLastWin32Error() + ")");
         }
@@ -104,7 +104,7 @@ public sealed class CredentialStore
         var handle = GCHandle.Alloc(blob, GCHandleType.Pinned);
         try
         {
-            var c = new CREDENTIAL { Type = DomainPassword, TargetName = server, UserName = user, Persist = PersistLocal, CredentialBlobSize = blob.Length, CredentialBlob = handle.AddrOfPinnedObject(), Comment = "Saved by Lumina" };
+            var c = new CREDENTIAL { Type = DomainPassword, TargetName = server, UserName = user, Persist = PersistLocal, CredentialBlobSize = blob.Length, CredentialBlob = handle.AddrOfPinnedObject(), Comment = "Saved by Nova Media" };
             if (!CredWriteW(ref c, 0)) throw new InvalidOperationException("Windows would not save the share login (error " + Marshal.GetLastWin32Error() + ")");
         }
         finally { Array.Clear(blob); handle.Free(); }

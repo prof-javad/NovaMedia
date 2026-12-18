@@ -32,7 +32,7 @@ public static class HomeLayout
 {
     public static readonly IReadOnlyList<(string Id, string Label)> Known = new[]
     {
-        ("recent", "Recently added"), ("unwatched", "Unwatched"), ("movies", "Movies"), ("shows", "TV shows"),
+        ("movies", "Movies"), ("shows", "TV shows"), ("recent", "Recently added"), ("unwatched", "Unwatched"),
         ("favourites", "Favourites"), ("collections", "Collections"), ("toprated", "Top rated films"), ("filmgenres", "Film genres"), ("showgenres", "TV genres"),
     };
 

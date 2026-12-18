@@ -24,7 +24,7 @@ public static class Trakt
     static HttpClient CreateClient()
     {
         var h = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        h.DefaultRequestHeaders.UserAgent.ParseAdd("Lumina/0.1");
+        h.DefaultRequestHeaders.UserAgent.ParseAdd("NovaMedia/1.0");
         h.DefaultRequestHeaders.Add("trakt-api-version", "2");
         return h;
     }

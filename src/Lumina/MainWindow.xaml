@@ -528,7 +528,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock Text="Posters need a TMDB key" Style="{StaticResource Lumina.Text.Label}" />
-                                <TextBlock Text="Add a free key in Settings and Lumina fills in artwork, summaries and episode names." Style="{StaticResource Lumina.Text.Muted}" Margin="0,3,0,0" />
+                                <TextBlock Text="Add a free key in Settings and Nova Media fills in artwork, summaries and episode names." Style="{StaticResource Lumina.Text.Muted}" Margin="0,3,0,0" />
                             </StackPanel>
                             <Button Grid.Column="1" Content="Open Settings" Style="{StaticResource Lumina.Btn.Secondary}" Click="OnBannerSettings" VerticalAlignment="Center" />
                         </Grid>
@@ -582,15 +582,15 @@
                             </Button>
                         </UniformGrid>
 
-                        <app:Shelf x:Name="ShelfFavourites" Title="Favourites" />
-                        <app:Shelf x:Name="ShelfCollections" Title="Collections" ShowSeeAll="False" CardTemplate="{StaticResource Lumina.GenreTile}" />
-                        <app:Shelf x:Name="ShelfRecent" Title="Recently added" />
-                        <app:Shelf x:Name="ShelfFilmGenres" Title="Film genres" ShowSeeAll="False" CardTemplate="{StaticResource Lumina.GenreTile}" />
-                        <app:Shelf x:Name="ShelfShowGenres" Title="TV genres" ShowSeeAll="False" CardTemplate="{StaticResource Lumina.GenreTile}" />
-                        <app:Shelf x:Name="ShelfUnwatched" Title="Unwatched" />
-                        <app:Shelf x:Name="ShelfTopRated" Title="Top rated films" />
                         <app:Shelf x:Name="ShelfMovies" Title="Movies" />
                         <app:Shelf x:Name="ShelfShows" Title="TV shows" />
+                        <app:Shelf x:Name="ShelfRecent" Title="Recently added" />
+                        <app:Shelf x:Name="ShelfUnwatched" Title="Unwatched" />
+                        <app:Shelf x:Name="ShelfFavourites" Title="Favourites" />
+                        <app:Shelf x:Name="ShelfCollections" Title="Collections" ShowSeeAll="False" CardTemplate="{StaticResource Lumina.GenreTile}" />
+                        <app:Shelf x:Name="ShelfTopRated" Title="Top rated films" />
+                        <app:Shelf x:Name="ShelfFilmGenres" Title="Film genres" ShowSeeAll="False" CardTemplate="{StaticResource Lumina.GenreTile}" />
+                        <app:Shelf x:Name="ShelfShowGenres" Title="TV genres" ShowSeeAll="False" CardTemplate="{StaticResource Lumina.GenreTile}" />
                     </StackPanel>
 
                     <!-- Empty library: a clear next step instead of a blank page -->

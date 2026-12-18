@@ -25,16 +25,16 @@ public class AssociationTests : IDisposable
         Assert.False(fa.IsRegistered());
         fa.Register();
         Assert.True(fa.IsRegistered());
-        Assert.Equal("\"C:\\Program Files\\Lumina\\Lumina.exe\" -- \"%1\"", Value($@"{Classes}\Lumina.Video\shell\open\command"));
-        Assert.Equal("\"C:\\Program Files\\Lumina\\Lumina.exe\",0", Value($@"{Classes}\Lumina.Video\DefaultIcon"));
+        Assert.Equal("\"C:\\Program Files\\Lumina\\Lumina.exe\" -- \"%1\"", Value($@"{Classes}\NovaMedia.Video\shell\open\command"));
+        Assert.Equal("\"C:\\Program Files\\Lumina\\Lumina.exe\",0", Value($@"{Classes}\NovaMedia.Video\DefaultIcon"));
         Assert.Equal("Nova Media", Value($@"{Classes}\Applications\Lumina.exe", "FriendlyAppName"));
         foreach (var ext in FileAssociations.Extensions)
         {
             using var k = Registry.CurrentUser.OpenSubKey($@"{Classes}\{ext}\OpenWithProgids");
-            Assert.Contains("Lumina.Video", k!.GetValueNames());
-            Assert.Equal("Lumina.Video", Value($@"{Software}\Lumina\Capabilities\FileAssociations", ext));
+            Assert.Contains("NovaMedia.Video", k!.GetValueNames());
+            Assert.Equal("NovaMedia.Video", Value($@"{Software}\NovaMedia\Capabilities\FileAssociations", ext));
         }
-        Assert.Equal(@$"{Software}\Lumina\Capabilities", Value($@"{Software}\RegisteredApplications", "Lumina"));
+        Assert.Equal(@$"{Software}\NovaMedia\Capabilities", Value($@"{Software}\RegisteredApplications", "NovaMedia"));
     }
 
     [Fact]
@@ -64,8 +64,8 @@ public class AssociationTests : IDisposable
             Assert.Equal(new[] { "OtherPlayer.mkv" }, k!.GetValueNames());
         Assert.Equal("other.exe", Value($@"{Classes}\OtherPlayer.mkv\shell\open\command"));
         Assert.Equal(@"Software\Other\Caps", Value($@"{Software}\RegisteredApplications", "OtherPlayer"));
-        Assert.Null(Value($@"{Software}\RegisteredApplications", "Lumina"));
-        Assert.Null(Registry.CurrentUser.OpenSubKey($@"{Classes}\Lumina.Video"));
+        Assert.Null(Value($@"{Software}\RegisteredApplications", "NovaMedia"));
+        Assert.Null(Registry.CurrentUser.OpenSubKey($@"{Classes}\NovaMedia.Video"));
         Assert.Null(Registry.CurrentUser.OpenSubKey($@"{Classes}\Applications\Lumina.exe"));
     }
 

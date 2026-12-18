@@ -74,10 +74,10 @@ public static class AppSettings
             else Lumina.Diagnostics.Log.Info("Custom keys ignored: " + string.Join("; ", Lumina.Player.Shortcuts.Conflicts(keys)));
         }
 
-        // Snapshots go to Pictures\Lumina unless the user picked a folder.
+        // Snapshots go to Pictures\Nova Media unless the user picked a folder.
         if (Config.Raw("snapshots.folder").Length == 0)
         {
-            var pics = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Lumina");
+            var pics = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "Nova Media");
             try { System.IO.Directory.CreateDirectory(pics); lines.Add($"screenshot-directory={pics}"); } catch (System.IO.IOException) { }
         }
 

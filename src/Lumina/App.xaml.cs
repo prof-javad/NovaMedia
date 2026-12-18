@@ -31,7 +31,7 @@ public partial class App : Application
             if (!_instance.IsFirst)
             {
                 if (Lumina.Windows.SingleInstance.Send(Launch.ToArgs())) { Shutdown(0); return; }
-                Lumina.Diagnostics.Log.Info("Another Lumina holds the instance lock but did not answer; starting a second window");
+                Lumina.Diagnostics.Log.Info("Another Nova Media holds the instance lock but did not answer; starting a second window");
                 _instance.Dispose(); _instance = null;
             }
             else

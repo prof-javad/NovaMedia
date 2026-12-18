@@ -50,7 +50,7 @@ public static class FileProbe
         Mpv? m = null;
         try
         {
-            var empty = Path.Combine(Path.GetTempPath(), "lumina-probe");   // no mpv.conf and no controller script in here, so nothing else starts
+            var empty = Path.Combine(Path.GetTempPath(), "novamedia-probe");   // no mpv.conf and no controller script in here, so nothing else starts
             Directory.CreateDirectory(empty);
             m = new Mpv(IntPtr.Zero, empty, "vo=null\nao=null\npause=yes\naudio-display=no\nsub-auto=no");
             using var loaded = new ManualResetEventSlim();

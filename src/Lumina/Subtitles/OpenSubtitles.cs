@@ -22,7 +22,7 @@ public static class OpenSubtitles
     static HttpClient CreateClient()
     {
         var h = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        h.DefaultRequestHeaders.UserAgent.ParseAdd("Lumina v0.1"); // the API rejects vague user agents
+        h.DefaultRequestHeaders.UserAgent.ParseAdd("NovaMedia v1.0"); // the API rejects vague user agents
         return h;
     }
 

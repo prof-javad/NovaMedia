@@ -66,10 +66,10 @@ public class RecorderNameTests
     public void TheDiskSpaceGuardWantsAtLeastHalfAGigabyte(long free, bool ok) => Assert.Equal(ok, Recorder.HasRoom(free));
 
     [Fact]
-    public void TheFolderIsTheSettingOrVideosLuminaRecordings()
+    public void TheFolderIsTheSettingOrVideosNovaMediaRecordings()
     {
         Assert.Equal(@"D:\Rec", Recorder.FolderFor(@"  D:\Rec  "));
-        Assert.EndsWith("Lumina recordings", Recorder.FolderFor(""));
+        Assert.EndsWith("Nova Media recordings", Recorder.FolderFor(""));
         Assert.Equal(Recorder.DefaultFolder, Recorder.FolderFor(null));
     }
 

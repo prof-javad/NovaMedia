@@ -33,15 +33,21 @@
                                     <Condition Property="IsMouseOver" Value="True" />
                                     <Condition Property="app:FocusMode.Keyboard" Value="False" />
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="Root" Property="Background" Value="#D8FFFFFF" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource Lumina.Brush.PlayGradient}" />
+                                <Setter TargetName="Root" Property="BorderBrush" Value="Transparent" />
+                                <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.OnPlay}" />
+                                <Setter TargetName="Root" Property="RenderTransform">
+                                    <Setter.Value><ScaleTransform ScaleX="1.03" ScaleY="1.03" /></Setter.Value>
+                                </Setter>
                             </MultiTrigger>
                             <MultiTrigger>
                                 <MultiTrigger.Conditions>
                                     <Condition Property="IsKeyboardFocused" Value="True" />
                                     <Condition Property="app:FocusMode.Keyboard" Value="True" />
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="Root" Property="Background" Value="#FFFFFFFF" />
-                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource Lumina.Brush.PlayGradient}" />
+                                <Setter TargetName="Root" Property="BorderBrush" Value="Transparent" />
+                                <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.OnPlay}" />
                                 <Setter TargetName="Root" Property="RenderTransform">
                                     <Setter.Value><ScaleTransform ScaleX="1.04" ScaleY="1.04" /></Setter.Value>
                                 </Setter>
@@ -84,16 +90,21 @@
                                     <Condition Property="IsMouseOver" Value="True" />
                                     <Condition Property="app:FocusMode.Keyboard" Value="False" />
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="Root" Property="Background" Value="#CC353C4E" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource Lumina.Brush.PlayGradient}" />
+                                <Setter TargetName="Root" Property="BorderBrush" Value="Transparent" />
+                                <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.OnPlay}" />
+                                <Setter TargetName="Root" Property="RenderTransform">
+                                    <Setter.Value><ScaleTransform ScaleX="1.03" ScaleY="1.03" /></Setter.Value>
+                                </Setter>
                             </MultiTrigger>
                             <MultiTrigger>
                                 <MultiTrigger.Conditions>
                                     <Condition Property="IsKeyboardFocused" Value="True" />
                                     <Condition Property="app:FocusMode.Keyboard" Value="True" />
                                 </MultiTrigger.Conditions>
-                                <Setter TargetName="Root" Property="Background" Value="#FFFFFFFF" />
-                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
-                                <Setter Property="Foreground" Value="#0C0D10" />
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource Lumina.Brush.PlayGradient}" />
+                                <Setter TargetName="Root" Property="BorderBrush" Value="Transparent" />
+                                <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.OnPlay}" />
                                 <Setter TargetName="Root" Property="RenderTransform">
                                     <Setter.Value><ScaleTransform ScaleX="1.04" ScaleY="1.04" /></Setter.Value>
                                 </Setter>
@@ -180,8 +191,7 @@
                            Foreground="{DynamicResource Lumina.Brush.Text}" Opacity="0.88" Margin="0,0,0,16" />
 
                 <StackPanel Orientation="Horizontal">
-                    <Button x:Name="BtnPlay" Style="{StaticResource Hero.Btn.Primary}" Margin="0,0,12,0" Click="OnPlayClick"
-                            BorderBrush="{DynamicResource Lumina.Brush.Border}">
+                    <Button x:Name="BtnPlay" Style="{StaticResource Hero.Btn.Primary}" Margin="0,0,12,0" Click="OnPlayClick">
                         <StackPanel Orientation="Horizontal">
                             <ui:SymbolIcon Symbol="Play24" Filled="True" FontSize="18" Margin="0,0,8,0" />
                             <TextBlock x:Name="PlayLabel" Text="Play" VerticalAlignment="Center" />

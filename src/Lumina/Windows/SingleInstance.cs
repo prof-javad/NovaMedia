@@ -23,7 +23,7 @@ public sealed class SingleInstance : IDisposable
     /// <summary>Raised on a background thread with the arguments another launch forwarded.</summary>
     public event Action<string[]>? Received;
 
-    public static string Name => "Lumina." + (Environment.GetEnvironmentVariable("LUMINA_INSTANCE") ?? "main");
+    public static string Name => "NovaMedia." + (Environment.GetEnvironmentVariable("LUMINA_INSTANCE") ?? "main");
 
     [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int processId);
 
@@ -41,7 +41,7 @@ public sealed class SingleInstance : IDisposable
         if (!IsFirst || _cts != null) return;
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
-        new Thread(() => Serve(token)) { IsBackground = true, Name = "Lumina single instance" }.Start();
+        new Thread(() => Serve(token)) { IsBackground = true, Name = "Nova Media single instance" }.Start();
     }
 
     void Serve(CancellationToken token)

@@ -927,13 +927,19 @@ public class KeyboardNavTests : IDisposable
                 Assert.True(tt0.X > -56.0, $"Expected active dot loading progress to advance from -56, got {tt0.X}");
             }
 
-            // Down from header lands on Billboard Play button
+            // Down from header lands on Billboard Play button and applies the Details Play gradient style
             Press(win, Key.Down);
             Assert.Same(billboard.PrimaryButton, Keyboard.FocusedElement);
+            var playRoot = Assert.IsType<Border>(billboard.PrimaryButton.Template.FindName("Root", billboard.PrimaryButton));
+            Assert.Same(Application.Current.FindResource("Lumina.Brush.PlayGradient"), playRoot.Background);
+            Assert.Same(Application.Current.FindResource("Lumina.Brush.OnPlay"), billboard.PrimaryButton.Foreground);
 
-            // Right moves to More Info, Right again clamps cleanly; Left goes back to Play
+            // Right moves to More Info (which also takes the Details Play gradient), Right again clamps cleanly; Left goes back to Play
             Press(win, Key.Right);
             Assert.Same(billboard.SecondaryButton, Keyboard.FocusedElement);
+            var infoRoot = Assert.IsType<Border>(billboard.SecondaryButton.Template.FindName("Root", billboard.SecondaryButton));
+            Assert.Same(Application.Current.FindResource("Lumina.Brush.PlayGradient"), infoRoot.Background);
+            Assert.Same(Application.Current.FindResource("Lumina.Brush.OnPlay"), billboard.SecondaryButton.Foreground);
             Press(win, Key.Right);
             Assert.Same(billboard.SecondaryButton, Keyboard.FocusedElement);
             Press(win, Key.Left);

@@ -23,7 +23,7 @@ public static partial class Subsource
     static HttpClient CreateClient()
     {
         var h = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        h.DefaultRequestHeaders.UserAgent.ParseAdd("Lumina v0.1");
+        h.DefaultRequestHeaders.UserAgent.ParseAdd("NovaMedia v1.0");
         return h;
     }
 

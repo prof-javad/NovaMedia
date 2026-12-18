@@ -4763,7 +4763,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             var notes = string.IsNullOrWhiteSpace(info.Notes) ? "" : Environment.NewLine + Environment.NewLine + info.Notes;
             if (!ConfirmDialog.Ask(this, $"Nova Media {info.Version} is available", $"You have {AppInfo.VersionText}. Nova Media downloads it, checks it against its checksum, then closes and installs it.{notes}", "Download and install")) return;
 
-            var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LuminaUpdate");
+            var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "NovaMediaUpdate");
             try
             {
                 var progress = new Progress<double>(p => Status.Text = $"Downloading update {(int)(p * 100)}%");

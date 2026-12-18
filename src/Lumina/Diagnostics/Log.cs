@@ -70,7 +70,7 @@ public static class Log
     public static void Install(Application app)
     {
         Prune();
-        Info($"Lumina started, {Environment.OSVersion}");
+        Info($"Nova Media started, {Environment.OSVersion}");
         app.DispatcherUnhandledException += (_, e) =>
         {
             e.Handled = true; // keep the app alive: a failed click should not lose the user's place

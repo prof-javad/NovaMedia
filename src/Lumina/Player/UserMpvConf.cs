@@ -46,7 +46,7 @@ public static class UserMpvConf
         {
             if (!System.IO.File.Exists(Path)) return "";
             var (kept, skipped) = Filter(System.IO.File.ReadAllText(Path));
-            foreach (var s in skipped) Lumina.Diagnostics.Log.Info("Skipped from your mpv.conf (Lumina manages this): " + s);
+            foreach (var s in skipped) Lumina.Diagnostics.Log.Info("Skipped from your mpv.conf (Nova Media manages this): " + s);
             return kept;
         }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)

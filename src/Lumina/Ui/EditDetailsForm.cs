@@ -82,7 +82,7 @@ public static class EditDetailsForm
         panel.Children.Add(PictureRow("Backdrop", backdropText,
             () => { if (Pick("backdrop") is { } f) backdropSource = f; },
             () => { backdropSource = null; backdropName = null; }));
-        panel.Children.Add(new TextBlock { Text = "Empty a box to go back to what TMDB says for it. Your changes stay when Lumina refreshes the title.", Style = S("Lumina.Text.Caption"), TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text = "Empty a box to go back to what TMDB says for it. Your changes stay when Nova Media refreshes the title.", Style = S("Lumina.Text.Caption"), TextWrapping = TextWrapping.Wrap });
 
         var dialog = ConfirmDialog.Form(owner, "Edit details", "Save", new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 620 }, 600);
         var resetBtn = new Button { Content = "Reset to TMDB", Style = S("Lumina.Btn.Secondary"), Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = current != null };
