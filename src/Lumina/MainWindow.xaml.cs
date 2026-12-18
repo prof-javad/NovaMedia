@@ -2091,7 +2091,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnSearchFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         if (_suppressSearchKeyboard) return;
-        if (InputManager.Current.MostRecentInputDevice is MouseDevice or StylusDevice or TouchDevice) ShowKeyboard(SearchBox);
+        if (!FocusMode.GetKeyboard(this) && InputManager.Current.MostRecentInputDevice is MouseDevice or StylusDevice or TouchDevice) ShowKeyboard(SearchBox);
     }
 
     // A click in the field opens it again even when the field already has the focus, e.g. after Escape or the close key.

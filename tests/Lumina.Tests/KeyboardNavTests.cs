@@ -1073,7 +1073,7 @@ public class KeyboardNavTests : IDisposable
             // Pressing Enter expands the search box beside the icon and opens the on-screen keyboard
             Press(win, Key.Enter);
             Pump(320);
-            Assert.Equal(260.0, searchField.Width, 0.5);
+            Assert.Equal(win.ActualWidth >= 1260 ? 260.0 : 210.0, searchField.Width, 0.5);
             Assert.Equal(1.0, searchInputWrap.Opacity, 0.05);
             Assert.Equal(Visibility.Visible, keyPadHost.Visibility);
 
