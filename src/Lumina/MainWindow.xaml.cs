@@ -423,23 +423,21 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         {
             case LibraryEntry en:
                 Add("Watch Trailer", () => _ = WatchTrailerAsync(en, itemTarget));
-                Add(en.PlayLabel, () => Play(en.Next.Path, en.Next));
-                menu.Items.Add(PlayWithMenu(en.Next.Path, en.Next));
-                Add(en.AllWatched ? "Mark as unwatched" : "Mark as watched", () => SetWatched(en.Items, !en.AllWatched));
-                menu.Items.Add(new Separator());
                 Add(en.IsShow ? "Find subtitles for all episodes..." : "Find subtitles...", () => _ = FindSubtitlesFor(en.Items, en.Title), enabled: SubtitleSource.HasActiveKey);
+                menu.Items.Add(PlayWithMenu(en.Next.Path, en.Next));
                 Add("Refresh info", () => RematchEntry(en, askForTitle: false), enabled: !string.IsNullOrEmpty(Config.TmdbKey));
-                Add("Edit metadata...", () => EditMetadata(en), enabled: !string.IsNullOrEmpty(Config.TmdbKey));
+                Add("Show in Explorer", () => Reveal(en.Next.Path), Explorer.CanReveal(en.Next.Path));
+                Add(en.PlayLabel, () => Play(en.Next.Path, en.Next));
+                menu.Items.Add(new Separator());
+                Add(en.AllWatched ? "Mark as unwatched" : "Mark as watched", () => SetWatched(en.Items, !en.AllWatched));
                 Add("Edit details...", () => EditDetails(en));
+                AddMoveItems(menu, en.Items, en);
                 // a wrongly filed title: a show's files become films one by one; a film's whole folder becomes a show
                 Add(en.IsShow ? "This is a movie, not a show" : "This is a TV show, not a movie", () => _ = SetKind(
                     en.IsShow ? en.Items.Select(i => i.Path) : en.Items.Select(i => Path.GetDirectoryName(i.Path) ?? i.Path).Distinct(StringComparer.OrdinalIgnoreCase),
                     en.IsShow ? "movie" : "show"));
-                AddMoveItems(menu, en.Items, en);
                 AddCollectionItems(menu, en);
-                menu.Items.Add(new Separator());
-                Add("Show in Explorer", () => Reveal(en.Next.Path), Explorer.CanReveal(en.Next.Path));
-                Add("Hide from library...", () => HideItems(en.Items, en.Title));
+                Add("Edit metadata...", () => EditMetadata(en), enabled: !string.IsNullOrEmpty(Config.TmdbKey));
                 if (en.HasVersions)
                 {
                     // the actions above apply to every version; these reach one file, so a wrong match or a spare copy can be dealt with alone
@@ -461,29 +459,31 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                         AddSub("Hide this file...", () => HideItems(new[] { v }, Path.GetFileName(v.Path)));
                         menu.Items.Add(sub);
                     }
+                    menu.Items.Add(new Separator());
                 }
+                Add("Hide from library...", () => HideItems(en.Items, en.Title));
                 break;
             case MediaItem ep:
                 var owner = _entries.FirstOrDefault(x => x.Items.Any(i => i.Id == ep.Id));
                 if (owner != null) Add("Watch Trailer", () => _ = WatchTrailerAsync(owner, itemTarget));
-                Add(ep.PlayText, () => Play(ep.Path, ep));
-                menu.Items.Add(PlayWithMenu(ep.Path, ep));
-                Add(ep.Watched ? "Mark as unwatched" : "Mark as watched", () => SetWatched(new[] { ep }, !ep.Watched));
                 Add("Find subtitles", () => _ = FindSubtitlesFor(new[] { ep }, ep.EpisodeTitle), enabled: SubtitleSource.HasActiveKey);
+                menu.Items.Add(PlayWithMenu(ep.Path, ep));
+                if (owner != null) Add("Refresh info", () => RematchEntry(owner, askForTitle: false), enabled: !string.IsNullOrEmpty(Config.TmdbKey));
+                Add("Show in Explorer", () => Reveal(ep.Path), Explorer.CanReveal(ep.Path));
+                Add(ep.PlayText, () => Play(ep.Path, ep));
+                menu.Items.Add(new Separator());
+                Add(ep.Watched ? "Mark as unwatched" : "Mark as watched", () => SetWatched(new[] { ep }, !ep.Watched));
                 if (ep.Season is { } s && ep.Kind == "show")
                 {
                     var season = Db.List().Where(i => i.Kind == "show" && i.TmdbId == ep.TmdbId && i.Title == ep.Title && i.Season == s).ToList();
                     Add(season.All(i => i.Watched) ? "Mark season as unwatched" : "Mark season as watched", () => SetWatched(season, !season.All(i => i.Watched)));
-                    Add("This file is a movie, not an episode", () => _ = SetKind(new[] { ep.Path }, "movie"));
                 }
                 AddMoveItems(menu, new[] { ep }, owner);
+                if (owner != null) Add("Edit details...", () => EditDetails(owner));
+                if (ep.Season is not null && ep.Kind == "show")
+                    Add("This file is a movie, not an episode", () => _ = SetKind(new[] { ep.Path }, "movie"));
                 if (owner != null)
-                {
-                    Add("Edit details...", () => EditDetails(owner));
                     AddCollectionItems(menu, owner, $"Add {owner.Title} to a collection");   // the show page's ... button opens this menu (issue #43)
-                }
-                menu.Items.Add(new Separator());
-                Add("Show in Explorer", () => Reveal(ep.Path), Explorer.CanReveal(ep.Path));
                 Add("Hide from library...", () => HideItems(new[] { ep }, ep.EpisodeTitle));
                 break;
             case GenreTile { Kind: "collection", CollectionId: < 0 } box:

@@ -1150,8 +1150,41 @@ public class KeyboardNavTests : IDisposable
                     .ToList();
                 var ctx = openMenus.FirstOrDefault();
                 Assert.NotNull(ctx);
-                Assert.Equal("Watch Trailer", ctx!.Items.OfType<MenuItem>().First().Header as string);
+                var headers = ctx!.Items.OfType<object>()
+                    .Select(x => x is Separator ? "---" : (x as MenuItem)?.Header?.ToString() ?? "")
+                    .ToList();
+                Assert.Equal("Watch Trailer", headers[0]);
+                Assert.Equal(entry.IsShow ? "Find subtitles for all episodes..." : "Find subtitles...", headers[1]);
+                Assert.Equal("Play with", headers[2]);
+                Assert.Equal("Refresh info", headers[3]);
+                Assert.Equal("Show in Explorer", headers[4]);
+                Assert.Equal(entry.PlayLabel, headers[5]);
+                Assert.Equal("---", headers[6]);
+                Assert.Equal("Hide from library...", headers[^1]);
                 ctx.IsOpen = false;
+                Pump(60);
+
+                // Also verify MediaItem (details ... menu) order
+                showMenu.Invoke(win, new object[] { entry.Next, targetItem, true });
+                Pump(60);
+                var epMenu = PresentationSource.CurrentSources.OfType<System.Windows.Interop.HwndSource>()
+                    .Select(s => s.RootVisual)
+                    .OfType<FrameworkElement>()
+                    .Select(r => FindVisual<ContextMenu>(r))
+                    .FirstOrDefault(m => m != null && m.IsOpen);
+                Assert.NotNull(epMenu);
+                var epHeaders = epMenu!.Items.OfType<object>()
+                    .Select(x => x is Separator ? "---" : (x as MenuItem)?.Header?.ToString() ?? "")
+                    .ToList();
+                Assert.Equal("Watch Trailer", epHeaders[0]);
+                Assert.Equal("Find subtitles", epHeaders[1]);
+                Assert.Equal("Play with", epHeaders[2]);
+                Assert.Equal("Refresh info", epHeaders[3]);
+                Assert.Equal("Show in Explorer", epHeaders[4]);
+                Assert.Equal(entry.Next.PlayText, epHeaders[5]);
+                Assert.Equal("---", epHeaders[6]);
+                Assert.Equal("Hide from library...", epHeaders[^1]);
+                epMenu.IsOpen = false;
                 Pump(60);
                 targetItem.IsSelected = true;
                 targetItem.Focus();
