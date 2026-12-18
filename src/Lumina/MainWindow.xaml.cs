@@ -3121,8 +3121,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             case "edit-home": EditHome(); break;
             case "voice-ptt-key": PickVoicePttKey(); break;
             case "voice-mic": PickVoiceMic(); break;
-            case "voice-commands": EditVoiceCommands(); break;
-            case "voice-app-commands": EditAppVoiceCommands(); break;
+            case "voice-commands": EditVoiceCommands(initialTab: 0); break;
+            case "voice-app-commands": EditVoiceCommands(initialTab: 1); break;
             case "unhide":
             {
                 var n = Db.HiddenCount();
@@ -5314,6 +5314,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (key == null) return;
         AppSettings.Set("voice.pttKey", key);
         ApplyVoiceSettings();
+        _settings?.Refresh("voice.pttKey");
         _settings?.Say($"Push-to-talk key: {Shortcuts.Display(key)}");
     }
 
@@ -5336,244 +5337,393 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         ApplyVoiceSettings();
     }
 
-    string? PickVoicePlayer()
+    void EditVoiceCommands(int initialTab = 0)
     {
-        var players = Lumina.Voice.VoiceCommands.Players;
-        var idx = ConfirmDialog.Choose(
-            this,
-            "Which player do you use?",
-            "Choose your player so Nova Media can load its default hotkeys for voice commands. You can change this anytime.",
-            players.Select(p => p.Label).ToList(),
-            "Use player");
-        if (idx < 0) return null;
-        var chosen = players[idx];
-        AppSettings.Set("voice.player", chosen.Id);
-        ApplyVoicePlayerPreset(chosen.Id);
-        _settings?.Say($"Player preset: {chosen.Label}");
-        return chosen.Id;
-    }
+        if (string.IsNullOrWhiteSpace(AppSettings.Get("voice.player")))
+            AppSettings.Set("voice.player", "lumina");
 
-    void EditVoiceCommands()
-    {
-        if (string.IsNullOrWhiteSpace(AppSettings.Get("voice.player")) && PickVoicePlayer() == null) return;
-        var cmds = Lumina.Voice.VoiceCommands.Parse(AppSettings.Get("voice.commands")).ToList();
-        var panel = new StackPanel();
+        var playerCmds = Lumina.Voice.VoiceCommands.Parse(AppSettings.Get("voice.commands")).ToList();
+        var appCmds = Lumina.Voice.VoiceCommands.ParseApp(AppSettings.Get("voice.appCommands")).ToList();
+        int activeTab = initialTab == 1 ? 1 : 0;
 
-        void SaveAndRefresh()
+        void SavePlayer()
         {
-            AppSettings.Set("voice.commands", Lumina.Voice.VoiceCommands.Serialize(cmds));
+            AppSettings.Set("voice.commands", Lumina.Voice.VoiceCommands.Serialize(playerCmds));
             ApplyVoiceSettings();
+            _settings?.Refresh("voice.commands");
+        }
+        void SaveApp()
+        {
+            AppSettings.Set("voice.appCommands", Lumina.Voice.VoiceCommands.Serialize(appCmds));
+            ApplyVoiceSettings();
+            _settings?.Refresh("voice.appCommands");
         }
 
-        void Build()
+        var root = new StackPanel();
+
+        // Top bar: clear segmented switcher between Playback & App commands + live search filter
+        var headerBar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var filterBox = new TextBox
         {
-            panel.Children.Clear();
-            var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
-            var addBtn = new Button { Content = "Add command", Style = (Style)FindResource("Lumina.Btn.Primary"), MinHeight = 36 };
-            var playerBtn = new Button { Content = "Change player", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 36, Margin = new Thickness(10, 0, 0, 0) };
-            var resetBtn = new Button { Content = "Reset defaults", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 36, Margin = new Thickness(10, 0, 0, 0) };
-            addBtn.Click += (_, _) =>
-            {
-                if (EditSingleVoiceCommand(null) is { } created)
-                {
-                    cmds.Add(created);
-                    SaveAndRefresh();
-                    Build();
-                }
-            };
-            playerBtn.Click += (_, _) =>
-            {
-                if (PickVoicePlayer() != null)
-                {
-                    cmds = Lumina.Voice.VoiceCommands.Parse(AppSettings.Get("voice.commands")).ToList();
-                    Build();
-                }
-            };
-            resetBtn.Click += (_, _) =>
-            {
-                cmds.Clear();
-                cmds.AddRange(Lumina.Voice.VoiceCommands.ForPlayer(AppSettings.Get("voice.player")));
-                SaveAndRefresh();
-                Build();
-            };
-            top.Children.Add(addBtn);
-            top.Children.Add(playerBtn);
-            top.Children.Add(resetBtn);
-            panel.Children.Add(top);
+            Style = (Style)FindResource("Lumina.Input"),
+            Tag = "Filter commands...",
+            Width = 220,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        System.Windows.Automation.AutomationProperties.SetName(filterBox, "Filter voice commands");
+        DockPanel.SetDock(filterBox, Dock.Right);
+        headerBar.Children.Add(filterBox);
 
-            for (int i = 0; i < cmds.Count; i++)
+        var tabsPanel = new StackPanel { Orientation = Orientation.Horizontal };
+        var tabPlayback = new RadioButton
+        {
+            Content = "Playback & player",
+            GroupName = "voice-editor-tab",
+            Style = (Style)FindResource("Lumina.Seg.Item"),
+            IsChecked = activeTab == 0,
+        };
+        var tabApp = new RadioButton
+        {
+            Content = "App & navigation",
+            GroupName = "voice-editor-tab",
+            Style = (Style)FindResource("Lumina.Seg.Item"),
+            IsChecked = activeTab == 1,
+        };
+        tabsPanel.Children.Add(tabPlayback);
+        tabsPanel.Children.Add(tabApp);
+        headerBar.Children.Add(new Border
+        {
+            Style = (Style)FindResource("Lumina.Group"),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(3),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Child = tabsPanel,
+        });
+        root.Children.Add(headerBar);
+
+        var subtitle = new TextBlock
+        {
+            Style = (Style)FindResource("Lumina.Text.Caption"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(2, 0, 0, 12),
+        };
+        root.Children.Add(subtitle);
+
+        // Contextual toolbar
+        var toolbar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+        root.Children.Add(toolbar);
+
+        var listStack = new StackPanel();
+        var listCard = new Border
+        {
+            Style = (Style)FindResource("Lumina.Group"),
+            Child = new ScrollViewer
             {
-                int idx = i;
-                var c = cmds[idx];
-                var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-                var del = new Button { Content = "Remove", Style = (Style)FindResource("Lumina.Btn.Link"), Margin = new Thickness(6, 0, 0, 0) };
-                var edit = new Button { Content = "Edit", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 32, Margin = new Thickness(8, 0, 0, 0) };
-                var targetLabel = c.Kind == Lumina.Voice.VoiceActionKind.Key
-                    ? "Key: " + Shortcuts.Display(c.Target)
-                    : "Nova Media: " + (Shortcuts.Find(c.Target)?.Label ?? c.Target);
-                var chip = new Border
+                Content = listStack,
+                MaxHeight = 400,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            },
+        };
+        root.Children.Add(listCard);
+
+        void BuildRows()
+        {
+            toolbar.Children.Clear();
+            listStack.Children.Clear();
+            var q = filterBox.Text.Trim();
+
+            if (activeTab == 0)
+            {
+                subtitle.Text = "Speak these phrases while watching a video to control Nova Media or send hotkeys to your selected player.";
+                var curPlayer = AppSettings.Get("voice.player");
+                if (string.IsNullOrWhiteSpace(curPlayer)) curPlayer = "lumina";
+
+                var resetBtn = new Button { Content = "Reset defaults", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 34 };
+                var addBtn = new Button { Content = "Add command", Style = (Style)FindResource("Lumina.Btn.Primary"), MinHeight = 34, Margin = new Thickness(0, 0, 8, 0) };
+                DockPanel.SetDock(resetBtn, Dock.Right);
+                DockPanel.SetDock(addBtn, Dock.Right);
+                toolbar.Children.Add(resetBtn);
+                toolbar.Children.Add(addBtn);
+
+                var presetLabel = new TextBlock
                 {
-                    Background = (System.Windows.Media.Brush)FindResource("Lumina.Brush.SurfaceHover"),
-                    CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(10, 3, 10, 3),
+                    Text = "Player preset:",
+                    Style = (Style)FindResource("Lumina.Text.Muted"),
                     VerticalAlignment = VerticalAlignment.Center,
-                    Child = new TextBlock { Text = targetLabel, Style = (Style)FindResource("Lumina.Text.Label"), FontSize = 13 },
+                    Margin = new Thickness(0, 0, 10, 0),
                 };
-                DockPanel.SetDock(del, Dock.Right); DockPanel.SetDock(edit, Dock.Right); DockPanel.SetDock(chip, Dock.Right);
-                row.Children.Add(del); row.Children.Add(edit); row.Children.Add(chip);
-
-                var toggle = new CheckBox
+                var presetBox = new ComboBox
                 {
-                    Content = c.Phrase,
-                    IsChecked = c.Enabled,
+                    Width = 180,
+                    ItemsSource = Lumina.Voice.VoiceCommands.Players,
+                    DisplayMemberPath = "Label",
+                    SelectedValuePath = "Id",
+                    SelectedValue = curPlayer,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Foreground = (System.Windows.Media.Brush)FindResource("Lumina.Brush.Text"),
-                    FontSize = 14,
                 };
-                toggle.Click += (_, _) =>
+                System.Windows.Automation.AutomationProperties.SetName(presetBox, "Player preset");
+                presetBox.SelectionChanged += (_, _) =>
                 {
-                    cmds[idx] = c with { Enabled = toggle.IsChecked == true };
-                    SaveAndRefresh();
+                    if (presetBox.SelectedValue is not string pid || string.Equals(pid, curPlayer, StringComparison.OrdinalIgnoreCase)) return;
+                    curPlayer = pid;
+                    AppSettings.Set("voice.player", pid);
+                    ApplyVoicePlayerPreset(pid);
+                    playerCmds = Lumina.Voice.VoiceCommands.Parse(AppSettings.Get("voice.commands")).ToList();
+                    _settings?.Refresh("voice.commands");
+                    BuildRows();
                 };
-                row.Children.Add(toggle);
+                var leftTools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                leftTools.Children.Add(presetLabel);
+                leftTools.Children.Add(presetBox);
+                toolbar.Children.Add(leftTools);
 
-                edit.Click += (_, _) =>
+                addBtn.Click += (_, _) =>
                 {
-                    if (EditSingleVoiceCommand(cmds[idx]) is { } updated)
+                    if (EditSingleVoiceCommand(null) is { } created)
                     {
-                        cmds[idx] = updated;
-                        SaveAndRefresh();
-                        Build();
+                        playerCmds.Add(created);
+                        SavePlayer();
+                        BuildRows();
                     }
                 };
-                del.Click += (_, _) =>
+                resetBtn.Click += (_, _) =>
                 {
-                    cmds.RemoveAt(idx);
-                    SaveAndRefresh();
-                    Build();
+                    playerCmds.Clear();
+                    playerCmds.AddRange(Lumina.Voice.VoiceCommands.ForPlayer(curPlayer));
+                    SavePlayer();
+                    BuildRows();
                 };
-                panel.Children.Add(row);
+
+                bool first = true;
+                for (int i = 0; i < playerCmds.Count; i++)
+                {
+                    int idx = i;
+                    var c = playerCmds[idx];
+                    var kindDesc = c.Kind == Lumina.Voice.VoiceActionKind.Key ? "Keyboard key" : "Nova Media action";
+                    var targetBadge = c.Kind == Lumina.Voice.VoiceActionKind.Key
+                        ? Shortcuts.Display(c.Target)
+                        : (Shortcuts.Find(c.Target)?.Label ?? c.Target);
+                    if (q.Length > 0 && !c.Phrase.Contains(q, StringComparison.OrdinalIgnoreCase) && !targetBadge.Contains(q, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    if (!first) listStack.Children.Add(new Border { Style = (Style)FindResource("Lumina.Hairline") });
+                    first = false;
+
+                    var row = new Grid { Margin = new Thickness(14, 10, 14, 10) };
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                    var toggle = new CheckBox
+                    {
+                        IsChecked = c.Enabled,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(0, 0, 12, 0),
+                    };
+                    System.Windows.Automation.AutomationProperties.SetName(toggle, "Enable " + c.Phrase);
+                    Grid.SetColumn(toggle, 0);
+                    row.Children.Add(toggle);
+
+                    var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), Opacity = c.Enabled ? 1.0 : 0.5 };
+                    info.Children.Add(new TextBlock { Text = c.Phrase, Style = (Style)FindResource("Lumina.Text.Label"), FontSize = 14 });
+                    info.Children.Add(new TextBlock { Text = kindDesc, Style = (Style)FindResource("Lumina.Text.Caption"), Margin = new Thickness(0, 2, 0, 0) });
+                    Grid.SetColumn(info, 1);
+                    row.Children.Add(info);
+
+                    var badge = new Border
+                    {
+                        Background = (System.Windows.Media.Brush)FindResource("Lumina.Brush.SurfaceHover"),
+                        BorderBrush = (System.Windows.Media.Brush)FindResource("Lumina.Brush.Border"),
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(8),
+                        Padding = new Thickness(10, 4, 10, 4),
+                        Margin = new Thickness(0, 0, 10, 0),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Child = new TextBlock { Text = targetBadge, Style = (Style)FindResource("Lumina.Text.Label"), FontSize = 12.5 },
+                    };
+                    Grid.SetColumn(badge, 2);
+                    row.Children.Add(badge);
+
+                    var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                    var edit = new Button { Content = "Edit", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 30, Padding = new Thickness(12, 0, 12, 0) };
+                    var del = new Button { Content = "Remove", Style = (Style)FindResource("Lumina.Btn.Link"), Margin = new Thickness(8, 0, 0, 0) };
+                    actions.Children.Add(edit);
+                    actions.Children.Add(del);
+                    Grid.SetColumn(actions, 3);
+                    row.Children.Add(actions);
+
+                    toggle.Click += (_, _) =>
+                    {
+                        playerCmds[idx] = c with { Enabled = toggle.IsChecked == true };
+                        info.Opacity = toggle.IsChecked == true ? 1.0 : 0.5;
+                        SavePlayer();
+                    };
+                    edit.Click += (_, _) =>
+                    {
+                        if (EditSingleVoiceCommand(playerCmds[idx]) is { } updated)
+                        {
+                            playerCmds[idx] = updated;
+                            SavePlayer();
+                            BuildRows();
+                        }
+                    };
+                    del.Click += (_, _) =>
+                    {
+                        playerCmds.RemoveAt(idx);
+                        SavePlayer();
+                        BuildRows();
+                    };
+                    listStack.Children.Add(row);
+                }
+            }
+            else
+            {
+                subtitle.Text = "Speak these phrases from anywhere to navigate Nova Media, watch trailers, rescan folders, find subtitles, or switch themes.";
+                var resetBtn = new Button { Content = "Reset defaults", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 34 };
+                DockPanel.SetDock(resetBtn, Dock.Right);
+                toolbar.Children.Add(resetBtn);
+                toolbar.Children.Add(new TextBlock
+                {
+                    Text = $"{appCmds.Count(x => x.Enabled)} of {appCmds.Count} enabled",
+                    Style = (Style)FindResource("Lumina.Text.Muted"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+                resetBtn.Click += (_, _) =>
+                {
+                    appCmds.Clear();
+                    appCmds.AddRange(Lumina.Voice.VoiceCommands.DefaultAppCommands);
+                    SaveApp();
+                    BuildRows();
+                };
+
+                bool first = true;
+                for (int i = 0; i < appCmds.Count; i++)
+                {
+                    int idx = i;
+                    var c = appCmds[idx];
+                    var actLabel = Lumina.Voice.VoiceCommands.FindAppAction(c.Target)?.Label ?? c.Target;
+                    if (q.Length > 0 && !c.Phrase.Contains(q, StringComparison.OrdinalIgnoreCase) && !actLabel.Contains(q, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    if (!first) listStack.Children.Add(new Border { Style = (Style)FindResource("Lumina.Hairline") });
+                    first = false;
+
+                    var row = new Grid { Margin = new Thickness(14, 10, 14, 10) };
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                    var toggle = new CheckBox
+                    {
+                        IsChecked = c.Enabled,
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(0, 0, 12, 0),
+                    };
+                    System.Windows.Automation.AutomationProperties.SetName(toggle, "Enable " + c.Phrase);
+                    Grid.SetColumn(toggle, 0);
+                    row.Children.Add(toggle);
+
+                    var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), Opacity = c.Enabled ? 1.0 : 0.5 };
+                    info.Children.Add(new TextBlock { Text = $"\"{c.Phrase}\"", Style = (Style)FindResource("Lumina.Text.Label"), FontSize = 14 });
+                    info.Children.Add(new TextBlock { Text = actLabel, Style = (Style)FindResource("Lumina.Text.Caption"), Margin = new Thickness(0, 2, 0, 0) });
+                    Grid.SetColumn(info, 1);
+                    row.Children.Add(info);
+
+                    var edit = new Button { Content = "Change phrase", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 30, Padding = new Thickness(12, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+                    Grid.SetColumn(edit, 2);
+                    row.Children.Add(edit);
+
+                    toggle.Click += (_, _) =>
+                    {
+                        appCmds[idx] = c with { Enabled = toggle.IsChecked == true };
+                        info.Opacity = toggle.IsChecked == true ? 1.0 : 0.5;
+                        SaveApp();
+                    };
+                    edit.Click += (_, _) =>
+                    {
+                        var phrase = ConfirmDialog.Prompt(this, actLabel, "Say this phrase to trigger the action:", "Save", "e.g. Show Trailer", c.Phrase);
+                        if (phrase == null) return;
+                        appCmds[idx] = c with { Phrase = phrase.Trim() };
+                        SaveApp();
+                        BuildRows();
+                    };
+                    listStack.Children.Add(row);
+                }
+            }
+
+            if (listStack.Children.Count == 0)
+            {
+                listStack.Children.Add(new TextBlock
+                {
+                    Text = "No matching commands.",
+                    Style = (Style)FindResource("Lumina.Text.Muted"),
+                    Margin = new Thickness(16, 20, 16, 20),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                });
             }
         }
 
-        Build();
-        ConfirmDialog.ShowContent(this, "Voice commands", new ScrollViewer { Content = panel, MaxHeight = 520, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, 680);
-    }
+        tabPlayback.Click += (_, _) => { activeTab = 0; BuildRows(); };
+        tabApp.Click += (_, _) => { activeTab = 1; BuildRows(); };
+        filterBox.TextChanged += (_, _) => BuildRows();
 
-    void EditAppVoiceCommands()
-    {
-        var cmds = Lumina.Voice.VoiceCommands.ParseApp(AppSettings.Get("voice.appCommands")).ToList();
-        var panel = new StackPanel();
-
-        void SaveAndRefresh()
-        {
-            AppSettings.Set("voice.appCommands", Lumina.Voice.VoiceCommands.Serialize(cmds));
-            ApplyVoiceSettings();
-        }
-
-        void Build()
-        {
-            panel.Children.Clear();
-            var resetBtn = new Button
-            {
-                Content = "Reset defaults",
-                Style = (Style)FindResource("Lumina.Btn.Secondary"),
-                MinHeight = 36,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Margin = new Thickness(0, 0, 0, 12),
-            };
-            resetBtn.Click += (_, _) =>
-            {
-                cmds.Clear();
-                cmds.AddRange(Lumina.Voice.VoiceCommands.DefaultAppCommands);
-                SaveAndRefresh();
-                Build();
-            };
-            panel.Children.Add(resetBtn);
-
-            for (int i = 0; i < cmds.Count; i++)
-            {
-                int idx = i;
-                var c = cmds[idx];
-                var actLabel = Lumina.Voice.VoiceCommands.FindAppAction(c.Target)?.Label ?? c.Target;
-                var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-                var edit = new Button { Content = "Edit", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 32, Margin = new Thickness(8, 0, 0, 0) };
-                var chip = new Border
-                {
-                    Background = (System.Windows.Media.Brush)FindResource("Lumina.Brush.SurfaceHover"),
-                    CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(10, 3, 10, 3),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Child = new TextBlock { Text = actLabel, Style = (Style)FindResource("Lumina.Text.Label"), FontSize = 13 },
-                };
-                DockPanel.SetDock(edit, Dock.Right);
-                DockPanel.SetDock(chip, Dock.Right);
-                row.Children.Add(edit);
-                row.Children.Add(chip);
-
-                var toggle = new CheckBox
-                {
-                    Content = c.Phrase,
-                    IsChecked = c.Enabled,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Foreground = (System.Windows.Media.Brush)FindResource("Lumina.Brush.Text"),
-                    FontSize = 14,
-                };
-                toggle.Click += (_, _) =>
-                {
-                    cmds[idx] = c with { Enabled = toggle.IsChecked == true };
-                    SaveAndRefresh();
-                };
-                row.Children.Add(toggle);
-
-                edit.Click += (_, _) =>
-                {
-                    var phrase = ConfirmDialog.Prompt(this, actLabel, "Spoken command phrase:", "Save", "e.g. Pause", c.Phrase);
-                    if (phrase == null) return;
-                    cmds[idx] = c with { Phrase = phrase.Trim() };
-                    SaveAndRefresh();
-                    Build();
-                };
-                panel.Children.Add(row);
-            }
-        }
-
-        Build();
-        ConfirmDialog.ShowContent(this, "App voice commands", new ScrollViewer { Content = panel, MaxHeight = 520, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, 720);
+        BuildRows();
+        ConfirmDialog.ShowContent(this, "Voice commands", root, 760);
+        _settings?.Refresh("voice.commands");
+        _settings?.Refresh("voice.appCommands");
     }
 
     Lumina.Voice.VoiceCommand? EditSingleVoiceCommand(Lumina.Voice.VoiceCommand? existing)
     {
+        TextBlock Caption(string text, double top = 0) => new()
+        {
+            Text = text,
+            Style = (Style)FindResource("Lumina.Text.Caption"),
+            Margin = new Thickness(2, top, 0, 6),
+        };
+
         var phraseBox = new TextBox
         {
             Style = (Style)FindResource("Lumina.Input"),
-            Tag = "Spoken phrase (e.g. Pause)",
+            Tag = "e.g. Pause, Mute, Next episode",
             Text = existing?.Phrase ?? "",
         };
-        var kindBox = new ComboBox { Margin = new Thickness(0, 12, 0, 0) };
-        kindBox.Items.Add("Keyboard key (global)");
-        kindBox.Items.Add("Nova Media player action");
+        var kindBox = new ComboBox();
+        kindBox.Items.Add("Keyboard key (works in any player)");
+        kindBox.Items.Add("Nova Media built-in player action");
         kindBox.SelectedIndex = existing?.Kind == Lumina.Voice.VoiceActionKind.Lumina ? 1 : 0;
 
         string chosenKey = existing?.Kind == Lumina.Voice.VoiceActionKind.Key ? existing.Target : "SPACE";
-        var keyRow = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
-        var captureBtn = new Button { Content = "Capture key", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 36 };
-        var keyLabel = new TextBlock { Text = "Key: " + Shortcuts.Display(chosenKey), Style = (Style)FindResource("Lumina.Text.Label"), VerticalAlignment = VerticalAlignment.Center };
+        var keyCaption = Caption("Key to press", 14);
+        var keyRow = new DockPanel();
+        var captureBtn = new Button { Content = "Change key", Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 36 };
+        var keyBadge = new Border
+        {
+            Background = (System.Windows.Media.Brush)FindResource("Lumina.Brush.SurfaceHover"),
+            BorderBrush = (System.Windows.Media.Brush)FindResource("Lumina.Brush.Border"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(12, 6, 12, 6),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock { Text = Shortcuts.Display(chosenKey), Style = (Style)FindResource("Lumina.Text.Label") },
+        };
         DockPanel.SetDock(captureBtn, Dock.Right);
         keyRow.Children.Add(captureBtn);
-        keyRow.Children.Add(keyLabel);
+        keyRow.Children.Add(keyBadge);
         captureBtn.Click += (_, _) =>
         {
             if (ConfirmDialog.CaptureKey(this, "Voice action") is { } k)
             {
                 chosenKey = k;
-                keyLabel.Text = "Key: " + Shortcuts.Display(chosenKey);
+                ((TextBlock)keyBadge.Child).Text = Shortcuts.Display(chosenKey);
             }
         };
 
+        var actionCaption = Caption("Nova Media action", 14);
         var actionBox = new ComboBox
         {
-            Margin = new Thickness(0, 12, 0, 0),
             DisplayMemberPath = "Label",
             SelectedValuePath = "Id",
             ItemsSource = Shortcuts.Actions,
@@ -5583,14 +5733,27 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         void SyncKind()
         {
             bool isKey = kindBox.SelectedIndex == 0;
-            keyRow.Visibility = isKey ? Visibility.Visible : Visibility.Collapsed;
-            actionBox.Visibility = isKey ? Visibility.Collapsed : Visibility.Visible;
+            keyCaption.Visibility = keyRow.Visibility = isKey ? Visibility.Visible : Visibility.Collapsed;
+            actionCaption.Visibility = actionBox.Visibility = isKey ? Visibility.Collapsed : Visibility.Visible;
         }
         kindBox.SelectionChanged += (_, _) => SyncKind();
         SyncKind();
 
-        var form = new StackPanel { Children = { phraseBox, kindBox, keyRow, actionBox } };
-        var dlg = ConfirmDialog.Form(this, existing == null ? "Add voice command" : "Edit voice command", "Save", form, 480);
+        var form = new StackPanel
+        {
+            Children =
+            {
+                Caption("Spoken phrase"),
+                phraseBox,
+                Caption("What should it trigger?", 14),
+                kindBox,
+                keyCaption,
+                keyRow,
+                actionCaption,
+                actionBox,
+            },
+        };
+        var dlg = ConfirmDialog.Form(this, existing == null ? "Add playback voice command" : "Edit playback voice command", "Save", form, 480);
         if (dlg.ShowDialog() != true) return null;
         var phrase = phraseBox.Text.Trim();
         if (phrase.Length == 0) return null;

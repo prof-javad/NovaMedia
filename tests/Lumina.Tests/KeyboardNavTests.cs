@@ -1297,6 +1297,105 @@ public class KeyboardNavTests : IDisposable
         });
     }
 
+    [Fact]
+    public void VoiceSettingsPageShowsValuesHasNoRunButtonsAndDimsPttInAlwaysListeningMode()
+    {
+        RunSta(() =>
+        {
+            Config.Save(new Dictionary<string, string>
+            {
+                ["general.tour"] = "false",
+                ["general.scanOnStart"] = "false",
+                ["updates.onStart"] = "false",
+                ["privacy.fetchArtwork"] = "false",
+                ["interface.startFullscreen"] = "false",
+                ["voice.mode"] = "ptt",
+                ["voice.pttKey"] = "v",
+            });
+            var prevCat = Environment.GetEnvironmentVariable("LUMINA_CATEGORY");
+            Environment.SetEnvironmentVariable("LUMINA_CATEGORY", "voice");
+            try
+            {
+                var view = new Lumina.Settings.SettingsView();
+                var host = new Window { Width = 1000, Height = 720, Content = view };
+                host.Show();
+                Pump(100);
+
+                var buttons = new List<Button>();
+                var texts = new List<TextBlock>();
+                var combos = new List<ComboBox>();
+                void Walk(DependencyObject d)
+                {
+                    if (d is Button b) buttons.Add(b);
+                    if (d is TextBlock tb) texts.Add(tb);
+                    if (d is ComboBox cb) combos.Add(cb);
+                    for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(d); i++)
+                        Walk(System.Windows.Media.VisualTreeHelper.GetChild(d, i));
+                }
+                Walk(view);
+
+                Assert.DoesNotContain(buttons, b => string.Equals(b.Content?.ToString(), "Run", StringComparison.OrdinalIgnoreCase));
+                Assert.Contains(buttons, b => b.Content?.ToString() == "Change key");
+                Assert.Contains(buttons, b => b.Content?.ToString() == "Manage");
+                Assert.Contains(combos, cb => System.Windows.Automation.AutomationProperties.GetName(cb) == "Microphone");
+                Assert.Contains(texts, t => t.Text == "Always listening");
+                Assert.Contains(texts, t => t.Text.Contains("active", StringComparison.OrdinalIgnoreCase));
+
+                // Switching Listening mode to Always listening disables/dims the Push-to-talk key row
+                AppSettings.Set("voice.mode", "open");
+                view.Refresh("voice.pttKey");
+                var pttBtn = Assert.Single(buttons, b => b.Content?.ToString() == "Change key");
+                var pttPanel = Assert.IsType<StackPanel>(pttBtn.Parent);
+                Assert.False(pttPanel.IsEnabled);
+                Assert.True(pttPanel.Opacity < 0.6);
+
+                host.Close();
+                Pump(60);
+
+                // Verify the unified Voice Commands dialog opens cleanly without forcing a player popup first,
+                // switches between Playback & App tabs, filters rows, and closes cleanly.
+                var win = new MainWindow { Width = 1280, Height = 720 };
+                win.Show();
+                Pump(120);
+                var editVoice = typeof(MainWindow).GetMethod("EditVoiceCommands",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                bool inspectedDialog = false;
+                win.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() =>
+                {
+                    var dlg = Application.Current.Windows.OfType<ConfirmDialog>().FirstOrDefault(w => w.IsVisible);
+                    Assert.NotNull(dlg);
+                    var dlgTabs = new List<RadioButton>();
+                    var dlgBoxes = new List<TextBox>();
+                    void WalkDlg(DependencyObject d)
+                    {
+                        if (d is RadioButton rb) dlgTabs.Add(rb);
+                        if (d is TextBox tb) dlgBoxes.Add(tb);
+                        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(d); i++)
+                            WalkDlg(System.Windows.Media.VisualTreeHelper.GetChild(d, i));
+                    }
+                    WalkDlg(dlg!);
+                    Assert.Contains(dlgTabs, t => t.Content?.ToString() == "Playback & player");
+                    Assert.Contains(dlgTabs, t => t.Content?.ToString() == "App & navigation");
+                    var appTab = dlgTabs.First(t => t.Content?.ToString() == "App & navigation");
+                    appTab.IsChecked = true;
+                    appTab.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    var filter = dlgBoxes.First(tb => tb.Tag?.ToString() == "Filter commands...");
+                    filter.Text = "Trailer";
+                    inspectedDialog = true;
+                    dlg!.DialogResult = true;
+                }));
+                editVoice.Invoke(win, new object[] { 0 });
+                Assert.True(inspectedDialog);
+                win.Close();
+                Pump(80);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("LUMINA_CATEGORY", prevCat);
+            }
+        });
+    }
+
     static T? FindVisual<T>(DependencyObject root) where T : DependencyObject
     {
         if (root is T match) return match;

@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Lumina.Metadata;
+using Lumina.Voice;
 
 namespace Lumina.Settings;
 
@@ -165,6 +166,7 @@ public sealed class SettingsView : UserControl
         try { AppSettings.Set(d.Key, value); }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { Say("Could not save: " + ex.Message); return; }
         Changed?.Invoke(d.Key);
+        if (d.Key == "voice.mode") Refresh("voice.pttKey");
     }
 
     // ---------- controls ----------
@@ -241,12 +243,84 @@ public sealed class SettingsView : UserControl
                 _updaters[d.Key] = v => SelectAccent(row, v);
                 return row;
             }
-            default: // Button
+            default: // Button (and custom inline Voice rows)
             {
-                var b = new System.Windows.Controls.Button { Content = Verbs.GetValueOrDefault(d.Action!, "Run"), Style = Res<Style>("Lumina.Btn.Secondary") };
-                System.Windows.Automation.AutomationProperties.SetName(b, d.Label);
-                b.Click += (_, _) => ActionRequested?.Invoke(d.Action!);
-                return b;
+                if (d.Key == "voice.mic")
+                {
+                    var mics = VoiceInput.GetMicrophones();
+                    var cb = new System.Windows.Controls.ComboBox { Width = 300 };
+                    System.Windows.Automation.AutomationProperties.SetName(cb, d.Label);
+                    if (mics.Count == 0)
+                    {
+                        cb.Items.Add("No microphone detected");
+                        cb.SelectedIndex = 0;
+                        cb.IsEnabled = false;
+                    }
+                    else
+                    {
+                        foreach (var m in mics) cb.Items.Add(m.Name);
+                        int saved = int.TryParse(AppSettings.Get("voice.micIndex"), out int mi) ? mi : 0;
+                        cb.SelectedIndex = Math.Clamp(saved, 0, mics.Count - 1);
+                        cb.SelectionChanged += (_, _) =>
+                        {
+                            if (cb.SelectedIndex < 0 || cb.SelectedIndex >= mics.Count) return;
+                            AppSettings.Set("voice.micIndex", mics[cb.SelectedIndex].Index.ToString());
+                            Changed?.Invoke("voice.micIndex");
+                        };
+                    }
+                    return cb;
+                }
+
+                var btn = new System.Windows.Controls.Button { Content = Verbs.GetValueOrDefault(d.Action!, "Open"), Style = Res<Style>("Lumina.Btn.Secondary") };
+                System.Windows.Automation.AutomationProperties.SetName(btn, d.Label);
+                btn.Click += (_, _) => ActionRequested?.Invoke(d.Action!);
+
+                if (d.Key is "voice.pttKey" or "voice.commands" or "voice.appCommands")
+                {
+                    var chipText = new TextBlock { Style = Res<Style>("Lumina.Text.Caption"), VerticalAlignment = VerticalAlignment.Center };
+                    var chip = new Border
+                    {
+                        Background = Res<Brush>("Lumina.Brush.SurfaceHover"),
+                        BorderBrush = Res<Brush>("Lumina.Brush.Border"),
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(8),
+                        Padding = new Thickness(10, 5, 10, 5),
+                        Margin = new Thickness(0, 0, 10, 0),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Child = chipText,
+                    };
+                    var rowPanel = new StackPanel { Orientation = Orientation.Horizontal, Children = { chip, btn } };
+                    void SyncVoiceSummary()
+                    {
+                        if (d.Key == "voice.pttKey")
+                        {
+                            var k = AppSettings.Get("voice.pttKey");
+                            if (string.IsNullOrWhiteSpace(k)) k = "v";
+                            chipText.Text = Lumina.Player.Shortcuts.Display(k);
+                            chipText.Foreground = Res<Brush>("Lumina.Brush.Text");
+                            bool pttActive = AppSettings.Get("voice.mode") != "open";
+                            rowPanel.IsEnabled = pttActive;
+                            rowPanel.Opacity = pttActive ? 1.0 : 0.45;
+                        }
+                        else if (d.Key == "voice.commands")
+                        {
+                            var pId = AppSettings.Get("voice.player");
+                            if (string.IsNullOrWhiteSpace(pId)) pId = "lumina";
+                            var pLabel = VoiceCommands.Players.FirstOrDefault(p => string.Equals(p.Id, pId, StringComparison.OrdinalIgnoreCase))?.Label ?? "Nova Media";
+                            var active = VoiceCommands.Parse(AppSettings.Get("voice.commands")).Count(c => c.Enabled);
+                            chipText.Text = $"{pLabel} · {active} active";
+                        }
+                        else
+                        {
+                            var active = VoiceCommands.ParseApp(AppSettings.Get("voice.appCommands")).Count(c => c.Enabled);
+                            chipText.Text = $"{active} active";
+                        }
+                    }
+                    SyncVoiceSummary();
+                    _updaters[d.Key] = _ => SyncVoiceSummary();
+                    return rowPanel;
+                }
+                return btn;
             }
         }
     }
@@ -268,7 +342,7 @@ public sealed class SettingsView : UserControl
 
     static readonly Dictionary<string, string> Verbs = new()
     {
-        ["clear-history"] = "Clear", ["show-shortcuts"] = "Show", ["open-folders"] = "Open", ["rescan"] = "Scan", ["reset-picture"] = "Reset", ["open-logs"] = "Open", ["report-problem"] = "Report",["edit-keys"] = "Customise", ["check-updates"] = "Check", ["show-about"] = "Show", ["show-logins"] = "Manage", ["unhide"] = "Show", ["show-profiles"] = "Manage", ["edit-controller"] = "Customise", ["edit-home"] = "Customise", ["set-pin"] = "Set or change", ["remove-pin"] = "Remove", ["lock-now"] = "Lock", ["assoc-add"] = "Add", ["assoc-default"] = "Open", ["assoc-remove"] = "Remove",
+        ["clear-history"] = "Clear", ["show-shortcuts"] = "Show", ["open-folders"] = "Open", ["rescan"] = "Scan", ["reset-picture"] = "Reset", ["open-logs"] = "Open", ["report-problem"] = "Report", ["edit-keys"] = "Customise", ["check-updates"] = "Check", ["show-about"] = "Show", ["show-logins"] = "Manage", ["unhide"] = "Show", ["unhide-boxsets"] = "Show", ["show-profiles"] = "Manage", ["edit-controller"] = "Customise", ["edit-home"] = "Customise", ["set-pin"] = "Set or change", ["remove-pin"] = "Remove", ["lock-now"] = "Lock", ["assoc-add"] = "Add", ["assoc-default"] = "Open", ["assoc-remove"] = "Remove", ["voice-ptt-key"] = "Change key", ["voice-mic"] = "Choose", ["voice-commands"] = "Manage", ["voice-app-commands"] = "Manage",
     };
 
     static string Normalize(SettingDef d, string v) => AppSettings.Normalize(d, v);

@@ -155,18 +155,18 @@ public static class Catalog
 
         // ---------------- Voice ----------------
         Toggle("voice.enabled", "voice", "Voice control", "Enable voice commands", false,
-            "Off by default for privacy. All speech recognition runs 100% offline on your PC using the bundled Vosk model."),
+            "Off by default for privacy. Speech recognition runs 100% offline on your PC using the bundled Vosk model."),
         Choice("voice.mode", "voice", "Voice control", "Listening mode", "ptt",
-            Ch("ptt|Push to talk", "open|Open"),
-            "Push to talk listens only while you hold the key. Open listens continuously for your command phrases.", segmented: true),
+            Ch("ptt|Push to talk", "open|Always listening"),
+            "Push to talk listens only while holding the key. Always listening listens continuously.", segmented: true),
         Button("voice.pttKey", "voice", "Voice control", "Push-to-talk key", "voice-ptt-key",
-            "Global key to hold while speaking in Push to talk mode (default: V)."),
+            "Global key to hold while speaking in Push to talk mode."),
         Button("voice.mic", "voice", "Voice control", "Microphone", "voice-mic",
-            "Choose which microphone to listen from (default: system default)."),
-        Button("voice.commands", "voice", "Voice control", "Voice commands", "voice-commands",
-            "Add, edit, or remove spoken phrases and the keyboard keys or Nova Media actions they trigger."),
-        Button("voice.appCommands", "voice", "App control", "App voice commands", "voice-app-commands",
-            "Control Nova Media globally from any app (subtitles, rescan, fullscreen, continue watching, themes, and navigation)."),
+            "Audio input device used for offline speech recognition."),
+        Button("voice.commands", "voice", "Spoken commands", "Playback & player commands", "voice-commands",
+            "Pause, play, volume, skip, and subtitles during playback."),
+        Button("voice.appCommands", "voice", "Spoken commands", "App & navigation commands", "voice-app-commands",
+            "Open pages, watch trailers, rescan folders, find subtitles, and switch themes from anywhere."),
 
         // ---------------- Playback ----------------
         Button("playback.profiles", "playback", "Profiles", "Profiles", "show-profiles",
