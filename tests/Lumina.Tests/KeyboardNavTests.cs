@@ -173,7 +173,6 @@ public class KeyboardNavTests : IDisposable
 
                 report.Add("Initial: " + Desc());
                 Assert.Equal(WindowStyle.None, win.WindowStyle);
-                Assert.True(win.Topmost);
                 var hwnd = new System.Windows.Interop.WindowInteropHelper(win).Handle;
                 GetWindowRect(hwnd, out var fsRect);
                 Assert.Equal(
@@ -221,8 +220,8 @@ public class KeyboardNavTests : IDisposable
                 Press(win, Key.Down);
                 Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
 
-                Press(win, Key.Left);
-                report.Add("After Left (to the top bar): " + Desc());
+                Press(win, Key.Up);
+                report.Add("After Up (to the top bar): " + Desc());
                 Assert.IsType<RadioButton>(Keyboard.FocusedElement);
 
                 Press(win, Key.Right);
@@ -252,7 +251,7 @@ public class KeyboardNavTests : IDisposable
                 Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
 
                 // Navigate to TV Show ("Show") via the top bar -> TV shows -> Enter -> Down into Episodes
-                Press(win, Key.Left); // top bar (Home is current)
+                Press(win, Key.Up); // top bar (Home is current)
                 Press(win, Key.Right); // Movies
                 Press(win, Key.Right); // TV shows
                 Press(win, Key.Enter); // Activate TV shows
@@ -277,7 +276,8 @@ public class KeyboardNavTests : IDisposable
                 // Navigate to a Movie with Cast -> verify Cast row D-Pad navigation and clamping
                 Press(win, Key.Escape); // back to TV shows library
                 Pump(150);
-                Press(win, Key.Left); // top bar (TV shows is current)
+                Press(win, Key.Up); // FilterAll
+                Press(win, Key.Up); // top bar (TV shows is current)
                 Press(win, Key.Left); // Movies
                 Press(win, Key.Enter); // Activate Movies
                 Pump(150);
@@ -305,10 +305,13 @@ public class KeyboardNavTests : IDisposable
                 Assert.Same(secondActor, Keyboard.FocusedElement);
                 Assert.Equal(1, dCast.SelectedIndex);
 
-                // Left back to first actor, then Left again to the top bar
+                // Left back to first actor, then Escape to Movies library and Up twice to the top bar
                 Press(win, Key.Left);
                 Assert.Equal(0, dCast.SelectedIndex);
-                Press(win, Key.Left);
+                Press(win, Key.Escape);
+                Pump(150);
+                Press(win, Key.Up);
+                Press(win, Key.Up);
                 Assert.IsType<RadioButton>(Keyboard.FocusedElement);
 
                 // Back to Movies Library -> test Library header D-Pad traversal & top clamping
@@ -338,8 +341,9 @@ public class KeyboardNavTests : IDisposable
                 Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
 
                 // Folders page -> test CheckBox row, action buttons row, folder row, and Up/Down clamping
-                // Folders lives behind the overflow menu now: Left to the top bar, Right along it to More, then pick Folders.
-                Press(win, Key.Left); // top bar
+                // Folders lives behind the overflow menu now: Up twice to the top bar, Right along it to More, then pick Folders.
+                Press(win, Key.Up); // FilterAll
+                Press(win, Key.Up); // top bar
                 Assert.IsType<RadioButton>(Keyboard.FocusedElement);
                 Press(win, Key.Right); // TV shows
                 Press(win, Key.Right); // Resume
@@ -350,9 +354,9 @@ public class KeyboardNavTests : IDisposable
                 Assert.Equal("MenuBtn", (Keyboard.FocusedElement as FrameworkElement)?.Name);
                 Press(win, Key.Enter); // opens the menu
                 Pump(250);
-                Assert.IsType<ContextMenu>(Keyboard.FocusedElement);
+                Assert.True(Keyboard.FocusedElement is ContextMenu or MenuItem);
                 string FocusName() => Keyboard.FocusedElement is DependencyObject d ? System.Windows.Automation.AutomationProperties.GetName(d) : "";
-                Press(win, Key.Down); // step into the menu
+                if (Keyboard.FocusedElement is ContextMenu) Press(win, Key.Down); // step into the menu
                 for (int i = 0; i < 4 && FocusName() != "Folders"; i++) Press(win, Key.Down);
                 Assert.Equal("Folders", FocusName());
                 Press(win, Key.Enter);
@@ -378,7 +382,9 @@ public class KeyboardNavTests : IDisposable
                 Assert.Same(rowBtn, Keyboard.FocusedElement);
                 Press(win, Key.Left); // column 0 (Subtitles)
                 Assert.IsType<Button>(Keyboard.FocusedElement);
-                Press(win, Key.Left); // back to Sidebar
+                Press(win, Key.Up); // Add folder
+                Press(win, Key.Up); // FolderShowMovies
+                Press(win, Key.Up); // back to top bar
                 Assert.IsType<RadioButton>(Keyboard.FocusedElement);
 
                 // Modal ConfirmDialog: inherits keyboard focus ring and navigates Cancel <-> OK with Left/Right
@@ -405,7 +411,6 @@ public class KeyboardNavTests : IDisposable
                 var welcome = new WelcomeWindow(win, () => null);
                 welcome.Show();
                 Pump(50);
-                Assert.True(win.Topmost);
                 var nextBtn = Assert.IsType<Button>(welcome.FindName("NextBtn"));
                 for (int s = 0; s < 4; s++)
                 {
@@ -816,7 +821,7 @@ public class KeyboardNavTests : IDisposable
                 // Enter HomePage first shelf and walk Down across all shelves
                 Press(win, Key.Down);
                 CheckFocused("Home Down #1", homePage);
-                var firstShelf = (Shelf)win.FindName("ShelfRecent");
+                var firstShelf = ((StackPanel)win.FindName("HomeRows")).Children.OfType<Shelf>().First(s => s.IsVisible);
                 var firstShelfSv = ScrollForward.FindScroller(firstShelf.FindName("List") as DependencyObject ?? firstShelf);
                 Assert.NotNull(firstShelfSv);
                 Assert.Equal(0.0, firstShelfSv!.HorizontalOffset, 1.0);

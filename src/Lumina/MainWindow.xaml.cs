@@ -768,7 +768,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Topmost = AppSettings.Bool("interface.keepOnTop");
         RestoreWindow();
         SourceInitialized += (_, _) => FitToScreen();
-        _fs = new Fullscreen(this);
+        _fs = new Fullscreen(this, centerOnExit: true);
         _taskbarReveal = new Lumina.Windows.TaskbarReveal(this);
         SmoothScroll.Attach(this);
         // A maximized window with its own title bar hides an auto-hiding taskbar; let hovering the screen edge bring it up anyway.

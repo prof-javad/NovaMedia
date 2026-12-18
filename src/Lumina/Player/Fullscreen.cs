@@ -8,7 +8,7 @@ namespace Lumina.Player;
 /// Borderless fullscreen over the whole monitor, taskbar included, and back to exactly the previous placement.
 /// mpv's own fullscreen cannot be used: its window is a child of ours, so it would only fill our window.
 /// </summary>
-public sealed class Fullscreen(Window window, UIElement? chrome = null)
+public sealed class Fullscreen(Window window, UIElement? chrome = null, bool centerOnExit = false)
 {
     [StructLayout(LayoutKind.Sequential)]
     struct Point32 { public int X, Y; }
@@ -323,7 +323,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null)
             var tl = target.TransformFromDevice.Transform(new Point(mx, my));
             var br = target.TransformFromDevice.Transform(new Point(mx + mw, my + mh));
             var work = new MiniGeometry.Box(tl.X, tl.Y, br.X - tl.X, br.Y - tl.Y);
-            var fit = Lumina.Windows.WindowFit.Fit(new MiniGeometry.Box(_bounds.Left, _bounds.Top, _bounds.Width, _bounds.Height), work, center: true);
+            var fit = Lumina.Windows.WindowFit.Fit(new MiniGeometry.Box(_bounds.Left, _bounds.Top, _bounds.Width, _bounds.Height), work, center: centerOnExit);
             window.Left = fit.Left;
             window.Top = fit.Top;
             window.Width = fit.Width;
