@@ -1112,7 +1112,7 @@ public class KeyboardNavTests : IDisposable
 
                 Db.SetTrailerKey("movie", 998L, "dQw4w9WgXcQ");
 
-                Assert.Contains(Lumina.Voice.VoiceCommands.AppActions, a => a.Id == "watch-trailer");
+                Assert.Contains(Lumina.Voice.VoiceCommands.AppActions, a => a.Id == "watch-trailer" && a.DefaultPhrase == "Show Trailer");
                 Assert.Contains(Lumina.Voice.VoiceCommands.AppActions, a => a.Id == "close-trailer");
 
                 var win = new MainWindow { Width = 1280, Height = 720 };
@@ -1197,7 +1197,7 @@ public class KeyboardNavTests : IDisposable
                 // Invoke voice command "watch-trailer": while preloading, spinner sits inside the poster (no separate fullscreen loading page)
                 var execVoice = typeof(MainWindow).GetMethod("ExecuteAppVoiceCommandAsync",
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-                var watchCmd = new Lumina.Voice.VoiceCommand("Watch Trailer", Lumina.Voice.VoiceActionKind.App, "watch-trailer");
+                var watchCmd = new Lumina.Voice.VoiceCommand("Show Trailer", Lumina.Voice.VoiceActionKind.App, "watch-trailer");
                 execVoice.Invoke(win, new object[] { watchCmd });
 
                 Assert.True(TrailerLoading.GetIsActive(targetItem));

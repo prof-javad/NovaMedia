@@ -47,7 +47,7 @@ public static class VoiceCommands
         new("quick-setup", "Open Quick Setup", "Show Quick Setup"),
         new("minimize-app", "Minimize Nova Media", "Hide Nova"),
         new("play-random", "Play random unwatched title", "Play Random"),
-        new("watch-trailer", "Watch trailer of selected title", "Watch Trailer"),
+        new("watch-trailer", "Watch trailer of selected title", "Show Trailer"),
         new("close-trailer", "Close trailer and return", "Close Trailer"),
     };
 
@@ -62,6 +62,7 @@ public static class VoiceCommands
         ["nav-shows"] = ("Open Shows", "Show TV Shows"),
         ["nav-settings"] = ("Open Settings", "Show Settings"),
         ["minimize-app"] = ("Minimize", "Hide Nova"),
+        ["watch-trailer"] = ("Watch Trailer", "Show Trailer"),
     };
 
     static VoiceCommand MigrateAppPhrase(VoiceCommand c)
