@@ -2,7 +2,7 @@
 ; Build with scripts\package.ps1 (it publishes first and passes the version in).
 
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "2.0.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\artifacts\publish"
