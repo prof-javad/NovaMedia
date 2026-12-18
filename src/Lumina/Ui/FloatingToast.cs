@@ -13,7 +13,7 @@ using Wpf.Ui.Controls;
 namespace Lumina;
 
 /// <summary>
-/// Minimal, non-focus-stealing Discord-style floating voice toast anchored at the top-left of the active monitor.
+/// Minimal, non-focus-stealing Discord-style floating toast anchored at the top-left (below the app header when browsing).
 /// Renders cleanly above Nova Media, libmpv child video, all external players, fullscreen windows, and HDR/SDR switches.
 /// </summary>
 public sealed class FloatingToast : Window
@@ -60,6 +60,7 @@ public sealed class FloatingToast : Window
     readonly DoubleAnimation _pulse;
 
     Window? _anchor;
+    double _topOffset = MarginFromEdge;
     ToastKind _kind = ToastKind.Action;
     int _animToken;
     bool _isHiding;
@@ -158,7 +159,7 @@ public sealed class FloatingToast : Window
             // After an HDR/SDR toggle or DPI/monitor change while idle, recreate the layered surface on next show.
             if (!IsVisible) { CloseCurrent(); return; }
             ApplyVisualTheme();
-            PositionAtTopLeft();
+            PositionToast();
             PromoteTopmost();
         });
     }
@@ -217,16 +218,17 @@ public sealed class FloatingToast : Window
     static Color TryColor(Application app, string key, Color fallback) =>
         app.TryFindResource(key) is Color c ? c : fallback;
 
-    public static void ShowMessage(string message, int ms = 3000, Window? anchor = null, ToastKind? kind = null)
+    public static void ShowMessage(string message, int ms = 3000, Window? anchor = null, ToastKind? kind = null, double topOffset = MarginFromEdge)
     {
         if (Application.Current == null || string.IsNullOrWhiteSpace(message)) return;
         _current ??= new FloatingToast();
-        _current.ShowInternal(message, ms, anchor, kind);
+        _current.ShowInternal(message, ms, anchor, kind, topOffset);
     }
 
-    void ShowInternal(string message, int ms, Window? anchor, ToastKind? kind)
+    void ShowInternal(string message, int ms, Window? anchor, ToastKind? kind, double topOffset)
     {
         _anchor = anchor;
+        _topOffset = Math.Max(MarginFromEdge, topOffset);
         var resolvedKind = kind ?? InferKind(message);
         var display = FormatMessage(message, resolvedKind);
 
@@ -258,7 +260,7 @@ public sealed class FloatingToast : Window
         }
 
         UpdateLayout();
-        PositionAtTopLeft();
+        PositionToast();
         PromoteTopmost();
 
         if (!wasVisible)
@@ -322,7 +324,7 @@ public sealed class FloatingToast : Window
         _card.BeginAnimation(OpacityProperty, fadeOut);
     }
 
-    void PositionAtTopLeft()
+    void PositionToast()
     {
         var targetHwnd = ResolveTargetHwnd();
         var mon = MonitorFromWindow(targetHwnd, MonitorDefaultToNearest);
@@ -331,9 +333,26 @@ public sealed class FloatingToast : Window
         {
             bool fullscreen = IsFullscreenTarget(targetHwnd, mi.Monitor);
             var rc = fullscreen ? mi.Monitor : mi.Work;
-            var pt = ToDip(rc.Left, rc.Top);
-            Left = pt.X + MarginFromEdge - WindowPad;
-            Top = pt.Y + MarginFromEdge - WindowPad;
+            var bounds = rc;
+            double topOffset = MarginFromEdge;
+            if (_anchor is { Visibility: Visibility.Visible } a && a.WindowState != WindowState.Minimized)
+            {
+                var ah = new WindowInteropHelper(a).Handle;
+                if (ah != IntPtr.Zero && (a.IsActive || ah == targetHwnd || targetHwnd == IntPtr.Zero) && GetWindowRect(ah, out var wr))
+                {
+                    bounds = new Rect32
+                    {
+                        Left = Math.Max(rc.Left, wr.Left),
+                        Top = Math.Max(rc.Top, wr.Top),
+                        Right = Math.Min(rc.Right, wr.Right),
+                        Bottom = Math.Min(rc.Bottom, wr.Bottom),
+                    };
+                    topOffset = _topOffset;
+                }
+            }
+            var topLeft = ToDip(bounds.Left, bounds.Top);
+            Left = topLeft.X + MarginFromEdge - WindowPad;
+            Top = topLeft.Y + topOffset - WindowPad;
         }
         else
         {

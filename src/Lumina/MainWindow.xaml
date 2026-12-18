@@ -832,14 +832,6 @@
             <Border x:Name="SettingsPage" Margin="36,74,36,0" Visibility="Collapsed" />
         </Grid>
 
-        <!-- Non-blocking status toast for browse actions (rescan, subtitle downloads) -->
-        <Border x:Name="AppToast" Grid.Row="1" Grid.RowSpan="2" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                Margin="0,0,0,28" Padding="18,10" CornerRadius="10" Panel.ZIndex="1" IsHitTestVisible="False"
-                Background="{DynamicResource Lumina.Brush.SurfaceRaised}" BorderBrush="{DynamicResource Lumina.Brush.Accent}"
-                BorderThickness="1" Visibility="Collapsed">
-            <TextBlock x:Name="AppToastText" Style="{StaticResource Lumina.Text.Label}" />
-        </Border>
-
         <!-- mpv child HWND lives here while playing. It covers the top bar and the pages, and sits below the title bar so the caption buttons stay clickable. -->
         <Border x:Name="Stage" Grid.Row="1" Grid.RowSpan="3" Background="Black" Visibility="Collapsed" Panel.ZIndex="2" />
         <!-- For screen readers: the controller's twin (see PlayerMirror). Invisible, never hit by the mouse, only present while a video plays. -->

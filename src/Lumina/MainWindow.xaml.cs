@@ -3265,31 +3265,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void OnRescan(object sender, RoutedEventArgs e) => _ = Rescan();
 
-    System.Windows.Threading.DispatcherTimer? _appToastTimer;
-
-    void ShowAppToast(string message, int ms = 3500)
-    {
-        // An empty message would show an empty box at the bottom of the window, so say nothing instead.
-        if (string.IsNullOrWhiteSpace(message))
-        {
-            _appToastTimer?.Stop();
-            AppToastText.Text = "";
-            AppToast.Visibility = Visibility.Collapsed;
-            return;
-        }
-        AppToastText.Text = message;
-        AppToast.Visibility = Visibility.Visible;
-        _appToastTimer?.Stop();
-        _appToastTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
-        _appToastTimer.Tick += (_, _) => { _appToastTimer.Stop(); AppToast.Visibility = Visibility.Collapsed; };
-        _appToastTimer.Start();
-    }
-
-    /// <summary>Scan the library again from the menu, then say what changed in the status strip.</summary>
+    /// <summary>Scan the library again from the menu, then announce what changed in the unified toast.</summary>
     async void OnMenuRescan(object sender, RoutedEventArgs e)
     {
         await Rescan();
-        ShowAppToast(Status.Text);
+        ShowGlobalToast(Status.Text, 3500);
     }
 
     /// <summary>Look for subtitles for everything in the library, from the menu.</summary>
@@ -3484,7 +3464,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 (n, total, title) => Dispatcher.Invoke(() => Status.Text = $"Subtitles {n}/{total}: {title}"),   // Invoke, not BeginInvoke: a late progress line must not overwrite the summary
                 pause: TimeSpan.FromMilliseconds(300)));
             Status.Text = "Subtitles: " + result.Summary;
-            ShowAppToast("Subtitles: " + result.Summary, 4500);
+            ShowGlobalToast("Subtitles: " + result.Summary, 4500);
             if (result.Stopped != null || list.Count == 1) ConfirmDialog.Tell(this, "Subtitles", result.Summary);
         }
         finally { _bulkSubsBusy = false; }
@@ -4880,8 +4860,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     Lumina.Voice.VoiceService? _voice;
 
-    void ShowGlobalToast(string message, int ms = 3000, FloatingToast.ToastKind? kind = null) =>
-        FloatingToast.ShowMessage(message, ms, this, kind);
+    void ShowGlobalToast(string message, int ms = 3000, FloatingToast.ToastKind? kind = null)
+    {
+        double topOffset = Stage.Visibility == Visibility.Visible
+            ? (BarTitle.Visibility == Visibility.Visible ? 44 : 20)
+            : 76;
+        FloatingToast.ShowMessage(message, ms, this, kind, topOffset);
+    }
 
     internal void ApplyVoiceSettings()
     {

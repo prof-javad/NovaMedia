@@ -743,7 +743,7 @@ public class KeyboardNavTests : IDisposable
             FloatingToast.ShowMessage("No microphone found", 1200, kind: FloatingToast.ToastKind.Error);
             Pump(60);
 
-            // Top-left anchored near edge (accounting for 12px WindowPad)
+            // Top-left anchored near edge without overlapping bottom subtitle area
             Assert.InRange(toast.Top, SystemParameters.WorkArea.Top - 20, SystemParameters.WorkArea.Top + 120);
             Assert.InRange(toast.Left, SystemParameters.WorkArea.Left - 20, SystemParameters.WorkArea.Left + 120);
 
@@ -1143,6 +1143,7 @@ public class KeyboardNavTests : IDisposable
                 showMenu.Invoke(win, new object[] { entry, targetItem, true });
                 Pump(60);
                 var openMenus = PresentationSource.CurrentSources.OfType<System.Windows.Interop.HwndSource>()
+                    .Where(s => s.Dispatcher == System.Windows.Threading.Dispatcher.CurrentDispatcher)
                     .Select(s => s.RootVisual)
                     .OfType<FrameworkElement>()
                     .Select(r => FindVisual<ContextMenu>(r))
@@ -1168,6 +1169,7 @@ public class KeyboardNavTests : IDisposable
                 showMenu.Invoke(win, new object[] { entry.Next, targetItem, true });
                 Pump(60);
                 var epMenu = PresentationSource.CurrentSources.OfType<System.Windows.Interop.HwndSource>()
+                    .Where(s => s.Dispatcher == System.Windows.Threading.Dispatcher.CurrentDispatcher)
                     .Select(s => s.RootVisual)
                     .OfType<FrameworkElement>()
                     .Select(r => FindVisual<ContextMenu>(r))
@@ -1275,6 +1277,20 @@ public class KeyboardNavTests : IDisposable
             Assert.Equal("2 added", new Lumina.Library.Db.ScanResult(2, 0, 0).Summary);
             Assert.Equal("1 removed", new Lumina.Library.Db.ScanResult(0, 0, 1).Summary);
             Assert.Equal("2 added, 1 updated, 3 removed", new Lumina.Library.Db.ScanResult(2, 1, 3).Summary);
+
+            // Unified toast replaces AppToast and renders top-left below the 64px header (not over logo/subtitles)
+            Assert.Null(win.FindName("AppToast"));
+            FloatingToast.CloseCurrent();
+            var showGlobal = typeof(MainWindow).GetMethod("ShowGlobalToast",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+            showGlobal.Invoke(win, new object?[] { "No changes found", 1500, null });
+            Pump(120);
+            var unified = Application.Current.Windows.OfType<FloatingToast>().SingleOrDefault();
+            Assert.NotNull(unified);
+            Assert.True(unified!.IsVisible);
+            Assert.True(unified.Top + 12 >= win.Top + 64, $"Expected toast below 64px header: toastTop={unified.Top}, winTop={win.Top}");
+            Assert.True(unified.Left < win.Left + 120, $"Expected toast on left side: toastLeft={unified.Left}, winLeft={win.Left}");
+            FloatingToast.CloseCurrent();
 
             win.Close();
             Pump(100);
