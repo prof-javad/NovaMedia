@@ -406,8 +406,28 @@ public static class Db
         return doomed.Count;
     }
 
-    /// <summary>Make media rows under root match found; rows with unchanged size and mtime are untouched. Returns rows added or changed.</summary>
-    public static int SyncRoot(string root, List<Found> found, bool reparse = false)
+    public readonly record struct ScanResult(int Added, int Updated, int Removed)
+    {
+        public int Total => Added + Updated + Removed;
+        public string Summary
+        {
+            get
+            {
+                var parts = new List<string>(3);
+                if (Added > 0) parts.Add($"{Added} added");
+                if (Updated > 0) parts.Add($"{Updated} updated");
+                if (Removed > 0) parts.Add($"{Removed} removed");
+                return parts.Count > 0 ? string.Join(", ", parts) : "No changes found";
+            }
+        }
+    }
+
+    /// <summary>Make media rows under root match found; rows with unchanged size and mtime are untouched. Returns rows added, changed, or removed.</summary>
+    public static int SyncRoot(string root, List<Found> found, bool reparse = false) =>
+        SyncRootDetailed(root, found, reparse).Total;
+
+    /// <summary>Make media rows under root match found and return separate added, updated, and removed counts.</summary>
+    public static ScanResult SyncRootDetailed(string root, List<Found> found, bool reparse = false)
     {
         using var c = Open();
         using var tx = c.BeginTransaction();
@@ -415,7 +435,7 @@ public static class Db
         using (var r = Cmd(c, "SELECT id,path,size,mtime FROM media WHERE substr(path,1,length(@r))=@r", ("@r", Prefix(root))).ExecuteReader())
             while (r.Read()) have[r.GetString(1)] = (r.GetInt64(0), r.GetInt64(2), r.GetInt64(3));
 
-        int touched = 0;
+        int added = 0, updated = 0;
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var hidden = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using (var r = Cmd(c, "SELECT path FROM hidden").ExecuteReader())
@@ -423,8 +443,10 @@ public static class Db
         foreach (var f in found)
         {
             if (hidden.Contains(f.Path)) continue;   // "have" keeps it, so a stale row for it is cleaned up below
-            if (have.Remove(f.Path, out var old) && !reparse && old.size == f.Size && old.mtime == f.Mtime) continue;
-            touched++;
+            var existed = have.Remove(f.Path, out var old);
+            if (existed && !reparse && old.size == f.Size && old.mtime == f.Mtime) continue;
+            if (existed) updated++;
+            else added++;
             Cmd(c, """
                 INSERT INTO media(path,kind,title,year,season,episode,size,mtime,added_at)
                 VALUES(@path,@k,@t,@y,@s,@e,@size,@m,@now)
@@ -440,7 +462,7 @@ public static class Db
             Cmd(c, "DELETE FROM media WHERE id=@i", ("@i", gone.id)).ExecuteNonQuery();
         }
         tx.Commit();
-        return touched + have.Count;   // removed files count as a change too
+        return new ScanResult(added, updated, have.Count);
     }
 
     public static List<MediaItem> List()

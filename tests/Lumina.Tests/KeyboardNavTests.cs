@@ -1229,6 +1229,58 @@ public class KeyboardNavTests : IDisposable
         }
     }
 
+    [Fact]
+    public void QuietRescanHidesStatusBarWhenNothingChangedAndMatchesSubtitleBar()
+    {
+        RunSta(() =>
+        {
+            Config.Save(new Dictionary<string, string>
+            {
+                ["general.tour"] = "false",
+                ["general.scanOnStart"] = "false",
+                ["updates.onStart"] = "false",
+                ["privacy.fetchArtwork"] = "false",
+                ["interface.startFullscreen"] = "false",
+            });
+            var win = new MainWindow { Width = 1280, Height = 720 };
+            win.Show();
+            Pump(120);
+
+            var status = (TextBlock)win.FindName("Status");
+            var statusBar = (Border)win.FindName("StatusBar");
+            var scanBar = (Grid)win.FindName("ScanBar");
+            var rescan = typeof(MainWindow).GetMethod("Rescan",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+
+            // Quiet startup rescan with no roots/changes never shows the bottom bar
+            var tQuiet = (Task)rescan.Invoke(win, new object[] { false, true })!;
+            Pump(40);
+            Assert.Equal("", status.Text);
+            Assert.Equal(Visibility.Collapsed, statusBar.Visibility);
+            Assert.Equal(Visibility.Collapsed, scanBar.Visibility);
+            while (!tQuiet.IsCompleted) Pump(30);
+            Assert.Equal("", status.Text);
+            Assert.Equal(Visibility.Collapsed, statusBar.Visibility);
+
+            // Manual rescan uses the same clean bottom bar as subtitle downloads (ScanBar stays collapsed)
+            // and clearly reports "No changes found" instead of disappearing immediately
+            var tManual = (Task)rescan.Invoke(win, new object[] { false, false })!;
+            Pump(20);
+            Assert.Equal(Visibility.Collapsed, scanBar.Visibility);
+            while (!tManual.IsCompleted) Pump(30);
+            Assert.Equal("No changes found", status.Text);
+            Assert.Equal(Visibility.Visible, statusBar.Visibility);
+
+            // ScanResult tracks added, updated, and removed separately
+            Assert.Equal("2 added", new Lumina.Library.Db.ScanResult(2, 0, 0).Summary);
+            Assert.Equal("1 removed", new Lumina.Library.Db.ScanResult(0, 0, 1).Summary);
+            Assert.Equal("2 added, 1 updated, 3 removed", new Lumina.Library.Db.ScanResult(2, 1, 3).Summary);
+
+            win.Close();
+            Pump(100);
+        });
+    }
+
     static T? FindVisual<T>(DependencyObject root) where T : DependencyObject
     {
         if (root is T match) return match;

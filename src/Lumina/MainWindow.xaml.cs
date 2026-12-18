@@ -901,7 +901,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Refresh();
         UpdateTraktButton();
         if (App.Launch.HasMedia || App.Launch.Problems is { Count: > 0 }) Loaded += (_, _) => OpenFromLaunch(App.Launch);
-        else if (AppSettings.Bool("general.scanOnStart")) Loaded += async (_, _) => await Rescan();
+        else if (AppSettings.Bool("general.scanOnStart")) Loaded += async (_, _) => await Rescan(quiet: true);
         // Lets screenshots and UI tests open a page without clicking, e.g. LUMINA_PAGE=settings.
         if (Environment.GetEnvironmentVariable("LUMINA_PAGE") is { Length: > 0 } startPage) Loaded += (_, _) => Navigate(startPage);
         DetailsPage.SizeChanged += (_, _) => { if (_page == Page.Details) FitHero(); };
@@ -2888,24 +2888,41 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     // ================= scanning and Trakt =================
 
+    int _statusClearSeq;
+
+    void ShowStatusBriefly(string msg, int ms = 4000)
+    {
+        Status.Text = msg;
+        var seq = ++_statusClearSeq;
+        _ = Task.Delay(ms).ContinueWith(_ => Dispatcher.BeginInvoke(() =>
+        {
+            if (_statusClearSeq == seq && Status.Text == msg) Status.Text = "";
+        }), TaskScheduler.Default);
+    }
+
     void SetBusy(bool on)
     {
         _busy = on;
-        ScanBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ScanBar.Visibility = Visibility.Collapsed;
     }
 
-    async Task Rescan(bool alwaysRefresh = false)
+    async Task Rescan(bool alwaysRefresh = false, bool quiet = false)
     {
         if (_busy) return;
         SetBusy(true);
         try
         {
-            Status.Text = "Scanning folders";
-            var n = await Task.Run(Scanner.ScanAll);
+            if (!quiet) Status.Text = "Scanning folders";
+            var scan = await Task.Run(Scanner.ScanAllDetailed);
             try { Db.KvSet("last_scan", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()); } catch (Microsoft.Data.Sqlite.SqliteException) { }
             // Rebuilding the rows costs a few hundred milliseconds, so only do it when the scan changed something.
-            var dirty = n > 0 || alwaysRefresh;
-            if (dirty) { Refresh(); dirty = false; }
+            var dirty = scan.Total > 0 || alwaysRefresh;
+            if (dirty)
+            {
+                if (scan.Total > 0) Status.Text = scan.Summary;
+                Refresh();
+                dirty = false;
+            }
 
             var err = "";
             if (AppSettings.Bool("privacy.fetchArtwork"))
@@ -2926,8 +2943,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 })));
             }
             if (dirty) Refresh();
-            Status.Text = err != "" ? err : n > 0 ? $"{n} new or changed" : "";
-            if (Trakt.IsConnected) { Status.Text = "Syncing Trakt"; Status.Text = await Trakt.SyncAsync(); Refresh(); }
+            if (err != "") ShowStatusBriefly(err, 5000);
+            else if (scan.Total > 0) ShowStatusBriefly(scan.Summary, 4500);
+            else if (!quiet) ShowStatusBriefly("No changes found", 3500);
+            else Status.Text = "";
+            if (Trakt.IsConnected)
+            {
+                if (!quiet) Status.Text = "Syncing Trakt";
+                var traktMsg = await Trakt.SyncAsync();
+                if (!quiet) ShowStatusBriefly(traktMsg, 4000);
+                Refresh();
+            }
         }
         finally { SetBusy(false); }
     }

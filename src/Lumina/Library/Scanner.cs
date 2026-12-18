@@ -11,17 +11,27 @@ public static partial class Scanner
 
     static readonly EnumerationOptions Opts = new() { RecurseSubdirectories = true, IgnoreInaccessible = true };
 
-    /// <summary>Scan every root; returns number of files added or changed.</summary>
-    public static int ScanAll()
+    /// <summary>Scan every root; returns number of files added, changed, or removed.</summary>
+    public static int ScanAll() => ScanAllDetailed().Total;
+
+    /// <summary>Scan every root and return separate added, updated, and removed counts.</summary>
+    public static Db.ScanResult ScanAllDetailed()
     {
         // After the name rules change, every file is read again once, so old titles ("Beef 2023") get the new form ("Beef", 2023) and are matched again
         var reparse = Db.KvGet("parse_v") != ParseVersion;
         var overrides = Db.KindOverrides();
         var moved = Db.ShowOverrides();
-        var n = Db.Roots().Sum(r => Scan(r, overrides, moved, reparse));
+        int added = 0, updated = 0, removed = 0;
+        foreach (var r in Db.Roots())
+        {
+            var res = Scan(r, overrides, moved, reparse);
+            added += res.Added;
+            updated += res.Updated;
+            removed += res.Removed;
+        }
         if (reparse) Db.KvSet("parse_v", ParseVersion);
         Db.ShareMatches();
-        return n;
+        return new Db.ScanResult(added, updated, removed);
     }
 
     const string ParseVersion = "4";   // 3: season folders and numbered folders make shows (issue #1); 4: "Show Specials" joins Show (issue #16)
@@ -30,10 +40,10 @@ public static partial class Scanner
     static string? Forced(Dictionary<string, string> overrides, string file) =>
         overrides.TryGetValue(file, out var k) ? k : overrides.TryGetValue(Path.GetDirectoryName(file) ?? "", out k) ? k : null;
 
-    static int Scan(string root, Dictionary<string, string> overrides, Dictionary<string, (string Title, int? Year, int Season)> moved, bool reparse = false)
+    static Db.ScanResult Scan(string root, Dictionary<string, string> overrides, Dictionary<string, (string Title, int? Year, int Season)> moved, bool reparse = false)
     {
         // Offline NAS or unplugged drive: keep its rows instead of wiping them.
-        if (!Directory.Exists(root)) return 0;
+        if (!Directory.Exists(root)) return default;
 
         var found = new List<Found>();
         foreach (var f in Directory.EnumerateFiles(root, "*", Opts))
@@ -58,7 +68,7 @@ public static partial class Scanner
         ForcedShows(found, root, overrides);
         SpecialsOfShows(found, moved);
         MovedEpisodes(found, moved);
-        return Db.SyncRoot(root, found, reparse);
+        return Db.SyncRootDetailed(root, found, reparse);
     }
 
     /// <summary>Files the user moved into another show: that show's title and season, episodes kept or numbered in name order.</summary>
