@@ -44,6 +44,7 @@ public sealed class FloatingToast : Window
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
     [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out Rect32 rect);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int maxCount);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
@@ -62,6 +63,8 @@ public sealed class FloatingToast : Window
     Window? _anchor;
     double _topOffset = MarginFromEdge;
     ToastKind _kind = ToastKind.Action;
+    string _rawMessage = "";
+    bool _appOnly;
     int _animToken;
     bool _isHiding;
 
@@ -158,6 +161,7 @@ public sealed class FloatingToast : Window
             if (_current != this) return;
             // After an HDR/SDR toggle or DPI/monitor change while idle, recreate the layered surface on next show.
             if (!IsVisible) { CloseCurrent(); return; }
+            if (_appOnly && !IsAppForeground(_anchor)) { HideImmediately(); return; }
             ApplyVisualTheme();
             PositionToast();
             PromoteTopmost();
@@ -218,16 +222,45 @@ public sealed class FloatingToast : Window
     static Color TryColor(Application app, string key, Color fallback) =>
         app.TryFindResource(key) is Color c ? c : fallback;
 
-    public static void ShowMessage(string message, int ms = 3000, Window? anchor = null, ToastKind? kind = null, double topOffset = MarginFromEdge)
+    static bool IsAppForeground(Window? anchor)
     {
-        if (Application.Current == null || string.IsNullOrWhiteSpace(message)) return;
-        _current ??= new FloatingToast();
-        _current.ShowInternal(message, ms, anchor, kind, topOffset);
+        if (anchor != null && (!anchor.IsVisible || anchor.WindowState == WindowState.Minimized)) return false;
+        var fg = GetForegroundWindow();
+        if (fg == IntPtr.Zero) return anchor == null || anchor.IsActive;
+        GetWindowThreadProcessId(fg, out var pid);
+        return pid == (uint)Environment.ProcessId;
     }
 
-    void ShowInternal(string message, int ms, Window? anchor, ToastKind? kind, double topOffset)
+    public static void HideAppOnly()
+    {
+        if (_current is not { _appOnly: true, IsVisible: true } t) return;
+        if (IsAppForeground(t._anchor)) return;
+        t.HideImmediately();
+    }
+
+    public static void DismissMatching(string message)
+    {
+        if (_current is not { IsVisible: true } t) return;
+        if (string.Equals(t._rawMessage, message, StringComparison.Ordinal)) t.HideImmediately();
+    }
+
+    public static void ShowMessage(string message, int ms = 3000, Window? anchor = null, ToastKind? kind = null, double topOffset = MarginFromEdge, bool appOnly = false)
+    {
+        if (Application.Current == null || string.IsNullOrWhiteSpace(message)) return;
+        if (appOnly && !IsAppForeground(anchor))
+        {
+            if (_current is { _appOnly: true, IsVisible: true } existing) existing.HideImmediately();
+            return;
+        }
+        _current ??= new FloatingToast();
+        _current.ShowInternal(message, ms, anchor, kind, topOffset, appOnly);
+    }
+
+    void ShowInternal(string message, int ms, Window? anchor, ToastKind? kind, double topOffset, bool appOnly)
     {
         _anchor = anchor;
+        _rawMessage = message;
+        _appOnly = appOnly;
         _topOffset = Math.Max(MarginFromEdge, topOffset);
         var resolvedKind = kind ?? InferKind(message);
         var display = FormatMessage(message, resolvedKind);
@@ -302,6 +335,17 @@ public sealed class FloatingToast : Window
         return message;
     }
 
+    void HideImmediately()
+    {
+        _timer.Stop();
+        _animToken++;
+        _isHiding = false;
+        _icon.BeginAnimation(OpacityProperty, null);
+        _card.BeginAnimation(OpacityProperty, null);
+        _card.Opacity = 0;
+        Hide();
+    }
+
     void BeginHide()
     {
         if (!IsVisible || _isHiding) return;
@@ -364,6 +408,11 @@ public sealed class FloatingToast : Window
 
     IntPtr ResolveTargetHwnd()
     {
+        if (_appOnly && _anchor is { Visibility: Visibility.Visible } appWin && appWin.WindowState != WindowState.Minimized)
+        {
+            var ah = new WindowInteropHelper(appWin).Handle;
+            if (ah != IntPtr.Zero) return ah;
+        }
         var fg = GetForegroundWindow();
         if (fg != IntPtr.Zero)
         {

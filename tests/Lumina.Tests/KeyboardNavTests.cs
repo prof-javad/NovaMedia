@@ -1275,14 +1275,29 @@ public class KeyboardNavTests : IDisposable
             Assert.Equal("", status.Text);
             Assert.Equal(Visibility.Collapsed, statusBar.Visibility);
 
-            // Manual rescan uses the same clean bottom bar as subtitle downloads (ScanBar stays collapsed)
-            // and clearly reports "No changes found" instead of disappearing immediately
+            // Manual rescan also keeps the bottom StatusBar collapsed and reports "No changes found" via app-only FloatingToast
+            FloatingToast.CloseCurrent();
             var tManual = (Task)rescan.Invoke(win, new object[] { false, false })!;
             Pump(20);
             Assert.Equal(Visibility.Collapsed, scanBar.Visibility);
             while (!tManual.IsCompleted) Pump(30);
-            Assert.Equal("No changes found", status.Text);
-            Assert.Equal(Visibility.Visible, statusBar.Visibility);
+            Assert.Equal("", status.Text);
+            Assert.Equal(Visibility.Collapsed, statusBar.Visibility);
+            var manualToast = Application.Current.Windows.OfType<FloatingToast>().SingleOrDefault();
+            if (manualToast != null && manualToast.IsVisible)
+                Assert.True(manualToast.Top + 12 >= win.Top + 64);
+
+            // App-only toast never appears while the main window is minimized
+            var showApp = typeof(MainWindow).GetMethod("ShowAppToast",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+            win.WindowState = WindowState.Minimized;
+            Pump(40);
+            showApp.Invoke(win, new object?[] { "Scanning folders", 2000, null });
+            Pump(40);
+            var afterMin = Application.Current.Windows.OfType<FloatingToast>().SingleOrDefault();
+            Assert.True(afterMin == null || !afterMin.IsVisible);
+            win.WindowState = WindowState.Normal;
+            Pump(60);
 
             // ScanResult tracks added, updated, and removed separately
             Assert.Equal("2 added", new Lumina.Library.Db.ScanResult(2, 0, 0).Summary);

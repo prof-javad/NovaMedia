@@ -507,7 +507,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         {
             var mi = new MenuItem { Header = c.Name };
             System.Windows.Automation.AutomationProperties.SetName(mi, c.Name);
-            mi.Click += (_, _) => { Db.AddToCollection(c.Id, Collections.Ref(en)); RefreshHome(); Status.Text = $"Added {en.Title} to {c.Name}."; };
+            mi.Click += (_, _) => { Db.AddToCollection(c.Id, Collections.Ref(en)); RefreshHome(); ShowGlobalToast($"Added {en.Title} to {c.Name}.", 3500); };
             add.Items.Add(mi);
         }
         if (add.Items.Count > 0) add.Items.Add(new Separator());
@@ -520,7 +520,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             var id = Db.CreateCollection(name);
             Db.AddToCollection(id, Collections.Ref(en));
             RefreshHome();
-            Status.Text = $"Added {en.Title} to {name.Trim()}.";
+            ShowGlobalToast($"Added {en.Title} to {name.Trim()}.", 3500);
         };
         add.Items.Add(fresh);
         menu.Items.Add(add);
@@ -596,19 +596,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         try
         {
             Db.SetShowOverride(paths, title, year, season);
-            Status.Text = status;
+            ShowGlobalToast(status, 3500);
             await Rescan();
         }
         catch (Microsoft.Data.Sqlite.SqliteException e)
         {
             Lumina.Diagnostics.Log.Error("Move into show failed", e);
-            Status.Text = "Could not move that: " + e.Message;
+            ShowGlobalToast("Could not move that: " + e.Message, 4500, FloatingToast.ToastKind.Error);
         }
     }
 
     void Reveal(string path)
     {
-        if (!Explorer.CanReveal(path)) { Status.Text = "That file is not there right now. Is its drive connected?"; return; }
+        if (!Explorer.CanReveal(path)) { ShowGlobalToast("That file is not there right now. Is its drive connected?", 4500, FloatingToast.ToastKind.Error); return; }
         Explorer.Reveal(path);
     }
 
@@ -619,7 +619,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var rows = watched ? null : Db.LocalWatchRows().Where(r => list.Any(i => i.Id == r.Id)).ToList();
         Refresh();
         if (rows is { Count: > 0 } && Trakt.IsConnected)
-            _ = Task.Run(() => Trakt.RemoveHistoryAsync(rows)).ContinueWith(t => { if (t.Result.Length > 0) Dispatcher.Invoke(() => Status.Text = t.Result); }, TaskScheduler.Default);
+            _ = Task.Run(() => Trakt.RemoveHistoryAsync(rows)).ContinueWith(t => { if (t.Result.Length > 0) Dispatcher.Invoke(() => ShowGlobalToast(t.Result, 4000)); }, TaskScheduler.Default);
     }
 
     /// <summary>Right-click, "This is a TV show / a movie": remembered for those files or folders and applied by a rescan.</summary>
@@ -628,13 +628,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         try
         {
             Db.SetKind(paths.ToList(), kind);
-            Status.Text = kind == "show" ? "Filing these as TV episodes." : "Filing this as a movie.";
+            ShowGlobalToast(kind == "show" ? "Filing these as TV episodes." : "Filing this as a movie.", 3500);
             await Rescan();
         }
         catch (Microsoft.Data.Sqlite.SqliteException e)
         {
             Lumina.Diagnostics.Log.Error("Set kind failed", e);
-            Status.Text = "Could not change that: " + e.Message;
+            ShowGlobalToast("Could not change that: " + e.Message, 4500, FloatingToast.ToastKind.Error);
         }
     }
 
@@ -651,13 +651,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (choice == null) return;
             Db.AssignMatch(files.Select(i => i.Id), choice.Meta);
             Refresh();
-            Status.Text = choice.Meta == null ? "Using the file's own information." : "Getting details for " + choice.Meta.Title;
+            ShowGlobalToast(choice.Meta == null ? "Using the file's own information." : "Getting details for " + choice.Meta.Title, 3500);
             await Rescan();
         }
         catch (Exception e) when (e is InvalidOperationException or System.Windows.Markup.XamlParseException or IOException or Microsoft.Data.Sqlite.SqliteException)
         {
             Lumina.Diagnostics.Log.Error("Edit metadata failed", e);
-            Status.Text = "Could not open Edit metadata: " + e.Message;
+            ShowGlobalToast("Could not open Edit metadata: " + e.Message, 4500, FloatingToast.ToastKind.Error);
         }
     }
 
@@ -681,12 +681,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 };
             Db.SetOverride(names, saved);
             Refresh();
-            Status.Text = saved == null || saved.IsEmpty ? $"{en.Title} is back to what TMDB says." : "Saved your details for " + (saved.Title ?? en.Title) + ".";
+            ShowGlobalToast(saved == null || saved.IsEmpty ? $"{en.Title} is back to what TMDB says." : "Saved your details for " + (saved.Title ?? en.Title) + ".", 3500);
         }
         catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
         {
             Lumina.Diagnostics.Log.Error("Edit details failed", e);
-            Status.Text = "Could not save your details: " + e.Message;
+            ShowGlobalToast("Could not save your details: " + e.Message, 4500, FloatingToast.ToastKind.Error);
         }
     }
 
@@ -719,7 +719,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>A launch (this process, or another one forwarding to us) asks to open something.</summary>
     public void OpenFromLaunch(LaunchArgs a)
     {
-        if (a.Problems is { Count: > 0 }) Status.Text = a.Problems[0];
+        if (a.Problems is { Count: > 0 }) ShowGlobalToast(a.Problems[0], 4500, FloatingToast.ToastKind.Error);
         BringToFront();
         if (!a.HasMedia) return;
         _launch = a;
@@ -804,10 +804,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         SmoothScroll.Attach(this);
         // A maximized window with its own title bar hides an auto-hiding taskbar; let hovering the screen edge bring it up anyway.
         void UpdateReveal() { if (WindowState == WindowState.Maximized && !_fs.On) _taskbarReveal.Start(); else if (!_fs.On) _taskbarReveal.Stop(); }
-        StateChanged += (_, _) => { ApplyPendingStartFullscreen(); UpdateReveal(); UpdateBillboardPlayback(); };
+        StateChanged += (_, _) => { ApplyPendingStartFullscreen(); if (WindowState == WindowState.Minimized) FloatingToast.HideAppOnly(); UpdateReveal(); UpdateBillboardPlayback(); };
         Loaded += (_, _) => UpdateReveal();
         Activated += (_, _) => UpdateBillboardPlayback();
-        Deactivated += (_, _) => UpdateBillboardPlayback();
+        Deactivated += (_, _) => { UpdateBillboardPlayback(); Dispatcher.BeginInvoke(FloatingToast.HideAppOnly); };
+        IsVisibleChanged += (_, _) => { if (!IsVisible) FloatingToast.HideAppOnly(); };
         SourceInitialized += (_, _) => System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle)?.AddHook(TouchHook);
         Stage.IsVisibleChanged += (_, _) => { UpdateTitleRow(); Lumina.Windows.PlaybackPriority.Set(Stage.IsVisible); ApplyTranslucency(); UpdateBillboardPlayback(); };
         Billboard.PlayRequested += en => { var next = en.Next; Play(next.Path, next); };
@@ -2790,14 +2791,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         foreach (var p in Db.Playlists())
         {
             var id = p.Id; var name = p.Name;
-            Add("Add to " + name, () => { var n = Db.AppendToPlaylist(id, items); Status.Text = $"{Count(n, "item")} added to {name}"; });
+            Add("Add to " + name, () => { var n = Db.AppendToPlaylist(id, items); ShowGlobalToast($"{Count(n, "item")} added to {name}", 3500); });
         }
         Add("New playlist...", () =>
         {
             var name = ConfirmDialog.Prompt(this, "New playlist", en.IsShow ? $"All {Count(items.Count, "episode")} of {en.Title} will be added." : $"{en.Title} will be added.", "Create", "Playlist name");
             if (name == null) return;
             Db.SavePlaylist(name, items);
-            Status.Text = $"Created {name.Trim()}";
+            ShowGlobalToast($"Created {name.Trim()}", 3500);
         });
         menu.IsOpen = true;
     }
@@ -2924,17 +2925,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     // ================= scanning and Trakt =================
 
-    int _statusClearSeq;
-
-    void ShowStatusBriefly(string msg, int ms = 4000)
-    {
-        Status.Text = msg;
-        var seq = ++_statusClearSeq;
-        _ = Task.Delay(ms).ContinueWith(_ => Dispatcher.BeginInvoke(() =>
-        {
-            if (_statusClearSeq == seq && Status.Text == msg) Status.Text = "";
-        }), TaskScheduler.Default);
-    }
+    void ShowStatusBriefly(string msg, int ms = 4000) => ShowAppToast(msg, ms);
 
     void SetBusy(bool on)
     {
@@ -2948,14 +2939,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         SetBusy(true);
         try
         {
-            if (!quiet) Status.Text = "Scanning folders";
+            if (!quiet) ShowAppToast("Scanning folders", 15000);
             var scan = await Task.Run(Scanner.ScanAllDetailed);
             try { Db.KvSet("last_scan", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()); } catch (Microsoft.Data.Sqlite.SqliteException) { }
             // Rebuilding the rows costs a few hundred milliseconds, so only do it when the scan changed something.
             var dirty = scan.Total > 0 || alwaysRefresh;
             if (dirty)
             {
-                if (scan.Total > 0) Status.Text = scan.Summary;
+                if (scan.Total > 0) ShowAppToast(scan.Summary, 4500);
                 Refresh();
                 dirty = false;
             }
@@ -2968,7 +2959,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 var lastRefresh = Environment.TickCount64;
                 err = await Task.Run(() => Tmdb.FillAsync(msg => Dispatcher.BeginInvoke(() =>
                 {
-                    Status.Text = msg;
+                    ShowAppToast(msg, 15000);
                     dirty = true;
                     if (Environment.TickCount64 - lastRefresh >= 2000)
                     {
@@ -2979,15 +2970,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 })));
             }
             if (dirty) Refresh();
-            if (err != "") ShowStatusBriefly(err, 5000);
-            else if (scan.Total > 0) ShowStatusBriefly(scan.Summary, 4500);
-            else if (!quiet) ShowStatusBriefly("No changes found", 3500);
-            else Status.Text = "";
+            if (err != "") ShowAppToast(err, 5000, FloatingToast.ToastKind.Error);
+            else if (scan.Total > 0) ShowAppToast(scan.Summary, 4500);
+            else if (!quiet) ShowAppToast("No changes found", 3500);
             if (Trakt.IsConnected)
             {
-                if (!quiet) Status.Text = "Syncing Trakt";
+                if (!quiet) ShowGlobalToast("Syncing Trakt", 15000);
                 var traktMsg = await Trakt.SyncAsync();
-                if (!quiet) ShowStatusBriefly(traktMsg, 4000);
+                if (!quiet) ShowGlobalToast(traktMsg, 4000);
                 Refresh();
             }
         }
@@ -3003,7 +2993,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (Trakt.IsConnected) { await SyncTrakt(); return; }
         if (!Trakt.HasCredentials)
         {
-            Status.Text = "Add your Trakt client id and secret in Settings first.";
+            ShowGlobalToast("Add your Trakt client id and secret in Settings first.", 4500, FloatingToast.ToastKind.Error);
             Navigate("settings");
             return;
         }
@@ -3020,7 +3010,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         Trakt.Disconnect();
         UpdateTraktButton();
-        Status.Text = "Trakt disconnected";
+        ShowGlobalToast("Trakt disconnected", 3500);
     }
 
     async Task SyncTrakt()
@@ -3029,8 +3019,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         SetBusy(true);
         try
         {
-            Status.Text = "Syncing Trakt";
-            Status.Text = await Trakt.SyncAsync();
+            ShowGlobalToast("Syncing Trakt", 15000);
+            var msg = await Trakt.SyncAsync();
+            ShowGlobalToast(msg, 4000);
             UpdateTraktButton(); // a failed refresh disconnects
             Refresh();
         }
@@ -3310,7 +3301,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     async void OnMenuRescan(object sender, RoutedEventArgs e)
     {
         await Rescan();
-        ShowGlobalToast(Status.Text, 3500);
     }
 
     /// <summary>Look for subtitles for everything in the library, from the menu.</summary>
@@ -3478,12 +3468,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     async Task FindSubtitlesFor(IReadOnlyList<BulkItem> list, string label, bool confirm = true)
     {
-        if (_bulkSubsBusy) { Status.Text = "Already searching for subtitles."; return; }
-        if (list.Count == 0) { Status.Text = "No videos to find subtitles for."; return; }
+        if (_bulkSubsBusy) { ShowGlobalToast("Already searching for subtitles.", 3500); return; }
+        if (list.Count == 0) { ShowGlobalToast("No videos to find subtitles for.", 3500); return; }
         if (!SubtitleSource.HasActiveKey)
         {
             if (confirm) ConfirmDialog.Tell(this, $"No {SubtitleSource.ActiveName} key", SubtitleSource.MissingKeyMessage);
-            else Status.Text = $"No {SubtitleSource.ActiveName} key configured.";
+            else ShowGlobalToast($"No {SubtitleSource.ActiveName} key configured.", 4500, FloatingToast.ToastKind.Error);
             return;
         }
         if (confirm && list.Count > 3 && !ConfirmDialog.Ask(this, $"Find subtitles for {list.Count} videos?", $"{label}. Nova Media asks {SubtitleSource.ActiveName} one video at a time, skips any that already have subtitles, and stops if the limit is reached.", "Search"))
@@ -3502,9 +3492,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                         SubtitleSource.SaveBesideVideo(p, cached, Config.SubtitleLanguages.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault());
                     return true;
                 },
-                (n, total, title) => Dispatcher.Invoke(() => Status.Text = $"Subtitles {n}/{total}: {title}"),   // Invoke, not BeginInvoke: a late progress line must not overwrite the summary
+                (n, total, title) => Dispatcher.Invoke(() => ShowGlobalToast($"Subtitles {n}/{total}: {title}", 15000)),
                 pause: TimeSpan.FromMilliseconds(300)));
-            Status.Text = "Subtitles: " + result.Summary;
             ShowGlobalToast("Subtitles: " + result.Summary, 4500);
             if (result.Stopped != null || list.Count == 1) ConfirmDialog.Tell(this, "Subtitles", result.Summary);
         }
@@ -3521,7 +3510,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnFolderSubs(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is not FolderRow row) return;
-        if (LockStore.HasPin && !_unlocked && LockStore.IsFolderLocked(row.Path)) { Status.Text = "Unlock this folder first."; return; }
+        if (LockStore.HasPin && !_unlocked && LockStore.IsFolderLocked(row.Path)) { ShowGlobalToast("Unlock this folder first.", 3500, FloatingToast.ToastKind.Error); return; }
         var prefix = Db.Prefix(row.Path);
         var items = Db.List().Where(i => i.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList();
         _ = FindSubtitlesFor(items, $"Everything in {row.Path}");
@@ -3632,7 +3621,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             _recordingPath = null;
             PushRecordState(m, false);
             m.ShowText($"Recording saved: {Path.GetFileName(running)} ({MediaInfo.Size(size)})", 4500);
-            Status.Text = "Recording saved to " + running;
+            ShowGlobalToast("Recording saved to " + running, 4500);
             return;
         }
         var title = item?.Title ?? m.Get("media-title") ?? "Recording";
@@ -3648,7 +3637,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         if (_recordingPath is not { } running) return;
         _recordingPath = null;
-        try { if (_mpv != null) { var size = Recorder.Stop(_mpv, running); Status.Text = $"Recording saved to {running} ({MediaInfo.Size(size)})"; } }
+        try { if (_mpv != null) { var size = Recorder.Stop(_mpv, running); ShowGlobalToast($"Recording saved to {running} ({MediaInfo.Size(size)})", 4500); } }
         catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { }
     }
 
@@ -3815,17 +3804,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         PushSleepState(_mpv);
         switch (action)
         {
-            case "stop": Stop(); Status.Text = "Sleep timer: stopped."; break;
+            case "stop": Stop(); ShowGlobalToast("Sleep timer: stopped.", 3500); break;
             case "sleep": case "shutdown":
                 try
                 {
                     PowerAction.Run(action);
                     var text = action == "sleep" ? "Sleep timer: putting the PC to sleep." : "Sleep timer: shutting down in one minute. Run shutdown /a to cancel.";
-                    _mpv?.ShowText(text, 6000); Status.Text = text;
+                    _mpv?.ShowText(text, 6000); ShowGlobalToast(text, 6000);
                 }
-                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { Lumina.Diagnostics.Log.Error("Sleep timer could not " + action, e); Status.Text = "Sleep timer: Windows would not let Nova Media " + action + "."; }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { Lumina.Diagnostics.Log.Error("Sleep timer could not " + action, e); ShowGlobalToast("Sleep timer: Windows would not let Nova Media " + action + ".", 5000, FloatingToast.ToastKind.Error); }
                 break;
-            default: _mpv?.ShowText("Sleep timer: paused", 4000); Status.Text = "Sleep timer: paused."; break;
+            default: _mpv?.ShowText("Sleep timer: paused", 4000); ShowGlobalToast("Sleep timer: paused.", 4000); break;
         }
         _tray?.Balloon("Nova Media", "The sleep timer ended.");
     }
@@ -4069,7 +4058,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         }
         catch (Exception e) when (e is ExternalPlayer.NotFoundException or System.ComponentModel.Win32Exception)
         {
-            Status.Text = e.Message;
+            ShowGlobalToast(e.Message, 4500, FloatingToast.ToastKind.Error);
             Lumina.Diagnostics.Log.Info("Play with " + player + " failed: " + e.Message);
 
             var playerName = ExternalPlayer.Get(player)?.Name ?? (player == "custom" ? "External player" : player);
@@ -4106,14 +4095,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             return;
         }
         RememberRecent(path);
-        Status.Text = $"Playing in {s.Name}";
+        ShowGlobalToast($"Playing in {s.Name}", 3500);
         s.Exited += (pos, dur) => Dispatcher.BeginInvoke(() => AfterExternal(item, s.Name, pos, dur));
     }
 
     /// <summary>The other player closed: keep the resume point it reported, or ask, since it could not say.</summary>
     void AfterExternal(MediaItem? item, string name, double? pos, double? dur)
     {
-        if (Status.Text == $"Playing in {name}") Status.Text = "";
+        FloatingToast.DismissMatching($"Playing in {name}");
         if (item == null) return;
         if (pos is { } p && dur is { } d && d > 0)
         {
@@ -4167,7 +4156,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         {
             // Not a video we know: let mpv try a single file anyway (odd extensions), otherwise say so.
             if (list.Count == 1 && File.Exists(list[0])) Play(list[0], null);
-            else Status.Text = "No videos found in what you opened";
+            else ShowGlobalToast("No videos found in what you opened", 4000, FloatingToast.ToastKind.Error);
             return;
         }
         if (items.Count == 1) Play(items[0].Path, Db.List().FirstOrDefault(x => string.Equals(x.Path, items[0].Path, StringComparison.OrdinalIgnoreCase)));
@@ -4373,7 +4362,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (r == null) return;
             Db.SaveSmartPlaylist(existing?.Id ?? 0, r.Value.Name, r.Value.Rules);
             RenderPlaylists();
-            Status.Text = existing == null ? $"Created {r.Value.Name}." : $"Saved {r.Value.Name}.";
+            ShowGlobalToast(existing == null ? $"Created {r.Value.Name}." : $"Saved {r.Value.Name}.", 3500);
         }
         catch (Exception e) when (e is ArgumentException or Microsoft.Data.Sqlite.SqliteException)
         {
@@ -4450,7 +4439,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (url == null) return;
         if (Lumina.Network.CredentialStore.ShareServer(url) != null || url.StartsWith(@"\\"))
         {
-            Status.Text = "That is a file share. Add it as a library folder, or open a file from it.";
+            ShowGlobalToast("That is a file share. Add it as a library folder, or open a file from it.", 4500, FloatingToast.ToastKind.Error);
             return;
         }
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || !StreamSchemes.Contains(u.Scheme))
@@ -4483,9 +4472,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Lumina.Network.ProbeOutcome outcome;
         for (var attempt = 0; ; attempt++)
         {
-            Status.Text = "Checking " + uri.Host;
+            var checkingMsg = "Checking " + uri.Host;
+            ShowGlobalToast(checkingMsg, 10000);
             outcome = await Lumina.Network.StreamProbe.CheckAsync(uri, login, AppSettings.Get("network.proxy"), AppSettings.Bool("network.verifyTls"));
-            Status.Text = "";
+            FloatingToast.DismissMatching(checkingMsg);
             if (outcome.CanPlay) break;
             if (outcome.Result is Lumina.Network.ProbeResult.NeedsLogin or Lumina.Network.ProbeResult.LoginRejected && attempt < 3)
             {
@@ -4789,13 +4779,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _updating = true;
         try
         {
-            Status.Text = userAsked ? "Checking for updates" : "";
+            if (userAsked) ShowAppToast("Checking for updates", 10000);
             var r = await Lumina.Updates.UpdateCheck.CheckAsync(feed, AppInfo.VersionText);
-            Status.Text = "";
+            if (userAsked) FloatingToast.DismissMatching("Checking for updates");
             if (!userAsked)
             {
                 try { Db.KvSet("update_last_check", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()); } catch (Microsoft.Data.Sqlite.SqliteException) { }
-                if (r.Status == Lumina.Updates.UpdateStatus.Available) Status.Text = $"Nova Media {r.Info!.Version} is available. Settings, Advanced.";
+                if (r.Status == Lumina.Updates.UpdateStatus.Available) ShowAppToast($"Nova Media {r.Info!.Version} is available. Settings, Advanced.", 6000);
                 return;
             }
             if (r.Status != Lumina.Updates.UpdateStatus.Available) { ConfirmDialog.Tell(this, r.Status == Lumina.Updates.UpdateStatus.UpToDate ? "Nova Media is up to date" : "Could not check for updates", r.Message); return; }
@@ -4805,18 +4795,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (!ConfirmDialog.Ask(this, $"Nova Media {info.Version} is available", $"You have {AppInfo.VersionText}. Nova Media downloads it, checks it against its checksum, then closes and installs it.{notes}", "Download and install")) return;
 
             var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "NovaMediaUpdate");
+            var lastDlMsg = "";
             try
             {
-                var progress = new Progress<double>(p => Status.Text = $"Downloading update {(int)(p * 100)}%");
+                var progress = new Progress<double>(p => { lastDlMsg = $"Downloading update {(int)(p * 100)}%"; ShowAppToast(lastDlMsg, 15000); });
                 var file = await Lumina.Updates.UpdateCheck.DownloadAsync(info, folder, progress);
-                Status.Text = "";
+                if (lastDlMsg.Length > 0) FloatingToast.DismissMatching(lastDlMsg);
                 Lumina.Diagnostics.Log.Info("Update downloaded and verified: " + System.IO.Path.GetFileName(file));
                 if (Environment.GetEnvironmentVariable("LUMINA_UPDATE_NO_LAUNCH") == "1") { ConfirmDialog.Tell(this, "Update ready", "Downloaded and verified. (Not started: test mode.)"); return; }
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file, Lumina.Updates.UpdateCheck.InstallerArguments) { UseShellExecute = true });
                 Close();                                                  // the installer replaces our files, so we must not be running
             }
-            catch (Lumina.Updates.UpdateException e) { Status.Text = ""; ConfirmDialog.Tell(this, "The update was not installed", e.Message); }
-            catch (Exception e) when (e is System.IO.IOException or System.ComponentModel.Win32Exception) { Status.Text = ""; ConfirmDialog.Tell(this, "The update was not installed", e.Message); }
+            catch (Lumina.Updates.UpdateException e) { if (lastDlMsg.Length > 0) FloatingToast.DismissMatching(lastDlMsg); ConfirmDialog.Tell(this, "The update was not installed", e.Message); }
+            catch (Exception e) when (e is System.IO.IOException or System.ComponentModel.Win32Exception) { if (lastDlMsg.Length > 0) FloatingToast.DismissMatching(lastDlMsg); ConfirmDialog.Tell(this, "The update was not installed", e.Message); }
         }
         finally { _updating = false; }
     }
@@ -4901,12 +4892,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     Lumina.Voice.VoiceService? _voice;
 
-    void ShowGlobalToast(string message, int ms = 3000, FloatingToast.ToastKind? kind = null)
+    void ShowGlobalToast(string message, int ms = 3000, FloatingToast.ToastKind? kind = null) =>
+        ShowToast(message, ms, kind, appOnly: false);
+
+    void ShowAppToast(string message, int ms = 3000, FloatingToast.ToastKind? kind = null) =>
+        ShowToast(message, ms, kind, appOnly: true);
+
+    void ShowToast(string message, int ms, FloatingToast.ToastKind? kind, bool appOnly)
     {
+        if (string.IsNullOrWhiteSpace(message)) return;
         double topOffset = Stage.Visibility == Visibility.Visible
             ? (BarTitle.Visibility == Visibility.Visible ? 44 : 20)
             : 76;
-        FloatingToast.ShowMessage(message, ms, this, kind, topOffset);
+        FloatingToast.ShowMessage(message, ms, this, kind, topOffset, appOnly);
     }
 
     readonly Lumina.Voice.MicMonitor _micMonitor = new();
@@ -4974,13 +4972,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     .Select(ToBulk)
                     .ToList();
                 await FindSubtitlesFor(all, "Everything in your library", confirm: false);
-                ShowGlobalToast(Status.Text, 4000);
                 break;
             }
             case "rescan":
-                ShowGlobalToast("Rescanning folders...", 2500);
                 await Rescan();
-                ShowGlobalToast(string.IsNullOrWhiteSpace(Status.Text) ? "Scan finished." : Status.Text, 3500);
                 break;
             case "app-fullscreen":
                 BringToFront();
