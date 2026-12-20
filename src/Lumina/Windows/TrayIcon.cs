@@ -34,11 +34,16 @@ public sealed class TrayIcon : IDisposable
     [DllImport("user32.dll")] static extern bool GetCursorPos(out POINT p);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string name);
     [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
 
     readonly HwndSource _window;
     readonly IntPtr _icon;
     readonly string _tip;
+    readonly uint _taskbarCreatedMsg;
+    System.Windows.Threading.DispatcherTimer? _retryTimer;
+    int _retriesLeft;
+    bool _shouldShow;
     bool _added;
 
     public event Action? OpenRequested;
@@ -48,6 +53,7 @@ public sealed class TrayIcon : IDisposable
     {
         _tip = tooltip.Length > 120 ? tooltip[..120] : tooltip;
         _icon = Lumina.Ui.BrandIcons.Tray();
+        _taskbarCreatedMsg = RegisterWindowMessage("TaskbarCreated");
         _window = new HwndSource(new HwndSourceParameters("NovaMediaTray") { ParentWindow = new IntPtr(-3), WindowStyle = 0 });   // HWND_MESSAGE: no visible window
         _window.AddHook(WndProc);
     }
@@ -60,14 +66,47 @@ public sealed class TrayIcon : IDisposable
 
     public void Show()
     {
+        _shouldShow = true;
         if (_added) return;
+        if (!TryAdd()) ScheduleRetry();
+    }
+
+    bool TryAdd()
+    {
         var d = Data(NifMessage | NifIcon | NifTip);
         _added = Shell_NotifyIcon(NimAdd, ref d);
-        if (_added) { d.uVersion = 4; Shell_NotifyIcon(NimSetVersion, ref d); }
+        if (_added)
+        {
+            d.uVersion = 4;
+            Shell_NotifyIcon(NimSetVersion, ref d);
+            StopRetry();
+        }
+        return _added;
+    }
+
+    void ScheduleRetry()
+    {
+        if (_retryTimer != null) return;
+        _retriesLeft = 15;
+        _retryTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _retryTimer.Tick += (_, _) =>
+        {
+            if (!_shouldShow || _added || _retriesLeft-- <= 0) { StopRetry(); return; }
+            TryAdd();
+        };
+        _retryTimer.Start();
+    }
+
+    void StopRetry()
+    {
+        _retryTimer?.Stop();
+        _retryTimer = null;
     }
 
     public void Hide()
     {
+        _shouldShow = false;
+        StopRetry();
         if (!_added) return;
         var d = Data(0);
         Shell_NotifyIcon(NimDelete, ref d);
@@ -87,6 +126,12 @@ public sealed class TrayIcon : IDisposable
 
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (_taskbarCreatedMsg != 0 && (uint)msg == _taskbarCreatedMsg && _shouldShow)
+        {
+            _added = false;
+            if (!TryAdd()) ScheduleRetry();
+            return IntPtr.Zero;
+        }
         if (msg != WmTray) return IntPtr.Zero;
         var ev = (int)(lParam.ToInt64() & 0xFFFF);
         if (ev == WmLButtonUp) { handled = true; OpenRequested?.Invoke(); }

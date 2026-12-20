@@ -43,6 +43,24 @@ public partial class App : Application
                 _instance.Listen();
             }
         }
+        var win = new MainWindow();
+        MainWindow = win;
+        if (Launch.Background && !Launch.HasMedia)
+        {
+            if (Lumina.Settings.AppSettings.Bool("general.tray"))
+            {
+                win.StartInTray();
+            }
+            else
+            {
+                win.WindowState = WindowState.Minimized;
+                win.Show();
+            }
+        }
+        else
+        {
+            win.Show();
+        }
         base.OnStartup(e);
     }
 }

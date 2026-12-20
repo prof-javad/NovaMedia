@@ -1407,6 +1407,63 @@ public class KeyboardNavTests : IDisposable
         });
     }
 
+    [Fact]
+    public void QuickSetupLibraryStepListsMultipleAddedFolders()
+    {
+        RunSta(() =>
+        {
+            var existing = Db.Roots().Single();
+            var picks = new Queue<string?>(new[]
+            {
+                @"D:\Media\Movies",
+                @"d:\media\movies",
+                @"E:\Media\TV Shows",
+            });
+            var welcome = new WelcomeWindow(null, () => picks.Count > 0 ? picks.Dequeue() : null);
+            welcome.Show();
+            Pump(150);
+
+            IEnumerable<TextBlock> AllTexts(DependencyObject root)
+            {
+                if (root is TextBlock tb) yield return tb;
+                for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+                    foreach (var child in AllTexts(System.Windows.Media.VisualTreeHelper.GetChild(root, i)))
+                        yield return child;
+            }
+
+            var initialTexts = AllTexts(welcome).Select(t => t.Text).ToList();
+            Assert.Contains(existing, initialTexts);
+            Assert.Contains("Added folder (1)", initialTexts);
+
+            var stepHost = (ContentPresenter)welcome.FindName("StepHost");
+            var addBtn = FindVisual<Button>(stepHost)!;
+            Assert.NotNull(addBtn);
+
+            addBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump(60);
+            var afterSecond = AllTexts(welcome).Select(t => t.Text).ToList();
+            Assert.Contains(existing, afterSecond);
+            Assert.Contains(@"D:\Media\Movies", afterSecond);
+            Assert.Contains("Added folders (2)", afterSecond);
+
+            addBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump(60);
+            var afterDup = AllTexts(welcome).Select(t => t.Text).ToList();
+            Assert.Contains("Added folders (2)", afterDup);
+            Assert.Contains(afterDup, t => t.Contains("already in your library", StringComparison.OrdinalIgnoreCase));
+
+            addBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Pump(60);
+            var afterThird = AllTexts(welcome).Select(t => t.Text).ToList();
+            Assert.Contains(existing, afterThird);
+            Assert.Contains(@"D:\Media\Movies", afterThird);
+            Assert.Contains(@"E:\Media\TV Shows", afterThird);
+            Assert.Contains("Added folders (3)", afterThird);
+
+            welcome.Close();
+        });
+    }
+
     static T? FindVisual<T>(DependencyObject root) where T : DependencyObject
     {
         if (root is T match) return match;

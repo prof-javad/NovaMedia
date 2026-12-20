@@ -26,7 +26,8 @@ public partial class WelcomeWindow : Window
     readonly List<Button> _tabButtons = new();
     int _step;
 
-    string _folderAdded = "";
+    readonly List<string> _foldersAdded = new();
+    string _lastFolderAdded = "";
     string _selectedPlayer;
 
     public WelcomeWindow(Window? owner, Func<string?> pickFolder)
@@ -35,6 +36,7 @@ public partial class WelcomeWindow : Window
         if (owner != null) Owner = owner;
         DialogNav.Attach(this);
         _pickFolder = pickFolder;
+        LoadExistingFolders();
         MaxHeight = Math.Max(600, SystemParameters.WorkArea.Height - 20);
         Height = Math.Clamp(SystemParameters.WorkArea.Height - 40, 600, 740);
         MinHeight = Math.Min(600, Height);
@@ -162,6 +164,24 @@ public partial class WelcomeWindow : Window
         grid.Children.Add(child);
     }
 
+    void LoadExistingFolders()
+    {
+        try
+        {
+            foreach (var root in Lumina.Library.Db.Roots())
+                AddFolderUnique(root);
+        }
+        catch { }
+    }
+
+    bool AddFolderUnique(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        if (_foldersAdded.Any(f => string.Equals(f, path, StringComparison.OrdinalIgnoreCase))) return false;
+        _foldersAdded.Add(path);
+        return true;
+    }
+
     UIElement BuildLibraryStep()
     {
         var panel = new StackPanel();
@@ -169,15 +189,13 @@ public partial class WelcomeWindow : Window
             "Point Nova Media at your videos",
             "Choose the folder or NAS share where your films and shows live. Nova Media only reads it — no file is ever moved, renamed, or uploaded."));
 
-        var note = new TextBlock
+        var btnTitle = new TextBlock
         {
+            Text = _foldersAdded.Count == 0 ? "Choose a folder..." : "Add another folder...",
             Style = S("Lumina.Text.Label"),
-            Margin = new Thickness(0, 12, 0, 0),
-            TextWrapping = TextWrapping.Wrap,
-            Text = string.IsNullOrEmpty(_folderAdded) ? "" : $"Added {_folderAdded}. Nova Media is scanning it quietly in the background.",
-            Visibility = string.IsNullOrEmpty(_folderAdded) ? Visibility.Collapsed : Visibility.Visible,
+            FontWeight = FontWeights.SemiBold,
+            FontSize = 15,
         };
-
         var btn = new Button
         {
             Style = S("Lumina.Btn.Card"),
@@ -187,27 +205,114 @@ public partial class WelcomeWindow : Window
             {
                 Children =
                 {
-                    new TextBlock { Text = "Choose a folder...", Style = S("Lumina.Text.Label"), FontWeight = FontWeights.SemiBold, FontSize = 15 },
+                    btnTitle,
                     new TextBlock { Text = "Films and shows, on this PC or a NAS share", Style = S("Lumina.Text.Caption"), Margin = new Thickness(0, 3, 0, 0) },
                 },
             },
         };
         AutomationProperties.SetName(btn, "Choose a folder");
+
+        var note = new TextBlock
+        {
+            Style = S("Lumina.Text.Caption"),
+            Margin = new Thickness(0, 10, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = B("Lumina.Brush.Accent"),
+            Text = string.IsNullOrEmpty(_lastFolderAdded) ? "" : $"Added {_lastFolderAdded}. Nova Media is scanning it quietly in the background.",
+            Visibility = string.IsNullOrEmpty(_lastFolderAdded) ? Visibility.Collapsed : Visibility.Visible,
+        };
+
+        var listCaption = new TextBlock
+        {
+            Style = S("Lumina.Text.Caption"),
+            Margin = new Thickness(0, 0, 0, 8),
+        };
+        var listRows = new StackPanel();
+        var listBox = PanelBox(new StackPanel { Children = { listCaption, listRows } }, new Thickness(0, 12, 0, 0));
+
+        void RefreshFolderList()
+        {
+            btnTitle.Text = _foldersAdded.Count == 0 ? "Choose a folder..." : "Add another folder...";
+            listRows.Children.Clear();
+            if (_foldersAdded.Count == 0)
+            {
+                listBox.Visibility = Visibility.Collapsed;
+                return;
+            }
+            listBox.Visibility = Visibility.Visible;
+            listCaption.Text = _foldersAdded.Count == 1 ? "Added folder (1)" : $"Added folders ({_foldersAdded.Count})";
+            for (int i = 0; i < _foldersAdded.Count; i++)
+            {
+                var folder = _foldersAdded[i];
+                if (i > 0)
+                {
+                    listRows.Children.Add(new Border
+                    {
+                        Height = 1,
+                        Margin = new Thickness(0, 8, 0, 8),
+                        Background = B("Lumina.Brush.Border"),
+                    });
+                }
+
+                var row = new Grid();
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                var iconBadge = new Border
+                {
+                    Width = 32,
+                    Height = 32,
+                    CornerRadius = new CornerRadius(8),
+                    Margin = new Thickness(0, 0, 12, 0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Background = B("Lumina.Brush.AccentDim"),
+                    Child = new Wpf.Ui.Controls.SymbolIcon
+                    {
+                        Symbol = Wpf.Ui.Controls.SymbolRegular.FolderOpen24,
+                        FontSize = 16,
+                        Foreground = B("Lumina.Brush.Accent"),
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    },
+                };
+                row.Children.Add(iconBadge);
+
+                var pathText = new TextBlock
+                {
+                    Text = folder,
+                    ToolTip = folder,
+                    Style = S("Lumina.Text.Label"),
+                    FontSize = 13,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                };
+                Grid.SetColumn(pathText, 1);
+                row.Children.Add(pathText);
+
+                listRows.Children.Add(row);
+            }
+        }
+
         btn.Click += (_, _) =>
         {
             var path = _pickFolder();
             if (path == null) return;
-            _folderAdded = path;
-            note.Text = $"Added {path}. Nova Media is scanning it quietly in the background.";
+            var added = AddFolderUnique(path);
+            _lastFolderAdded = path;
+            note.Text = added
+                ? $"Added {path}. Nova Media is scanning it quietly in the background."
+                : $"{path} is already in your library.";
             note.Visibility = Visibility.Visible;
-            ((TextBlock)((StackPanel)btn.Content).Children[0]).Text = "Add another folder...";
+            RefreshFolderList();
         };
 
+        RefreshFolderList();
         panel.Children.Add(btn);
         panel.Children.Add(note);
+        panel.Children.Add(listBox);
         panel.Children.Add(new TextBlock
         {
-            Text = "You can add more folders later from the menu, then Folders.",
+            Text = "You can add or remove folders later from the menu, then Folders.",
             Style = S("Lumina.Text.Caption"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 12, 0, 0),

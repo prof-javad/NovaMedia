@@ -726,13 +726,49 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         OpenPaths(a.Paths);
     }
 
+    bool _backgroundInitDone;
+    bool _pendingStartFullscreen;
+
+    /// <summary>
+    /// Starts quietly in the system tray without ever showing the main window at sign-in.
+    /// Avoids calling Hide() inside Loaded, which in WPF lets ShowHelper() re-show an unpainted white HWND.
+    /// </summary>
+    public void StartInTray()
+    {
+        _backgroundInitDone = true;
+        RefreshStartWithWindows();
+        EnsureTray();
+        ApplyVoiceSettings();
+        MaybeCheckOnStart();
+        if (AppSettings.Bool("general.scanOnStart")) _ = Rescan(quiet: true);
+    }
+
+    void RefreshStartWithWindows()
+    {
+        if (!AppSettings.Bool("general.startWithWindows")) return;
+        try { StartWithWindows.Set(true); }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        { Lumina.Diagnostics.Log.Error("Could not refresh the start-with-Windows entry", e); }
+    }
+
+    void ApplyPendingStartFullscreen()
+    {
+        if (!_pendingStartFullscreen || !IsVisible || WindowState == WindowState.Minimized) return;
+        _pendingStartFullscreen = false;
+        _fs.Enter(keepChrome: true);
+    }
+
     void BringToFront()
     {
         if (!IsVisible) Show();                         // hidden in the tray
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        ApplyPendingStartFullscreen();
         Activate();
-        Topmost = true;                                 // the usual way to win foreground rights from a background launch
-        Topmost = AppSettings.Bool("interface.keepOnTop");
+        if (!_fs.On)
+        {
+            Topmost = true;                                 // the usual way to win foreground rights from a background launch
+            Topmost = AppSettings.Bool("interface.keepOnTop");
+        }
         Focus();
     }
 
@@ -747,14 +783,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Loaded += (_, _) =>
         {
             ApplyKindVisibility(); StartTaskbar();
-            if (AppSettings.Bool("general.startWithWindows")) { try { StartWithWindows.Set(true); } catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException) { Lumina.Diagnostics.Log.Error("Could not refresh the start-with-Windows entry", e); } }
-            if (App.Launch.Background && !App.Launch.HasMedia)       // signed in with the start-with-Windows entry: stay out of the way
-            {
-                if (AppSettings.Bool("general.tray")) { EnsureTray(); Hide(); }
-                else WindowState = WindowState.Minimized;
-            }
+            if (!_backgroundInitDone) RefreshStartWithWindows();
         };
-        Loaded += (_, _) => MaybeCheckOnStart();
+        Loaded += (_, _) => { if (!_backgroundInitDone) MaybeCheckOnStart(); };
         if (AppSettings.Bool("general.tour") && !App.Launch.HasMedia)
             Loaded += (_, _) => Dispatcher.BeginInvoke(() =>
             {
@@ -773,7 +804,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         SmoothScroll.Attach(this);
         // A maximized window with its own title bar hides an auto-hiding taskbar; let hovering the screen edge bring it up anyway.
         void UpdateReveal() { if (WindowState == WindowState.Maximized && !_fs.On) _taskbarReveal.Start(); else if (!_fs.On) _taskbarReveal.Stop(); }
-        StateChanged += (_, _) => { UpdateReveal(); UpdateBillboardPlayback(); };
+        StateChanged += (_, _) => { ApplyPendingStartFullscreen(); UpdateReveal(); UpdateBillboardPlayback(); };
         Loaded += (_, _) => UpdateReveal();
         Activated += (_, _) => UpdateBillboardPlayback();
         Deactivated += (_, _) => UpdateBillboardPlayback();
@@ -888,11 +919,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         };
         Loaded += (_, _) =>
         {
-            if (AppSettings.Bool("interface.startFullscreen") && !App.Launch.Background) _fs.Enter(keepChrome: true);
+            if (AppSettings.Bool("interface.startFullscreen"))
+            {
+                if (WindowState == WindowState.Minimized) _pendingStartFullscreen = true;
+                else _fs.Enter(keepChrome: true);
+            }
             if (Stage.Visibility == Visibility.Visible) return;
             FocusMode.SetKeyboard(this, true);
             NavHome.Focus();
-            ApplyVoiceSettings();
+            if (!_backgroundInitDone) ApplyVoiceSettings();
             Lumina.Themes.ThemeManager.ThemeChanged += UpdateAurora;
             UpdateAurora();
             WireNavPreview();
@@ -901,7 +936,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Refresh();
         UpdateTraktButton();
         if (App.Launch.HasMedia || App.Launch.Problems is { Count: > 0 }) Loaded += (_, _) => OpenFromLaunch(App.Launch);
-        else if (AppSettings.Bool("general.scanOnStart")) Loaded += async (_, _) => await Rescan(quiet: true);
+        else if (AppSettings.Bool("general.scanOnStart")) Loaded += async (_, _) => { if (!_backgroundInitDone) await Rescan(quiet: true); };
         // Lets screenshots and UI tests open a page without clicking, e.g. LUMINA_PAGE=settings.
         if (Environment.GetEnvironmentVariable("LUMINA_PAGE") is { Length: > 0 } startPage) Loaded += (_, _) => Navigate(startPage);
         DetailsPage.SizeChanged += (_, _) => { if (_page == Page.Details) FitHero(); };
