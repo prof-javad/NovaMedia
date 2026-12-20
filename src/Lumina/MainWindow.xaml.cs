@@ -821,7 +821,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (Environment.GetEnvironmentVariable("LUMINA_SEED_ROOT") is { Length: > 0 } seed) Db.AddRoot(seed);
         Closing += OnWindowClosing;
         Application.Current.SessionEnding += (_, _) => _quitting = true;       // Windows is signing out or shutting down: never hold that up
-        Closed += (_, _) => { FloatingToast.CloseCurrent(); Lumina.Themes.ThemeManager.ThemeChanged -= UpdateAurora; _auroraStory?.Stop(); _voice?.Dispose(); _trailerOverlay?.Dispose(); LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
+        Closed += (_, _) => { FloatingToast.CloseCurrent(); Lumina.Themes.ThemeManager.ThemeChanged -= UpdateAurora; _auroraStory?.Stop(); _micMonitor.Dispose(); _voice?.Dispose(); _trailerOverlay?.Dispose(); LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
         // mpv's window lives on its own thread and never gets keyboard focus from us, so forward keys to it.
         PreviewKeyDown += OnPlayerKey;
         PreviewKeyDown += OnBrowseKey;
@@ -1974,6 +1974,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void Navigate(string key)
     {
+        if (key != "settings") _micMonitor.Stop();
         _detailsKey = null;
         ClearSearchQuietly();
         ClearPersonReturn();
@@ -3044,9 +3045,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         if (_settings is null)
         {
-            _settings = new SettingsView();
+            _settings = new SettingsView { IsMicMonitoring = () => _micMonitor.IsRunning };
             _settings.Changed += OnSettingChanged;
             _settings.ActionRequested += OnSettingAction;
+            _settings.CategoryChanged += cat => { if (cat != "voice") _micMonitor.Stop(); };
+            _settings.Unloaded += (_, _) => _micMonitor.Stop();
+            _micMonitor.StateChanged += _ => Dispatcher.BeginInvoke(() => _settings?.Refresh("voice.micListen"));
             SettingsPage.Child = _settings;
         }
         _settings.Reload();
@@ -3109,7 +3113,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 }
                 break;
             case "interface.homeSize": case "interface.homeGenreSize": ApplyHomeSize(); break;
-            case "voice.enabled": case "voice.mode": case "voice.pttKey": case "voice.micIndex": case "voice.commands": case "voice.appCommands": ApplyVoiceSettings(); break;
+            case "voice.enabled": case "voice.mode": case "voice.pttKey": case "voice.sensitivity": case "voice.commands": case "voice.appCommands": ApplyVoiceSettings(); break;
+            case "voice.micIndex": ApplyVoiceSettings(); _micMonitor.SwitchDeviceIfRunning(SelectedMicIndex()); break;
             case "interface.librarySort": case "interface.libraryView": case "interface.gridSize": ApplyLibraryView(); if (_page == Page.Library) RenderLibrary(); break;
             case "general.jumpList": if (!AppSettings.Bool(key)) Db.KvDelete("recent_files"); RebuildJumpList(); break;
             case "general.taskbar": UpdateTaskbar(); break;
@@ -3156,6 +3161,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             case "edit-home": EditHome(); break;
             case "voice-ptt-key": PickVoicePttKey(); break;
             case "voice-mic": PickVoiceMic(); break;
+            case "voice-mic-listen": ToggleMicMonitor(); break;
             case "voice-commands": EditVoiceCommands(initialTab: 0); break;
             case "voice-app-commands": EditVoiceCommands(initialTab: 1); break;
             case "unhide":
@@ -4903,6 +4909,18 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         FloatingToast.ShowMessage(message, ms, this, kind, topOffset);
     }
 
+    readonly Lumina.Voice.MicMonitor _micMonitor = new();
+
+    static int SelectedMicIndex() => int.TryParse(AppSettings.Get("voice.micIndex"), out int idx) ? idx : 0;
+
+    void ToggleMicMonitor()
+    {
+        bool active = _micMonitor.Toggle(SelectedMicIndex(), out var err);
+        _settings?.Refresh("voice.micListen");
+        if (err != null) { _settings?.Say(err); ShowGlobalToast(err, 3500, FloatingToast.ToastKind.Error); }
+        else _settings?.Say(active ? "Listening to microphone. Click Stop listening to turn it off." : "Microphone preview stopped.");
+    }
+
     internal void ApplyVoiceSettings()
     {
         var enabled = AppSettings.Bool("voice.enabled");
@@ -4910,7 +4928,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var mode = AppSettings.Get("voice.mode") == "open" ? "open" : "ptt";
         var pttKey = AppSettings.Get("voice.pttKey");
         if (string.IsNullOrWhiteSpace(pttKey)) pttKey = "v";
-        var mic = int.TryParse(AppSettings.Get("voice.micIndex"), out int idx) ? idx : 0;
+        var mic = SelectedMicIndex();
+        var sensitivity = (int)Math.Clamp(AppSettings.Num("voice.sensitivity"), 0, 100);
         var appCmds = Lumina.Voice.VoiceCommands.ParseApp(AppSettings.Get("voice.appCommands"));
         var playerCmds = Lumina.Voice.VoiceCommands.Parse(AppSettings.Get("voice.commands"));
         var cmds = appCmds.Concat(playerCmds).ToList();
@@ -4919,7 +4938,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             OnVoiceCommand,
             listening => Dispatcher.BeginInvoke(() => { if (listening) ShowGlobalToast("Listening...", 1500, FloatingToast.ToastKind.Listening); }),
             err => Dispatcher.BeginInvoke(() => ShowGlobalToast(err, 4000, FloatingToast.ToastKind.Error)));
-        _voice.ApplyConfig(new Lumina.Voice.VoiceService.Config(enabled, mode, pttKey, mic, cmds));
+        _voice.ApplyConfig(new Lumina.Voice.VoiceService.Config(enabled, mode, pttKey, mic, cmds, sensitivity));
     }
 
     void OnVoiceCommand(Lumina.Voice.VoiceCommand cmd)

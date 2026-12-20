@@ -268,7 +268,13 @@ public static class VoiceCommands
     public static VoiceCommand? Match(string? recognizedText, IReadOnlyList<VoiceCommand> commands)
     {
         var norm = Normalize(recognizedText);
-        if (norm.Length == 0 || norm == "unk") return null;
+        if (norm.Length == 0) return null;
+        if (norm.Contains("unk", StringComparison.Ordinal))
+        {
+            var cleaned = string.Join(' ', norm.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(t => t != "unk"));
+            norm = cleaned;
+            if (norm.Length == 0) return null;
+        }
         foreach (var c in commands)
         {
             if (!c.Enabled) continue;

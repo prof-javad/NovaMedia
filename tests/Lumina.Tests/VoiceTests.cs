@@ -59,9 +59,23 @@ public class VoiceTests
         Assert.DoesNotContain("disabled", grammar);
 
         Assert.Equal("Pause", VoiceCommands.Match("  pause! ", cmds)?.Phrase);
+        Assert.Equal("Pause", VoiceCommands.Match("[unk] pause", cmds)?.Phrase);
+        Assert.Equal("Pause", VoiceCommands.Match("pause [unk]", cmds)?.Phrase);
         Assert.Null(VoiceCommands.Match("[unk]", cmds));
+        Assert.Null(VoiceCommands.Match("[unk] [unk]", cmds));
         Assert.Null(VoiceCommands.Match("disabled", cmds));
         Assert.Equal("pause", VoiceCommands.ExtractVoskText("""{"text":"pause"}"""));
+    }
+
+    [Theory]
+    [InlineData(0, 700)]
+    [InlineData(50, 220)]
+    [InlineData(100, 40)]
+    [InlineData(-10, 700)]
+    [InlineData(120, 40)]
+    public void SensitivityToThresholdMapsRangePredictably(int sensitivity, int expectedThreshold)
+    {
+        Assert.Equal(expectedThreshold, VoiceService.SensitivityToThreshold(sensitivity));
     }
 
     [Theory]

@@ -17,6 +17,8 @@ public sealed class SettingsView : UserControl
 {
     public event Action<string>? Changed;          // setting key
     public event Action<string>? ActionRequested;  // SettingDef.Action of a button row
+    public event Action<string>? CategoryChanged;  // active category id (or "" when searching)
+    public Func<bool>? IsMicMonitoring { get; set; }
 
     readonly StackPanel _rows = new() { Margin = new Thickness(0, 0, 0, 56) };
     readonly System.Windows.Controls.TextBox _search;
@@ -35,7 +37,7 @@ public sealed class SettingsView : UserControl
         var left = new DockPanel { Margin = new Thickness(0, 0, 20, 0) };
         _search = new System.Windows.Controls.TextBox { Style = Res<Style>("Lumina.Search"), Tag = "Search settings", Margin = new Thickness(0, 0, 0, 14) };
         System.Windows.Automation.AutomationProperties.SetName(_search, "Search settings");
-        _search.TextChanged += (_, _) => Rebuild();
+        _search.TextChanged += (_, _) => { CategoryChanged?.Invoke(_search.Text.Trim().Length == 0 ? _category : ""); Rebuild(); };
         // same field as the top-bar search: Lumina.Search leaves a slot on the left for the magnifier
         var glass = new Wpf.Ui.Controls.SymbolIcon
         {
@@ -63,7 +65,7 @@ public sealed class SettingsView : UserControl
                 IsChecked = c.Id == _category,
             };
             var id = c.Id;
-            rb.Click += (_, _) => { _category = id; _search.Text = ""; Rebuild(); };
+            rb.Click += (_, _) => { _category = id; _search.Text = ""; CategoryChanged?.Invoke(id); Rebuild(); };
             _nav[id] = rb;
             navStack.Children.Add(rb);
         }
@@ -275,6 +277,18 @@ public sealed class SettingsView : UserControl
                 System.Windows.Automation.AutomationProperties.SetName(btn, d.Label);
                 btn.Click += (_, _) => ActionRequested?.Invoke(d.Action!);
 
+                if (d.Key == "voice.micListen")
+                {
+                    void SyncListen()
+                    {
+                        bool active = IsMicMonitoring?.Invoke() == true;
+                        btn.Content = active ? "Stop listening" : "Listen";
+                        btn.Style = Res<Style>(active ? "Lumina.Btn.Primary" : "Lumina.Btn.Secondary");
+                    }
+                    SyncListen();
+                    _updaters[d.Key] = _ => SyncListen();
+                    return btn;
+                }
                 if (d.Key is "voice.pttKey" or "voice.commands" or "voice.appCommands")
                 {
                     var chipText = new TextBlock { Style = Res<Style>("Lumina.Text.Caption"), VerticalAlignment = VerticalAlignment.Center };
@@ -342,7 +356,7 @@ public sealed class SettingsView : UserControl
 
     static readonly Dictionary<string, string> Verbs = new()
     {
-        ["clear-history"] = "Clear", ["show-shortcuts"] = "Show", ["open-folders"] = "Open", ["rescan"] = "Scan", ["reset-picture"] = "Reset", ["open-logs"] = "Open", ["report-problem"] = "Report", ["edit-keys"] = "Customise", ["check-updates"] = "Check", ["show-about"] = "Show", ["show-logins"] = "Manage", ["unhide"] = "Show", ["unhide-boxsets"] = "Show", ["show-profiles"] = "Manage", ["edit-controller"] = "Customise", ["edit-home"] = "Customise", ["set-pin"] = "Set or change", ["remove-pin"] = "Remove", ["lock-now"] = "Lock", ["assoc-add"] = "Add", ["assoc-default"] = "Open", ["assoc-remove"] = "Remove", ["voice-ptt-key"] = "Change key", ["voice-mic"] = "Choose", ["voice-commands"] = "Manage", ["voice-app-commands"] = "Manage",
+        ["clear-history"] = "Clear", ["show-shortcuts"] = "Show", ["open-folders"] = "Open", ["rescan"] = "Scan", ["reset-picture"] = "Reset", ["open-logs"] = "Open", ["report-problem"] = "Report", ["edit-keys"] = "Customise", ["check-updates"] = "Check", ["show-about"] = "Show", ["show-logins"] = "Manage", ["unhide"] = "Show", ["unhide-boxsets"] = "Show", ["show-profiles"] = "Manage", ["edit-controller"] = "Customise", ["edit-home"] = "Customise", ["set-pin"] = "Set or change", ["remove-pin"] = "Remove", ["lock-now"] = "Lock", ["assoc-add"] = "Add", ["assoc-default"] = "Open", ["assoc-remove"] = "Remove", ["voice-ptt-key"] = "Change key", ["voice-mic"] = "Choose", ["voice-mic-listen"] = "Listen", ["voice-commands"] = "Manage", ["voice-app-commands"] = "Manage",
     };
 
     static string Normalize(SettingDef d, string v) => AppSettings.Normalize(d, v);

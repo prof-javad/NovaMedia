@@ -27,6 +27,7 @@ public partial class WelcomeWindow : Window
     int _step;
 
     readonly List<string> _foldersAdded = new();
+    readonly MicMonitor _micMonitor = new();
     string _lastFolderAdded = "";
     string _selectedPlayer;
 
@@ -50,7 +51,7 @@ public partial class WelcomeWindow : Window
         ShowStep(0);
         Loaded += (_, _) => { PositionWindow(); FocusStepStart(); };
         SizeChanged += (_, _) => PositionWindow();
-        Closed += (_, _) => { if (Owner is MainWindow mw) mw.ApplyVoiceSettings(); };
+        Closed += (_, _) => { _micMonitor.Dispose(); if (Owner is MainWindow mw) mw.ApplyVoiceSettings(); };
     }
 
     void PositionWindow()
@@ -106,6 +107,7 @@ public partial class WelcomeWindow : Window
 
     void ShowStep(int step)
     {
+        if (step != 2) _micMonitor.Stop();
         _step = Math.Clamp(step, 0, _tabButtons.Count - 1);
         UpdateTabStyles();
         StepScroller.ScrollToTop();
@@ -554,10 +556,105 @@ public partial class WelcomeWindow : Window
             micBox.SelectionChanged += (_, _) =>
             {
                 if (micBox.SelectedIndex >= 0 && micBox.SelectedIndex < mics.Count)
-                    AppSettings.Set("voice.micIndex", mics[micBox.SelectedIndex].Index.ToString());
+                {
+                    var selectedMic = mics[micBox.SelectedIndex].Index;
+                    AppSettings.Set("voice.micIndex", selectedMic.ToString());
+                    _micMonitor.SwitchDeviceIfRunning(selectedMic);
+                }
             };
         }
         micLine.Children.Add(micBox);
+
+        var sensHeader = new Grid { Margin = new Thickness(0, 12, 0, 4) };
+        sensHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        sensHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var sensCaption = FieldCaption("Microphone sensitivity");
+        sensCaption.Margin = new Thickness(0);
+        var sensValue = new TextBlock { Style = S("Lumina.Text.Caption"), VerticalAlignment = VerticalAlignment.Center };
+        sensHeader.Children.Add(sensCaption);
+        Grid.SetColumn(sensValue, 1);
+        sensHeader.Children.Add(sensValue);
+
+        var sensSlider = new Slider
+        {
+            Style = S("Lumina.Slider"),
+            Minimum = 0,
+            Maximum = 100,
+            SmallChange = 5,
+            LargeChange = 10,
+            TickFrequency = 5,
+            IsSnapToTickEnabled = true,
+            Value = Math.Clamp(AppSettings.Num("voice.sensitivity"), 0, 100),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        AutomationProperties.SetName(sensSlider, "Microphone sensitivity");
+        void PaintSensFill()
+        {
+            if (sensSlider.Template?.FindName("Fill", sensSlider) is not Border fill) return;
+            var frac = (sensSlider.Value - sensSlider.Minimum) / (sensSlider.Maximum - sensSlider.Minimum);
+            fill.Width = Math.Max(0, frac * (sensSlider.ActualWidth - 16) + 8);
+        }
+        void UpdateSensText() => sensValue.Text = $"{(int)Math.Round(sensSlider.Value)}%";
+        UpdateSensText();
+        sensSlider.Loaded += (_, _) => PaintSensFill();
+        sensSlider.SizeChanged += (_, _) => PaintSensFill();
+        sensSlider.ValueChanged += (_, _) =>
+        {
+            UpdateSensText();
+            PaintSensFill();
+            AppSettings.Set("voice.sensitivity", ((int)Math.Round(sensSlider.Value)).ToString());
+        };
+
+        var listenBtn = new Button
+        {
+            Content = _micMonitor.IsRunning ? "Stop listening" : "Listen",
+            Style = S(_micMonitor.IsRunning ? "Lumina.Btn.Primary" : "Lumina.Btn.Secondary"),
+            MinHeight = 34,
+            Padding = new Thickness(14, 0, 14, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 10, 0, 0),
+            IsEnabled = mics.Count > 0,
+        };
+        AutomationProperties.SetName(listenBtn, "Listen to microphone");
+        var listenStatus = new TextBlock
+        {
+            Style = S("Lumina.Text.Caption"),
+            Margin = new Thickness(0, 6, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed,
+        };
+        void SyncListenBtn()
+        {
+            bool active = _micMonitor.IsRunning;
+            listenBtn.Content = active ? "Stop listening" : "Listen";
+            listenBtn.Style = S(active ? "Lumina.Btn.Primary" : "Lumina.Btn.Secondary");
+        }
+        listenBtn.Click += (_, _) =>
+        {
+            int micIdx = int.TryParse(AppSettings.Get("voice.micIndex"), out int mi2) ? mi2 : 0;
+            bool active = _micMonitor.Toggle(micIdx, out var err);
+            SyncListenBtn();
+            if (err != null)
+            {
+                listenStatus.Text = err;
+                listenStatus.Visibility = Visibility.Visible;
+            }
+            else if (active)
+            {
+                listenStatus.Text = "Listening to microphone. Click Stop listening to turn it off.";
+                listenStatus.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                listenStatus.Text = "";
+                listenStatus.Visibility = Visibility.Collapsed;
+            }
+        };
+
+        micLine.Children.Add(sensHeader);
+        micLine.Children.Add(sensSlider);
+        micLine.Children.Add(listenBtn);
+        micLine.Children.Add(listenStatus);
         details.Children.Add(micLine);
         details.Children.Add(new TextBlock
         {

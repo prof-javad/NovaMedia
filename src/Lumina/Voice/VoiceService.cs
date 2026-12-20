@@ -11,7 +11,9 @@ namespace Lumina.Voice;
 /// </summary>
 public sealed class VoiceService : IDisposable
 {
-    public sealed record Config(bool Enabled, string Mode, string PttKey, int MicDevice, IReadOnlyList<VoiceCommand> Commands);
+    public sealed record Config(bool Enabled, string Mode, string PttKey, int MicDevice, IReadOnlyList<VoiceCommand> Commands, int Sensitivity = 50);
+
+    const int PreRollChunks = 4; // ~320ms at 80ms/chunk so word starts are not clipped in Open mode.
 
     readonly string _modelDir;
     readonly Action<VoiceCommand> _onCommand;
@@ -19,6 +21,7 @@ public sealed class VoiceService : IDisposable
     readonly Action<string>? _onError;
     readonly object _gate = new();
     readonly object _recGate = new();
+    readonly Queue<byte[]> _preRoll = new();
 
     Config _cfg = new(false, "ptt", "v", 0, VoiceCommands.Defaults);
     Model? _model;
@@ -63,7 +66,7 @@ public sealed class VoiceService : IDisposable
                 StopLocked();
                 StartLocked(cfg);
             }
-            else
+            else if (prev.Commands != cfg.Commands)
             {
                 RebuildRecognizerLocked(cfg.Commands);
             }
@@ -138,6 +141,8 @@ public sealed class VoiceService : IDisposable
             _waveIn = null;
         }
 
+        _hadSpeech = false;
+        _preRoll.Clear();
         _cts?.Cancel();
         _queue?.CompleteAdding();
         try { _worker?.Wait(800); } catch { }
@@ -188,10 +193,19 @@ public sealed class VoiceService : IDisposable
             return;
         }
 
-        // Open mode: fast RMS energy gate so silence never wakes Vosk.
+        // Open mode: manual sensitivity energy gate with a pre-roll buffer so word starts are preserved.
         long now = Environment.TickCount64;
-        if (HasVoiceEnergy(e.Buffer, e.BytesRecorded))
+        int threshold = SensitivityToThreshold(_cfg.Sensitivity);
+        if (HasVoiceEnergy(e.Buffer, e.BytesRecorded, threshold))
         {
+            if (!_hadSpeech)
+            {
+                while (_preRoll.Count > 0)
+                {
+                    var pre = _preRoll.Dequeue();
+                    q.TryAdd(new AudioChunk(pre, pre.Length, Flush: false));
+                }
+            }
             _lastSpeechTicks = now;
             _hadSpeech = true;
             var copy = new byte[e.BytesRecorded];
@@ -207,11 +221,27 @@ public sealed class VoiceService : IDisposable
         else if (_hadSpeech)
         {
             _hadSpeech = false;
+            _preRoll.Clear();
             q.TryAdd(new AudioChunk(Array.Empty<byte>(), 0, Flush: true));
+        }
+        else
+        {
+            var copy = new byte[e.BytesRecorded];
+            Buffer.BlockCopy(e.Buffer, 0, copy, 0, e.BytesRecorded);
+            if (_preRoll.Count >= PreRollChunks) _preRoll.Dequeue();
+            _preRoll.Enqueue(copy);
         }
     }
 
-    static bool HasVoiceEnergy(byte[] buf, int bytes)
+    /// <summary>Maps manual sensitivity (0..100, default 50) to an absolute-sample energy threshold (700..220..40).</summary>
+    public static int SensitivityToThreshold(int sensitivity)
+    {
+        int s = Math.Clamp(sensitivity, 0, 100);
+        if (s <= 50) return (int)Math.Round(700 - (s / 50.0) * (700 - 220));
+        return (int)Math.Round(220 - ((s - 50) / 50.0) * (220 - 40));
+    }
+
+    static bool HasVoiceEnergy(byte[] buf, int bytes, int threshold)
     {
         int samples = bytes / 2;
         if (samples == 0) return false;
@@ -221,7 +251,7 @@ public sealed class VoiceService : IDisposable
             short s = (short)(buf[i] | (buf[i + 1] << 8));
             sumAbs += s < 0 ? -s : s;
         }
-        return (sumAbs / samples) > 220;
+        return (sumAbs / samples) > threshold;
     }
 
     void WorkerLoop(CancellationToken ct)
