@@ -1427,7 +1427,7 @@ public class KeyboardNavTests : IDisposable
     public void StartupIntroOverlayShowsWhenEnabledAndSkipsCleanly()
     {
         var oldNoIntro = Environment.GetEnvironmentVariable("LUMINA_NO_INTRO");
-        Environment.SetEnvironmentVariable("LUMINA_NO_INTRO", null);
+        Environment.SetEnvironmentVariable("LUMINA_NO_INTRO", Fixtures.HasMpv ? null : "1");
         try
         {
             RunSta(() =>
@@ -1445,6 +1445,14 @@ public class KeyboardNavTests : IDisposable
                 var win = new MainWindow { Width = 1280, Height = 720 };
                 win.Show();
                 Pump(150);
+
+                // On CI runners without libmpv-2.dll, StartIntro() catches DllNotFoundException and fades out in 180ms.
+                // Arm IntroHost directly via PrepareIntro() so overlay visibility, toast deferral, and skip are still tested without libmpv.
+                if (!Fixtures.HasMpv)
+                {
+                    Environment.SetEnvironmentVariable("LUMINA_NO_INTRO", null);
+                    typeof(MainWindow).GetMethod("PrepareIntro", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(win, null);
+                }
 
                 var introHost = (Grid)win.FindName("IntroHost");
                 Assert.Equal(Visibility.Visible, introHost.Visibility);
@@ -1479,7 +1487,7 @@ public class KeyboardNavTests : IDisposable
     public void StartupIntroSkipSwallowsMouseReleaseAndKeyRepeat()
     {
         var oldNoIntro = Environment.GetEnvironmentVariable("LUMINA_NO_INTRO");
-        Environment.SetEnvironmentVariable("LUMINA_NO_INTRO", null);
+        Environment.SetEnvironmentVariable("LUMINA_NO_INTRO", "1");
         try
         {
             RunSta(() =>
@@ -1497,6 +1505,11 @@ public class KeyboardNavTests : IDisposable
                 var win = new MainWindow { Width = 1280, Height = 720 };
                 win.Show();
                 Pump(150);
+
+                // Arm IntroHost directly so this input-swallowing test works identically on CI runners without libmpv-2.dll.
+                Environment.SetEnvironmentVariable("LUMINA_NO_INTRO", null);
+                var prepare = typeof(MainWindow).GetMethod("PrepareIntro", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                prepare.Invoke(win, null);
 
                 var introHost = (Grid)win.FindName("IntroHost");
                 Assert.Equal(Visibility.Visible, introHost.Visibility);
@@ -1540,7 +1553,6 @@ public class KeyboardNavTests : IDisposable
                 Assert.True(childSawLeftUp);
 
                 // Re-arm intro and verify right-click release is also swallowed.
-                var prepare = typeof(MainWindow).GetMethod("PrepareIntro", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
                 prepare.Invoke(win, null);
                 Assert.Equal(Visibility.Visible, introHost.Visibility);
 
