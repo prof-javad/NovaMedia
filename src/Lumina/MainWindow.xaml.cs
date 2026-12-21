@@ -19,8 +19,34 @@ namespace Lumina;
 
 /// <summary>One line on the Folders page.</summary>
 /// <summary>One person on the details page: photo if there is one, otherwise initials.</summary>
-public record CastCard(string Name, string Role, System.Windows.Media.ImageSource? Photo, long PersonId = 0)
+public sealed class CastCard : System.ComponentModel.INotifyPropertyChanged
 {
+    public string Name { get; }
+    public string Role { get; }
+    public long PersonId { get; }
+    System.Windows.Media.ImageSource? _photo;
+    public System.Windows.Media.ImageSource? Photo
+    {
+        get => _photo;
+        set
+        {
+            if (ReferenceEquals(_photo, value)) return;
+            _photo = value;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Photo)));
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(InitialsShown)));
+        }
+    }
+
+    public CastCard(string name, string role, System.Windows.Media.ImageSource? photo, long personId = 0)
+    {
+        Name = name;
+        Role = role;
+        _photo = photo;
+        PersonId = personId;
+    }
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
     /// <summary>TMDB knew who this is (older stored details do not, until they are fetched again), so the card opens their page.</summary>
     public bool HasPerson => PersonId > 0;
     public string PageHint => HasPerson ? "Show their titles in your library" : "";
@@ -2583,6 +2609,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         DHero.Height = Math.Clamp(room - below, 400, 580);
     }
 
+    int _detailsLoadSeq;
+
     void ShowDetails(string key, bool inPlace = false)
     {
         var sameTitle = _detailsKey == key;   // before the key may change below
@@ -2595,19 +2623,45 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _detailsKey = key;
         _entry = en;
 
-        DBackdrop.Source = en.HeroImage is { } img ? LoadImage(img) : null;
         var detail = en.TmdbId > 0 ? Db.GetDetail(en.Kind, en.TmdbId) : null;
+        List<CastCard>? castCards = null;
+        List<(CastCard Card, string Path)>? castLoads = null;
+        string? heroPath = null;
+        string? logoPath = null;
+        var needArtLoad = !sameTitle || DBackdrop.Source == null;
 
-        // Title: the logo when TMDB has one and it is downloaded, otherwise plain text.
-        var logo = !en.TitleEdited && detail?.Logo is { } lp && File.Exists(Db.ArtPath(lp)) ? Db.ArtPath(lp) : null;
-        DLogo.Source = logo != null ? LoadImage(logo) : null;
-        DLogo.Visibility = logo != null ? Visibility.Visible : Visibility.Collapsed;
-        DTitle.Text = en.Title;
-        DTitle.Visibility = logo != null ? Visibility.Collapsed : Visibility.Visible;
+        if (!sameTitle)
+        {
+            DBackdrop.Source = null;
+            DLogo.Source = null;
+            DLogo.Visibility = Visibility.Collapsed;
+            DTitle.Text = en.Title;
+            DTitle.Visibility = Visibility.Visible;
 
-        DCast.ItemsSource = detail?.Cast.Select(c => new CastCard(c.Person, c.Role, c.Photo is { } cp && File.Exists(Db.ArtPath(cp)) ? LoadImage(Db.ArtPath(cp)) : null, c.PersonId ?? 0)).ToList();
-        DCastBlock.Visibility = detail is { Cast.Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
-        if (!sameTitle) _ = FillExtras(en);
+            heroPath = en.HeroImage;
+            logoPath = !en.TitleEdited && detail?.Logo is { } lp ? Db.ArtPath(lp) : null;
+
+            if (detail is { Cast.Count: > 0 })
+            {
+                castCards = new List<CastCard>(detail.Cast.Count);
+                castLoads = new List<(CastCard, string)>();
+                foreach (var c in detail.Cast)
+                {
+                    var card = new CastCard(c.Person, c.Role, null, c.PersonId ?? 0);
+                    castCards.Add(card);
+                    if (c.Photo is { } cp) castLoads.Add((card, Db.ArtPath(cp)));
+                }
+            }
+            DCast.ItemsSource = castCards;
+            DCastBlock.Visibility = castCards is { Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+            _ = FillExtras(en);
+        }
+        else if (needArtLoad)
+        {
+            heroPath = en.HeroImage;
+            logoPath = !en.TitleEdited && detail?.Logo is { } lp ? Db.ArtPath(lp) : null;
+            DTitle.Text = en.Title;
+        }
 
         FillVersions(en, sameTitle && _selEp != null ? en.Items.FirstOrDefault(i => i.Id == _selEp.Id) : null);   // also hides the picker for a show
         DShowBlock.Visibility = en.IsShow ? Visibility.Visible : Visibility.Collapsed;
@@ -2617,23 +2671,65 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             // keep the episode the user picked when the page refreshes (marking watched rebuilds it), otherwise start at what is next
             var keep = sameTitle && _selEp != null ? en.Items.FirstOrDefault(i => i.Id == _selEp.Id) : null;
             var start = keep ?? en.Next;
-            BuildSeasons(en, start.Season, start);
+            BuildSeasons(en, start.Season, start, detail);
         }
         else
         {
-            Select(en, DVersion.SelectedItem is ComboBoxItem { Tag: MediaItem v } ? v : en.Items[0]);
+            Select(en, DVersion.SelectedItem is ComboBoxItem { Tag: MediaItem v } ? v : en.Items[0], detail);
         }
 
         ShowPage(Page.Details, animate: _page != Page.Details);
         FitHero();
         if (!inPlace && !_restoreDetails) DetailsPage.ScrollToTop();       // a refresh while pictures arrive must not move what the user is reading
+
+        if (needArtLoad)
+        {
+            var seq = ++_detailsLoadSeq;
+            _ = LoadDetailsArtworkAsync(seq, heroPath, logoPath, castLoads);
+        }
+    }
+
+    async Task LoadDetailsArtworkAsync(int seq, string? heroPath, string? logoPath, List<(CastCard Card, string Path)>? castLoads)
+    {
+        var heroTask = !string.IsNullOrWhiteSpace(heroPath)
+            ? Task.Run(() => File.Exists(heroPath) ? TryLoadImage(heroPath, maxDecodeWidth: 1920) : null)
+            : Task.FromResult<BitmapImage?>(null);
+
+        var logoTask = !string.IsNullOrWhiteSpace(logoPath)
+            ? Task.Run(() => File.Exists(logoPath) ? TryLoadImage(logoPath, maxDecodeWidth: 520) : null)
+            : Task.FromResult<BitmapImage?>(null);
+
+        var heroImg = await heroTask;
+        if (_detailsLoadSeq != seq) return;
+        if (heroImg != null) DBackdrop.Source = heroImg;
+
+        var logoImg = await logoTask;
+        if (_detailsLoadSeq != seq) return;
+        if (logoImg != null)
+        {
+            DLogo.Source = logoImg;
+            DLogo.Visibility = Visibility.Visible;
+            DTitle.Visibility = Visibility.Collapsed;
+        }
+
+        if (castLoads is { Count: > 0 })
+        {
+            var decoded = await Task.Run(() => castLoads
+                .Select(x => (x.Card, Img: File.Exists(x.Path) ? TryLoadImage(x.Path, maxDecodeWidth: 180) : null))
+                .ToList());
+            if (_detailsLoadSeq != seq) return;
+            foreach (var (card, img) in decoded)
+            {
+                if (img != null) card.Photo = img;
+            }
+        }
     }
 
     /// <summary>Everything on the page that depends on which file is chosen: its heading, facts, summary, scores, Play, progress, actions and footer.</summary>
-    void Select(LibraryEntry en, MediaItem sel)
+    void Select(LibraryEntry en, MediaItem sel, Detail? prefetchedDetail = null)
     {
         _selEp = sel;
-        var detail = en.TmdbId > 0 ? Db.GetDetail(en.Kind, en.TmdbId) : null;
+        var detail = prefetchedDetail ?? (en.TmdbId > 0 ? Db.GetDetail(en.Kind, en.TmdbId) : null);
         var ratings = en.TmdbId > 0 ? Db.GetRatings(en.Kind, en.TmdbId) : new Ratings(null, null);
         var multiSeason = en.Seasons > 1;
 
@@ -2844,7 +2940,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         menu.IsOpen = true;
     }
 
-    void BuildSeasons(LibraryEntry en, int? selected, MediaItem? start)
+    void BuildSeasons(LibraryEntry en, int? selected, MediaItem? start, Detail? prefetchedDetail = null)
     {
         DSeasons.Children.Clear();
         var seasons = en.Items.Select(i => i.Season).Distinct().OrderBy(s => s ?? 0).ToList();
@@ -2864,10 +2960,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         // A lone season needs no selector: a plain heading stands in for it.
         DSeasons.Visibility = seasons.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         DEpisodesHeading.Visibility = seasons.Count > 1 ? Visibility.Collapsed : Visibility.Visible;
-        FillEpisodes(en, chosen, start);
+        FillEpisodes(en, chosen, start, prefetchedDetail);
     }
 
-    void FillEpisodes(LibraryEntry en, int? season, MediaItem? start)
+    void FillEpisodes(LibraryEntry en, int? season, MediaItem? start, Detail? prefetchedDetail = null)
     {
         var list = en.Items.Where(i => i.Season == season).ToList();
         _filling = true;
@@ -2877,19 +2973,51 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _filling = false;
         if (pick != null)
         {
-            Select(en, pick);
+            Select(en, pick, prefetchedDetail);
             DEpisodes.ScrollIntoView(pick);
         }
     }
 
-    // Load fully into memory so the cached file is not locked while shown.
-    static BitmapImage LoadImage(string path)
+    static BitmapImage? TryLoadImage(string path, int maxDecodeWidth = 0)
     {
+        try { return LoadImage(path, maxDecodeWidth); }
+        catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException) { return null; }
+    }
+
+    // Load fully into memory without locking the cached file, optionally downscaling large images, and freeze for cross-thread use.
+    static BitmapImage LoadImage(string path, int maxDecodeWidth = 0)
+    {
+        byte[] bytes;
+        using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using (var copy = new MemoryStream((int)Math.Min(fs.Length, int.MaxValue)))
+        {
+            fs.CopyTo(copy);
+            bytes = copy.ToArray();
+        }
+
+        int srcWidth = 0;
+        if (maxDecodeWidth > 0)
+        {
+            try
+            {
+                using var headerMs = new MemoryStream(bytes, writable: false);
+                var decoder = System.Windows.Media.Imaging.BitmapDecoder.Create(
+                    headerMs,
+                    System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation,
+                    System.Windows.Media.Imaging.BitmapCacheOption.None);
+                if (decoder.Frames.Count > 0) srcWidth = decoder.Frames[0].PixelWidth;
+            }
+            catch (Exception e) when (e is IOException or NotSupportedException) { }
+        }
+
         var img = new BitmapImage();
         img.BeginInit();
         img.CacheOption = BitmapCacheOption.OnLoad;
-        img.UriSource = new Uri(path);
+        if (maxDecodeWidth > 0 && srcWidth > maxDecodeWidth) img.DecodePixelWidth = maxDecodeWidth;
+        using var ms = new MemoryStream(bytes, writable: false);
+        img.StreamSource = ms;
         img.EndInit();
+        img.Freeze();
         return img;
     }
 
