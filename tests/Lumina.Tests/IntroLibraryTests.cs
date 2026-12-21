@@ -56,10 +56,17 @@ public class IntroLibraryTests : IDisposable
         Assert.NotNull(custom);
         Assert.True(custom!.IsCustom);
 
-        // Missing/empty ID falls back safely to the first built-in video
+        // Missing/empty ID falls back safely to the first built-in video when the default file is absent
         var fallback = IntroLibrary.Resolve("custom:deleted.mp4", _builtin, _custom);
         Assert.NotNull(fallback);
         Assert.False(fallback!.IsCustom);
+
+        // When Wednesday.webm is present, empty/missing selection prefers it as the default built-in intro
+        File.WriteAllBytes(Path.Combine(_builtin, "Wednesday.webm"), new byte[4]);
+        var def = IntroLibrary.Resolve("", _builtin, _custom);
+        Assert.NotNull(def);
+        Assert.Equal("builtin:Wednesday.webm", def!.Id);
+        Assert.Equal("Wednesday", def.Label);
     }
 
     [Fact]

@@ -15,8 +15,8 @@ public static class IntroLibrary
     public const string BuiltinPrefix = "builtin:";
     public const string CustomPrefix = "custom:";
 
-    /// <summary>Set this once a default built-in filename is chosen (e.g. "The Witcher.mp4"); empty uses the first built-in video.</summary>
-    public const string DefaultBuiltinFile = "";
+    /// <summary>Default built-in intro filename used when no explicit intro is selected or a custom selection is missing.</summary>
+    public const string DefaultBuiltinFile = "Wednesday.webm";
 
     static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
