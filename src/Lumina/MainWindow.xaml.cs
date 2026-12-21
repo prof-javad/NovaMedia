@@ -461,6 +461,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     }
                     menu.Items.Add(new Separator());
                 }
+                Add("Delete from disk...", () => _ = DeleteEntryFromDisk(en), enabled: en.Items.Any(i => File.Exists(i.Path)));
                 Add("Hide from library...", () => HideItems(en.Items, en.Title));
                 break;
             case MediaItem ep:
@@ -484,6 +485,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     Add("This file is a movie, not an episode", () => _ = SetKind(new[] { ep.Path }, "movie"));
                 if (owner != null)
                     AddCollectionItems(menu, owner, $"Add {owner.Title} to a collection");   // the show page's ... button opens this menu (issue #43)
+                if (owner != null)
+                    Add("Delete from disk...", () => _ = DeleteEntryFromDisk(owner), enabled: owner.Items.Any(i => File.Exists(i.Path)));
                 Add("Hide from library...", () => HideItems(new[] { ep }, ep.EpisodeTitle));
                 break;
             case GenreTile { Kind: "collection", CollectionId: < 0 } box:
@@ -702,6 +705,44 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         foreach (var g in en.Items.GroupBy(i => (i.Kind, i.FileTitle, i.FileYear))) Db.Rematch(g.Key.Kind, g.Key.FileTitle, g.Key.FileYear, qt, qy);
         Refresh();
         await Rescan();
+    }
+
+    async Task DeleteEntryFromDisk(LibraryEntry en)
+    {
+        var allPaths = Db.List().Select(i => i.Path).ToList();
+        var roots = Db.Roots();
+        var plan = DiskDelete.Plan(en.Items.Select(i => i.Path).ToList(), allPaths, roots);
+        if (plan.IsEmpty)
+        {
+            ShowGlobalToast($"No local files found for {en.Title}.", 3500, FloatingToast.ToastKind.Error);
+            return;
+        }
+
+        var lines = new List<string>();
+        if (plan.Folders.Count > 0)
+            lines.Add((plan.Folders.Count == 1 ? "Folder:" : "Folders:") + Environment.NewLine + string.Join(Environment.NewLine, plan.Folders));
+        if (plan.Files.Count > 0)
+            lines.Add((plan.Files.Count == 1 ? "File:" : "Files:") + Environment.NewLine + string.Join(Environment.NewLine, plan.Files));
+
+        var body = $"This will permanently delete \"{en.Title}\" from your disk. This cannot be undone." + Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine + Environment.NewLine, lines);
+        if (!ConfirmDialog.ConfirmNo(this, $"Delete {en.Title}?", body, yesText: "Delete", noText: "No"))
+            return;
+
+        var errors = await Task.Run(() => DiskDelete.Execute(plan));
+        if (errors.Count > 0)
+        {
+            Lumina.Diagnostics.Log.Error("Delete from disk failed: " + string.Join(" | ", errors));
+            ShowGlobalToast("Could not delete: " + errors[0], 5000, FloatingToast.ToastKind.Error);
+        }
+        else
+        {
+            ShowGlobalToast($"Deleted {en.Title}.", 4000);
+        }
+
+        var wasViewingDeleted = _page == Page.Details && _detailsKey == en.Key;
+        await Rescan(alwaysRefresh: true, quiet: true);
+        if (wasViewingDeleted)
+            OnDetailsBack(this, new RoutedEventArgs());
     }
 
     void HideItems(IEnumerable<MediaItem> items, string name)
