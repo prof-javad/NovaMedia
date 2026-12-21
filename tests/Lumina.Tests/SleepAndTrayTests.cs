@@ -175,6 +175,22 @@ public class StartWithWindowsTests : IDisposable
         Assert.Equal("false", Catalog.Find("general.startWithWindows")!.Default);
         Assert.Equal("false", Catalog.Find("general.tray")!.Default);
     }
+
+    [Fact]
+    public void TaskXmlUsesImmediateLogonTriggerNormalPriorityAndEscapesPaths()
+    {
+        var xml = StartWithWindows.BuildTaskXml(@"C:\Program Files\Nova & Media\NovaMedia.exe", @"PC\User");
+        Assert.Contains("<LogonTrigger>", xml);
+        Assert.DoesNotContain("<Delay>", xml);
+        Assert.Contains("<Priority>4</Priority>", xml);
+        Assert.Contains("<DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>", xml);
+        Assert.Contains("<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>", xml);
+        Assert.Contains("<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>", xml);
+        Assert.Contains("<RunLevel>LeastPrivilege</RunLevel>", xml);
+        Assert.Contains("<Command>C:\\Program Files\\Nova &amp; Media\\NovaMedia.exe</Command>", xml);
+        Assert.Contains("<WorkingDirectory>C:\\Program Files\\Nova &amp; Media</WorkingDirectory>", xml);
+        Assert.Contains("<UserId>PC\\User</UserId>", xml);
+    }
 }
 
 public class BackgroundLaunchTests
