@@ -18,6 +18,7 @@ public sealed class SettingsView : UserControl
     public event Action<string>? Changed;          // setting key
     public event Action<string>? ActionRequested;  // SettingDef.Action of a button row
     public event Action<string>? CategoryChanged;  // active category id (or "" when searching)
+    public event Action<string>? PreviewIntroRequested;
     public Func<bool>? IsMicMonitoring { get; set; }
 
     readonly StackPanel _rows = new() { Margin = new Thickness(0, 0, 0, 56) };
@@ -142,7 +143,7 @@ public sealed class SettingsView : UserControl
             labels.Children.Add(new TextBlock { Text = d.Help, Style = Res<Style>("Lumina.Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
 
         var ctl = Control(d);
-        if (multiline || d.Kind == Kind.Swatches)
+        if (multiline || d.Kind == Kind.Swatches || d.Key == "interface.introVideo")
         {
             grid.Children.Add(new StackPanel { Children = { labels, ctl } });
             ctl.SetValue(MarginProperty, new Thickness(0, 12, 0, 0));
@@ -245,8 +246,10 @@ public sealed class SettingsView : UserControl
                 _updaters[d.Key] = v => SelectAccent(row, v);
                 return row;
             }
-            default: // Button (and custom inline Voice rows)
+            default: // Button (and custom inline Voice / Intro rows)
             {
+                if (d.Key == "interface.introVideo")
+                    return IntroVideoRow();
                 if (d.Key == "voice.mic")
                 {
                     var mics = VoiceInput.GetMicrophones();
@@ -356,10 +359,128 @@ public sealed class SettingsView : UserControl
 
     static readonly Dictionary<string, string> Verbs = new()
     {
-        ["clear-history"] = "Clear", ["show-shortcuts"] = "Show", ["open-folders"] = "Open", ["rescan"] = "Scan", ["reset-picture"] = "Reset", ["open-logs"] = "Open", ["report-problem"] = "Report", ["edit-keys"] = "Customise", ["check-updates"] = "Check", ["show-about"] = "Show", ["show-logins"] = "Manage", ["unhide"] = "Show", ["unhide-boxsets"] = "Show", ["show-profiles"] = "Manage", ["edit-controller"] = "Customise", ["edit-home"] = "Customise", ["set-pin"] = "Set or change", ["remove-pin"] = "Remove", ["lock-now"] = "Lock", ["assoc-add"] = "Add", ["assoc-default"] = "Open", ["assoc-remove"] = "Remove", ["voice-ptt-key"] = "Change key", ["voice-mic"] = "Choose", ["voice-mic-listen"] = "Listen", ["voice-commands"] = "Manage", ["voice-app-commands"] = "Manage",
+        ["clear-history"] = "Clear", ["show-shortcuts"] = "Show", ["open-folders"] = "Open", ["rescan"] = "Scan", ["reset-picture"] = "Reset", ["open-logs"] = "Open", ["report-problem"] = "Report", ["edit-keys"] = "Customise", ["check-updates"] = "Check", ["show-about"] = "Show", ["show-logins"] = "Manage", ["unhide"] = "Show", ["unhide-boxsets"] = "Show", ["show-profiles"] = "Manage", ["edit-controller"] = "Customise", ["edit-home"] = "Customise", ["set-pin"] = "Set or change", ["remove-pin"] = "Remove", ["lock-now"] = "Lock", ["assoc-add"] = "Add", ["assoc-default"] = "Open", ["assoc-remove"] = "Remove", ["intro-video"] = "Preview", ["voice-ptt-key"] = "Change key", ["voice-mic"] = "Choose", ["voice-mic-listen"] = "Listen", ["voice-commands"] = "Manage", ["voice-app-commands"] = "Manage",
     };
 
     static string Normalize(SettingDef d, string v) => AppSettings.Normalize(d, v);
+
+    UIElement IntroVideoRow()
+    {
+        var combo = new System.Windows.Controls.ComboBox { Width = 280, VerticalAlignment = VerticalAlignment.Center };
+        System.Windows.Automation.AutomationProperties.SetName(combo, "Intro video");
+
+        var previewBtn = new System.Windows.Controls.Button
+        {
+            Content = "Preview",
+            Style = Res<Style>("Lumina.Btn.Primary"),
+            Margin = new Thickness(10, 0, 0, 0),
+        };
+        System.Windows.Automation.AutomationProperties.SetName(previewBtn, "Preview intro video");
+
+        var addBtn = new System.Windows.Controls.Button
+        {
+            Content = "Add...",
+            Style = Res<Style>("Lumina.Btn.Secondary"),
+            Margin = new Thickness(8, 0, 0, 0),
+        };
+        System.Windows.Automation.AutomationProperties.SetName(addBtn, "Add custom intro video");
+
+        var removeBtn = new System.Windows.Controls.Button
+        {
+            Content = "Remove",
+            Style = Res<Style>("Lumina.Btn.Secondary"),
+            Margin = new Thickness(8, 0, 0, 0),
+        };
+        System.Windows.Automation.AutomationProperties.SetName(removeBtn, "Remove custom intro video");
+
+        var items = new List<IntroOption>();
+        bool updating = false;
+
+        void Reload(string? preferId = null)
+        {
+            updating = true;
+            try
+            {
+                items = IntroLibrary.ListAll().ToList();
+                combo.Items.Clear();
+                foreach (var it in items)
+                    combo.Items.Add(it.IsCustom ? $"{it.Label} (Custom)" : it.Label);
+
+                var active = IntroLibrary.Resolve(preferId ?? AppSettings.Get("interface.introVideo"));
+                var idx = active != null ? items.FindIndex(x => string.Equals(x.Id, active.Id, StringComparison.OrdinalIgnoreCase)) : -1;
+                if (idx >= 0) combo.SelectedIndex = idx;
+                else if (items.Count > 0) combo.SelectedIndex = 0;
+
+                bool hasAny = combo.SelectedIndex >= 0 && combo.SelectedIndex < items.Count;
+                combo.IsEnabled = hasAny;
+                previewBtn.IsEnabled = hasAny;
+                removeBtn.IsEnabled = hasAny && items[combo.SelectedIndex].IsCustom;
+            }
+            finally { updating = false; }
+        }
+
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (updating || combo.SelectedIndex < 0 || combo.SelectedIndex >= items.Count) return;
+            var picked = items[combo.SelectedIndex];
+            AppSettings.Set("interface.introVideo", picked.Id);
+            removeBtn.IsEnabled = picked.IsCustom;
+            Changed?.Invoke("interface.introVideo");
+        };
+
+        previewBtn.Click += (_, _) =>
+        {
+            if (combo.SelectedIndex < 0 || combo.SelectedIndex >= items.Count) return;
+            PreviewIntroRequested?.Invoke(items[combo.SelectedIndex].Path);
+        };
+
+        addBtn.Click += (_, _) =>
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Add intro video",
+                Filter = IntroLibrary.FileFilter,
+            };
+            if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+            try
+            {
+                var added = IntroLibrary.AddCustom(dlg.FileName);
+                AppSettings.Set("interface.introVideo", added.Id);
+                Reload(added.Id);
+                Say($"Added intro: {added.Label}");
+                Changed?.Invoke("interface.introVideo");
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                Say("Could not add intro: " + ex.Message);
+            }
+        };
+
+        removeBtn.Click += (_, _) =>
+        {
+            if (combo.SelectedIndex < 0 || combo.SelectedIndex >= items.Count) return;
+            var picked = items[combo.SelectedIndex];
+            if (!picked.IsCustom) return;
+            if (!ConfirmDialog.ConfirmNo(Window.GetWindow(this), "Remove custom intro?", $"Remove \"{picked.Label}\" from your custom intros?", yesText: "Remove", noText: "No"))
+                return;
+            try
+            {
+                IntroLibrary.RemoveCustom(picked.Id);
+                AppSettings.Set("interface.introVideo", "");
+                Reload("");
+                Say($"Removed intro: {picked.Label}");
+                Changed?.Invoke("interface.introVideo");
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+            {
+                Say("Could not remove intro: " + ex.Message);
+            }
+        };
+
+        Reload();
+        _updaters["interface.introVideo"] = v => Reload(v);
+        return new WrapPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { combo, previewBtn, addBtn, removeBtn } };
+    }
 
     UIElement SliderRow(SettingDef d)
     {

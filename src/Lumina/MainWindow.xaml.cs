@@ -401,7 +401,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void OnContextRequest(object sender, MouseButtonEventArgs e)
     {
-        if (Stage.Visibility == Visibility.Visible || _trailerFullscreen || e.OriginalSource is not DependencyObject src || ItemAt(src) is not { } item) return;
+        if (_introActive || _introFading || Stage.Visibility == Visibility.Visible || _trailerFullscreen || e.OriginalSource is not DependencyObject src || ItemAt(src) is not { } item) return;
         ShowItemMenu(item, (FrameworkElement)src);
         e.Handled = true;
     }
@@ -410,7 +410,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;      // F10 arrives as a "system" key
         var menuKey = key == Key.Apps || (key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift);
-        if (!menuKey || Stage.Visibility == Visibility.Visible || _trailerFullscreen) return;
+        if (!menuKey || _introActive || _introFading || Stage.Visibility == Visibility.Visible || _trailerFullscreen) return;
         if (Keyboard.FocusedElement is DependencyObject f && ItemAt(f) is { } item)
         {
             ShowItemMenu(item, (FrameworkElement)f, viaKeyboard: true);
@@ -890,6 +890,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Closing += OnWindowClosing;
         Application.Current.SessionEnding += (_, _) => _quitting = true;       // Windows is signing out or shutting down: never hold that up
         Closed += (_, _) => { DisposeIntro(); FloatingToast.CloseCurrent(); Lumina.Themes.ThemeManager.ThemeChanged -= UpdateAurora; _auroraStory?.Stop(); _micMonitor.Dispose(); _voice?.Dispose(); _trailerOverlay?.Dispose(); LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
+        // Swallow intro-skip clicks/keys (including release & auto-repeat) before any player/browse/shelf handler sees them.
+        AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnIntroPreviewMouseDown), handledEventsToo: true);
+        AddHandler(PreviewMouseUpEvent, new MouseButtonEventHandler(OnIntroPreviewMouseUp), handledEventsToo: true);
+        AddHandler(PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler(OnIntroPreviewMouseButtonUp), handledEventsToo: true);
+        AddHandler(PreviewMouseRightButtonUpEvent, new MouseButtonEventHandler(OnIntroPreviewMouseButtonUp), handledEventsToo: true);
+        AddHandler(PreviewKeyDownEvent, new KeyEventHandler(OnIntroPreviewKeyDown), handledEventsToo: true);
+        AddHandler(PreviewKeyUpEvent, new KeyEventHandler(OnIntroPreviewKeyUp), handledEventsToo: true);
+        AddHandler(PreviewTextInputEvent, new TextCompositionEventHandler(OnIntroPreviewTextInput), handledEventsToo: true);
+        Deactivated += (_, _) => { if (!_introActive && !_introFading) { _introSwallowButtons.Clear(); _introSwallowKeys.Clear(); } };
         // mpv's window lives on its own thread and never gets keyboard focus from us, so forward keys to it.
         PreviewKeyDown += OnPlayerKey;
         PreviewKeyDown += OnBrowseKey;
@@ -919,12 +928,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         bool mouseMoved = false;
         AddHandler(PreviewKeyDownEvent, new KeyEventHandler((_, e) =>
         {
-            if (_introActive)
-            {
-                FinishIntro(fadeMs: 280);
-                e.Handled = true;
-                return;
-            }
+            if (_introActive || _introFading) return;
             // The back key of the air mouse and Escape close the keyboard first, before they move a page.
             if (KeyPadHost.Visibility == Visibility.Visible && e.Key is Key.Escape or Key.BrowserBack)
             {
@@ -1007,7 +1011,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             FocusMode.SetKeyboard(this, true);
             if (_introActive) IntroHost.Focus();
             else NavHome.Focus();
-            if (!_backgroundInitDone) ApplyVoiceSettings();
+            if (!_backgroundInitDone) RunAfterIntro(ApplyVoiceSettings);
             Lumina.Themes.ThemeManager.ThemeChanged += UpdateAurora;
             UpdateAurora();
             WireNavPreview();
@@ -1018,7 +1022,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Refresh();
         UpdateTraktButton();
         if (App.Launch.HasMedia || App.Launch.Problems is { Count: > 0 }) Loaded += (_, _) => OpenFromLaunch(App.Launch);
-        else if (AppSettings.Bool("general.scanOnStart")) Loaded += async (_, _) => { if (!_backgroundInitDone) await Rescan(quiet: true); };
+        else if (AppSettings.Bool("general.scanOnStart")) Loaded += (_, _) => RunAfterIntro(() => { if (!_backgroundInitDone) _ = Rescan(quiet: true); });
         // Lets screenshots and UI tests open a page without clicking, e.g. LUMINA_PAGE=settings.
         if (Environment.GetEnvironmentVariable("LUMINA_PAGE") is { Length: > 0 } startPage) Loaded += (_, _) => Navigate(startPage);
         DetailsPage.SizeChanged += (_, _) => { if (_page == Page.Details) FitHero(); };
@@ -1036,6 +1040,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     bool _introFading;
     bool _introStarted;
     bool _introFileLoaded;
+    bool _introIsPreview;
+    IInputElement? _introReturnFocus;
+    readonly HashSet<MouseButton> _introSwallowButtons = new();
+    readonly HashSet<Key> _introSwallowKeys = new();
     string? _introPath;
     Mpv? _introMpv;
     MpvHost? _introMpvHost;
@@ -1044,13 +1052,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     System.Windows.Threading.DispatcherTimer? _introPollTimer;
     System.Windows.Threading.DispatcherTimer? _introGuardTimer;
 
-    static string? ResolveIntroPath()
-    {
-        var p1 = Path.Combine(AppContext.BaseDirectory, "Assets", "Brand", "intro.mp4");
-        if (File.Exists(p1)) return p1;
-        var p2 = Path.Combine(AppContext.BaseDirectory, "intro.mp4");
-        return File.Exists(p2) ? p2 : null;
-    }
+    static string? ResolveIntroPath() =>
+        IntroLibrary.ResolvePath(AppSettings.Get("interface.introVideo"));
 
     static bool ShouldSkipIntroByEnvironment() =>
         Environment.GetEnvironmentVariable("LUMINA_NO_INTRO") == "1"
@@ -1070,11 +1073,40 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _introFading = false;
         _introStarted = false;
         _introFileLoaded = false;
+        _introIsPreview = false;
+        _introReturnFocus = null;
+        _introSwallowButtons.Clear();
+        _introSwallowKeys.Clear();
         IntroHost.BeginAnimation(OpacityProperty, null);
         IntroHost.Opacity = 1;
         IntroHost.IsHitTestVisible = true;
         IntroVideoHost.Visibility = Visibility.Visible;
         IntroHost.Visibility = Visibility.Visible;
+    }
+
+    void PreviewIntro(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path) || Stage.Visibility == Visibility.Visible) return;
+        if (_introActive || _introFading) return;
+
+        _introPath = path;
+        _introActive = true;
+        _introFading = false;
+        _introStarted = false;
+        _introFileLoaded = false;
+        _introIsPreview = true;
+        _introReturnFocus = Keyboard.FocusedElement;
+        _introSwallowButtons.Clear();
+        _introSwallowKeys.Clear();
+        IntroHost.BeginAnimation(OpacityProperty, null);
+        IntroHost.Opacity = 1;
+        IntroHost.IsHitTestVisible = true;
+        IntroVideoHost.Visibility = Visibility.Visible;
+        IntroHost.Visibility = Visibility.Visible;
+        IntroHost.Focus();
+        UpdateBillboardPlayback();
+        UpdateAurora();
+        StartIntro();
     }
 
     void StartIntro()
@@ -1098,18 +1130,31 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             {
                 ["load-scripts"] = "no",
                 ["osc"] = "no",
+                ["osd-bar"] = "no",
                 ["osd-level"] = "0",
                 ["input-default-bindings"] = "no",
                 ["input-vo-keyboard"] = "no",
                 ["cursor-autohide"] = "always",
                 ["keep-open"] = "yes",
-                ["hwdec"] = "auto-safe",
-                ["vo"] = "gpu",
+                ["vo"] = "gpu-next",
+                ["gpu-api"] = "d3d11",
+                ["hwdec"] = "d3d11va,d3d11va-copy",
+                ["video-sync"] = "audio",
+                ["interpolation"] = "no",
+                ["scale"] = "bilinear",
+                ["cscale"] = "bilinear",
+                ["dscale"] = "bilinear",
+                ["dither"] = "no",
+                ["correct-downscaling"] = "no",
+                ["sigmoid-upscaling"] = "no",
+                ["cache"] = "yes",
                 ["background-color"] = "#000000",
                 ["volume"] = "100",
                 ["ytdl"] = "no",
             };
             var mpv = new Mpv(host.Hwnd, opts);
+            if (mpv.BadOptions.Count > 0)
+                Lumina.Diagnostics.Log.Info("Startup intro ignored options: " + string.Join(", ", mpv.BadOptions));
             _introMpv = mpv;
             host.PassInputThrough();
 
@@ -1190,10 +1235,86 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _introGuardTimer.Start();
     }
 
+    void OnIntroPreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_introActive && !_introFading) return;
+        _introSwallowButtons.Add(e.ChangedButton);
+        if (_introActive) FinishIntro(fadeMs: 320);
+        e.Handled = true;
+    }
+
+    void OnIntroPreviewMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton is MouseButton.Left or MouseButton.Right)
+        {
+            if (_introActive || _introFading || _introSwallowButtons.Contains(e.ChangedButton))
+                e.Handled = true;
+            return;
+        }
+        if (_introActive || _introFading)
+        {
+            _introSwallowButtons.Remove(e.ChangedButton);
+            e.Handled = true;
+            return;
+        }
+        if (_introSwallowButtons.Remove(e.ChangedButton))
+            e.Handled = true;
+    }
+
+    void OnIntroPreviewMouseButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_introActive || _introFading)
+        {
+            _introSwallowButtons.Remove(e.ChangedButton);
+            e.Handled = true;
+            return;
+        }
+        if (_introSwallowButtons.Remove(e.ChangedButton))
+            e.Handled = true;
+    }
+
+    void OnIntroPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.F4 && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) return;
+        if (_introActive || _introFading)
+        {
+            _introSwallowKeys.Add(key);
+            if (_introActive && !e.IsRepeat) FinishIntro(fadeMs: 280);
+            e.Handled = true;
+            return;
+        }
+        if (_introSwallowKeys.Contains(key))
+        {
+            if (e.IsRepeat) { e.Handled = true; return; }
+            _introSwallowKeys.Remove(key);
+        }
+    }
+
+    void OnIntroPreviewKeyUp(object sender, KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (_introActive || _introFading)
+        {
+            _introSwallowKeys.Remove(key);
+            e.Handled = true;
+            return;
+        }
+        if (_introSwallowKeys.Remove(key))
+            e.Handled = true;
+    }
+
+    void OnIntroPreviewTextInput(object sender, TextCompositionEventArgs e)
+    {
+        if (_introActive || _introFading || _introSwallowKeys.Count > 0)
+            e.Handled = true;
+    }
+
     void OnIntroSkipClick(object sender, MouseButtonEventArgs e)
     {
-        if (!_introActive) return;
-        FinishIntro(fadeMs: 320);
+        if (!_introActive && !_introFading) return;
+        _introSwallowButtons.Add(e.ChangedButton);
+        if (_introActive) FinishIntro(fadeMs: 320);
         e.Handled = true;
     }
 
@@ -1230,21 +1351,35 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _introFading = true;
         _introActive = false;
         StopIntroTimers();
-        IntroHost.IsHitTestVisible = false;
+        // Keep IntroHost hit-testable through the fade so the skipping click's release (or extra clicks) never reach controls behind it.
+        IntroHost.IsHitTestVisible = true;
         // Hide the child HWND immediately onto pure-black IntroHost so there is zero white/garbage frame before fading out into Home.
         IntroVideoHost.Visibility = Visibility.Collapsed;
         ReleaseIntroMedia(asyncDispose: true);
         UpdateBillboardPlayback();
+        UpdateAurora();
 
         void Complete()
         {
+            IntroHost.IsHitTestVisible = false;
             IntroHost.Visibility = Visibility.Collapsed;
             IntroHost.BeginAnimation(OpacityProperty, null);
             IntroHost.Opacity = 1;
             _introFading = false;
 
-            if (FocusMode.GetKeyboard(this) && _page == Page.Home && Stage.Visibility != Visibility.Visible && IsActive)
+            var wasPreview = _introIsPreview;
+            var returnFocus = _introReturnFocus;
+            _introIsPreview = false;
+            _introReturnFocus = null;
+
+            if (wasPreview)
+            {
+                if (returnFocus != null) Keyboard.Focus(returnFocus);
+            }
+            else if (FocusMode.GetKeyboard(this) && _page == Page.Home && Stage.Visibility != Visibility.Visible && IsActive)
+            {
                 NavHome.Focus();
+            }
 
             var pending = _afterIntro.ToList();
             _afterIntro.Clear();
@@ -1276,6 +1411,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         StopIntroTimers();
         _introActive = false;
         _introFading = false;
+        _introSwallowButtons.Clear();
+        _introSwallowKeys.Clear();
         _afterIntro.Clear();
         _pendingIntroToast = null;
         ReleaseIntroMedia(asyncDispose: false);
@@ -1666,9 +1803,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnBrowseKey(object sender, KeyEventArgs e)
     {
         if (Stage.Visibility == Visibility.Visible) return;
-        if (_introActive)
+        if (_introActive || _introFading)
         {
-            FinishIntro(fadeMs: 280);
+            if (_introActive && !e.IsRepeat) FinishIntro(fadeMs: 280);
             e.Handled = true;
             return;
         }
@@ -2193,7 +2330,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         bool show = Lumina.Themes.ThemeManager.IsAurora && Stage.Visibility != Visibility.Visible;
         AuroraBg.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        if (!show || !SystemParameters.ClientAreaAnimation)
+        if (!show || _introActive || !SystemParameters.ClientAreaAnimation)
         {
             _auroraStory?.Stop();
             return;
@@ -3479,6 +3616,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             _settings = new SettingsView { IsMicMonitoring = () => _micMonitor.IsRunning };
             _settings.Changed += OnSettingChanged;
             _settings.ActionRequested += OnSettingAction;
+            _settings.PreviewIntroRequested += PreviewIntro;
             _settings.CategoryChanged += cat => { if (cat != "voice") _micMonitor.Stop(); };
             _settings.Unloaded += (_, _) => _micMonitor.Stop();
             _micMonitor.StateChanged += _ => Dispatcher.BeginInvoke(() => _settings?.Refresh("voice.micListen"));

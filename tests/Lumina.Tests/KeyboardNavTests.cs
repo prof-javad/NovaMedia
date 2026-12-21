@@ -1476,6 +1476,146 @@ public class KeyboardNavTests : IDisposable
     }
 
     [Fact]
+    public void StartupIntroSkipSwallowsMouseReleaseAndKeyRepeat()
+    {
+        var oldNoIntro = Environment.GetEnvironmentVariable("LUMINA_NO_INTRO");
+        Environment.SetEnvironmentVariable("LUMINA_NO_INTRO", null);
+        try
+        {
+            RunSta(() =>
+            {
+                Config.Save(new Dictionary<string, string>
+                {
+                    ["general.tour"] = "false",
+                    ["general.scanOnStart"] = "false",
+                    ["updates.onStart"] = "false",
+                    ["privacy.fetchArtwork"] = "false",
+                    ["interface.startFullscreen"] = "false",
+                    ["interface.playIntro"] = "true",
+                });
+
+                var win = new MainWindow { Width = 1280, Height = 720 };
+                win.Show();
+                Pump(150);
+
+                var introHost = (Grid)win.FindName("IntroHost");
+                Assert.Equal(Visibility.Visible, introHost.Visibility);
+                Assert.True(introHost.IsHitTestVisible);
+
+                // Mouse click down skips intro, keeps IntroHost hit-testable through fade, and swallows the matching release
+                // even after the fade completes (simulating holding the button down past the fade).
+                var down = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                {
+                    RoutedEvent = UIElement.PreviewMouseDownEvent,
+                    Source = introHost,
+                };
+                win.RaiseEvent(down);
+                Assert.True(down.Handled);
+                Assert.True(introHost.IsHitTestVisible);
+
+                Pump(450);
+                Assert.Equal(Visibility.Collapsed, introHost.Visibility);
+                Assert.False(introHost.IsHitTestVisible);
+
+                bool childSawLeftUp = false;
+                win.AddHandler(UIElement.PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler((_, _) => childSawLeftUp = true), handledEventsToo: false);
+
+                var up = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                {
+                    RoutedEvent = UIElement.PreviewMouseUpEvent,
+                    Source = win,
+                };
+                win.RaiseEvent(up);
+                Assert.True(up.Handled);
+                Assert.False(childSawLeftUp);
+
+                // Subsequent fresh mouse release is NOT swallowed.
+                var nextUp = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left)
+                {
+                    RoutedEvent = UIElement.PreviewMouseLeftButtonUpEvent,
+                    Source = win,
+                };
+                win.RaiseEvent(nextUp);
+                Assert.False(nextUp.Handled);
+                Assert.True(childSawLeftUp);
+
+                // Re-arm intro and verify right-click release is also swallowed.
+                var prepare = typeof(MainWindow).GetMethod("PrepareIntro", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                prepare.Invoke(win, null);
+                Assert.Equal(Visibility.Visible, introHost.Visibility);
+
+                bool childSawRightUp = false;
+                win.AddHandler(UIElement.PreviewMouseRightButtonUpEvent, new MouseButtonEventHandler((_, _) => childSawRightUp = true), handledEventsToo: false);
+                var rDown = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Right)
+                {
+                    RoutedEvent = UIElement.PreviewMouseDownEvent,
+                    Source = introHost,
+                };
+                win.RaiseEvent(rDown);
+                Assert.True(rDown.Handled);
+                Pump(450);
+                var rUp = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Right)
+                {
+                    RoutedEvent = UIElement.PreviewMouseUpEvent,
+                    Source = win,
+                };
+                win.RaiseEvent(rUp);
+                Assert.True(rUp.Handled);
+                Assert.False(childSawRightUp);
+
+                // Re-arm intro and verify Enter repeat & KeyUp are swallowed.
+                prepare.Invoke(win, null);
+                Assert.Equal(Visibility.Visible, introHost.Visibility);
+
+                var src = PresentationSource.FromVisual(win)!;
+                var keyDown = new KeyEventArgs(Keyboard.PrimaryDevice, src, 0, Key.Enter)
+                {
+                    RoutedEvent = UIElement.PreviewKeyDownEvent,
+                    Source = win,
+                };
+                win.RaiseEvent(keyDown);
+                Assert.True(keyDown.Handled);
+
+                Pump(450);
+                Assert.Equal(Visibility.Collapsed, introHost.Visibility);
+
+                // Repeated Enter after fade is swallowed until KeyUp.
+                var repeatDown = new KeyEventArgs(Keyboard.PrimaryDevice, src, 0, Key.Enter)
+                {
+                    RoutedEvent = UIElement.PreviewKeyDownEvent,
+                    Source = win,
+                };
+                typeof(KeyEventArgs).GetField("_isRepeat", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(repeatDown, true);
+                win.RaiseEvent(repeatDown);
+                Assert.True(repeatDown.Handled);
+
+                var keyUp = new KeyEventArgs(Keyboard.PrimaryDevice, src, 0, Key.Enter)
+                {
+                    RoutedEvent = UIElement.PreviewKeyUpEvent,
+                    Source = win,
+                };
+                win.RaiseEvent(keyUp);
+                Assert.True(keyUp.Handled);
+
+                // Fresh Enter KeyUp after release is NOT swallowed.
+                var nextKeyUp = new KeyEventArgs(Keyboard.PrimaryDevice, src, 0, Key.Enter)
+                {
+                    RoutedEvent = UIElement.PreviewKeyUpEvent,
+                    Source = win,
+                };
+                win.RaiseEvent(nextKeyUp);
+                Assert.False(nextKeyUp.Handled);
+
+                win.Close();
+            });
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LUMINA_NO_INTRO", oldNoIntro);
+        }
+    }
+
+    [Fact]
     public void QuickSetupLibraryStepListsMultipleAddedFolders()
     {
         RunSta(() =>
