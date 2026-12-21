@@ -4845,7 +4845,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 Lumina.Diagnostics.Log.Info("Update downloaded and verified: " + System.IO.Path.GetFileName(file));
                 if (Environment.GetEnvironmentVariable("LUMINA_UPDATE_NO_LAUNCH") == "1") { ConfirmDialog.Tell(this, "Update ready", "Downloaded and verified. (Not started: test mode.)"); return; }
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file, Lumina.Updates.UpdateCheck.InstallerArguments) { UseShellExecute = true });
-                Close();                                                  // the installer replaces our files, so we must not be running
+                _quitting = true;                                         // bypass tray-hide so the installer replaces files immediately and relaunches via /RELAUNCH=1
+                Close();
             }
             catch (Lumina.Updates.UpdateException e) { if (lastDlMsg.Length > 0) FloatingToast.DismissMatching(lastDlMsg); ConfirmDialog.Tell(this, "The update was not installed", e.Message); }
             catch (Exception e) when (e is System.IO.IOException or System.ComponentModel.Win32Exception) { if (lastDlMsg.Length > 0) FloatingToast.DismissMatching(lastDlMsg); ConfirmDialog.Tell(this, "The update was not installed", e.Message); }

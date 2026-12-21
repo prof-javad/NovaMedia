@@ -50,6 +50,7 @@ Name: "{autodesktop}\Nova Media"; Filename: "{app}\NovaMedia.exe"; Tasks: deskto
 [Run]
 Filename: "{app}\NovaMedia.exe"; Parameters: "--register-types"; Tasks: assoc; Flags: runhidden waituntilterminated
 Filename: "{app}\NovaMedia.exe"; Description: "Start Nova Media"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\NovaMedia.exe"; Flags: nowait postinstall; Check: ShouldRelaunchAfterUpdate
 
 [UninstallRun]
 Filename: "{app}\NovaMedia.exe"; Parameters: "--unregister-types"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterTypes"
@@ -97,6 +98,11 @@ begin
     if X < Y then begin Result := -1; Exit; end;
     if X > Y then begin Result := 1; Exit; end;
   end;
+end;
+
+function ShouldRelaunchAfterUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
 end;
 
 function InstalledVersion(): String;

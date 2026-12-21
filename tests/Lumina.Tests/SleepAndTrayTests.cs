@@ -142,15 +142,15 @@ public class StartWithWindowsTests : IDisposable
     }
 
     [Fact]
-    public void OnWritesAQuotedBackgroundCommandOffRemovesItAndBothAreRepeatable()
+    public void OnWritesAQuotedCommandOffRemovesItAndBothAreRepeatable()
     {
         Assert.False(StartWithWindows.IsOn());
         StartWithWindows.Set(true, @"C:\Program Files\Lumina\Lumina.exe");
         Assert.True(StartWithWindows.IsOn());
-        Assert.Equal("\"C:\\Program Files\\Lumina\\Lumina.exe\" --background", StartWithWindows.Stored());
+        Assert.Equal("\"C:\\Program Files\\Lumina\\Lumina.exe\"", StartWithWindows.Stored());
         StartWithWindows.Set(true, @"C:\Program Files\Lumina\Lumina.exe");           // twice is the same
         StartWithWindows.Set(true, @"D:\Moved\Lumina.exe");                          // a moved install rewrites the path
-        Assert.Equal("\"D:\\Moved\\Lumina.exe\" --background", StartWithWindows.Stored());
+        Assert.Equal("\"D:\\Moved\\Lumina.exe\"", StartWithWindows.Stored());
         StartWithWindows.Set(false);
         Assert.False(StartWithWindows.IsOn());
         Assert.Null(StartWithWindows.Stored());
@@ -169,9 +169,9 @@ public class StartWithWindowsTests : IDisposable
     }
 
     [Fact]
-    public void OnlyTheBackgroundFlagIsAddedAndTheSettingsAreOffByDefault()
+    public void CommandIsQuotedWithoutBackgroundAndTheSettingsAreOffByDefault()
     {
-        Assert.Equal("\"C:\\a b\\Lumina.exe\" --background", StartWithWindows.CommandFor(@"C:\a b\Lumina.exe"));
+        Assert.Equal("\"C:\\a b\\Lumina.exe\"", StartWithWindows.CommandFor(@"C:\a b\Lumina.exe"));
         Assert.Equal("false", Catalog.Find("general.startWithWindows")!.Default);
         Assert.Equal("false", Catalog.Find("general.tray")!.Default);
     }

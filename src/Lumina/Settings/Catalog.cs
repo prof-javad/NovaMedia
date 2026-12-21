@@ -79,7 +79,7 @@ public static class Catalog
         Toggle("general.tray", "general", "Windows", "Keep Nova Media in the tray when its window is closed", false,
             "The close button hides the window and pauses the video. Click the tray icon to open it again, or use its menu to quit."),
         Toggle("general.startWithWindows", "general", "Windows", "Start Nova Media when I sign in", false,
-            "Starts quietly in the tray (or minimised if the tray option is off). Turn this off to remove it again."),
+            "Opens Nova Media automatically when you sign in to Windows (full screen when Always open in full screen is on). Turn this off to remove it again."),
         Toggle("general.singleInstance", "general", "Startup", "Open videos in the Nova Media that is already running", true,
             "Double-clicking a video while Nova Media is open plays it there instead of opening a second window. Takes effect next launch."),
         Toggle("general.taskbar", "general", "Windows", "Show progress on the taskbar button", true,

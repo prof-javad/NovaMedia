@@ -3,8 +3,7 @@ using Microsoft.Win32;
 namespace Lumina.Windows;
 
 /// <summary>
-/// Start Lumina when the user signs in: one value under the current user's Run key (no admin rights), removable, and quiet:
-/// it starts with --background, so it waits in the tray (or minimised) instead of taking over the screen.
+/// Start Nova Media when the user signs in: one value under the current user's Run key (no admin rights), removable.
 /// LUMINA_REG_BRANCH moves it to a private registry branch for tests.
 /// </summary>
 public static class StartWithWindows
@@ -16,7 +15,7 @@ public static class StartWithWindows
         ? b + @"\Run"
         : @"Software\Microsoft\Windows\CurrentVersion\Run";
 
-    public static string CommandFor(string exePath) => $"\"{exePath}\" --background";
+    public static string CommandFor(string exePath) => $"\"{exePath}\"";
 
     public static bool IsOn() => Stored() is { Length: > 0 };
 
