@@ -4,17 +4,64 @@ All notable changes to **Nova Media** (formerly Lumina) are listed here. The for
 
 ## [Unreleased]
 
+## [2.0.5] - 2026-12-22
+
+### Added
+- **Startup intro videos (powered by `libmpv`)**: Console-style intro playback on launch while Home loads smoothly behind it, with zero dependency on Windows Media Player.
+- **Multi-intro selector & preview**: Choose between built-in intros (**Wednesday** default, **Star Wars**, **The Witcher**), add your own video files, or preview any intro inside **Settings → Interface** without restarting.
+
 ### Fixed
-- **Rescan folders no longer freezes the window.** Each refresh of the Home shelves decoded every poster and backdrop again on the UI thread, and a rescan refreshed every shelf twice even when nothing had changed. Decoded images are now remembered until the file changes, the rows are only rebuilt when the scan or TMDB actually changed something, and the TMDB pass runs off the UI thread with progress refreshes at most every two seconds.
-- **An empty box no longer appears at the bottom of the window after Rescan folders.** When a scan found nothing new there was nothing to report, but the toast still opened with an empty message. It now stays closed when the message is empty.
-- **Clicking the menu button again closes the open menu.** Windows closed the menu on the press first, then the button's click opened it again. The button now keeps the menu closed when its own press closed it.
-- **Alt+Tab and Win+D work in fullscreen.** Fullscreen sits on top of the taskbar by being always on top, so Windows kept it over the window you switched to and the switch seemed to do nothing. It now steps behind whichever window comes to the front and comes back on top when you choose it again; Win+D brings the desktop up.
+- **Intro playback smoothness**: Tuned startup intro `libmpv` options to match the project's D3D11/bilinear baseline and deferred heavy startup tasks (`ApplyVoiceSettings`, `Rescan`, Aurora animations) until after the intro finishes.
+- **Intro skip input isolation**: Keeping `IntroHost` hit-testable through fade and swallowing matching mouse-up / key-repeat / key-up events prevents accidental clicks or key holds from opening posters behind the intro.
+- **CI startup intro tests**: Made intro overlay and skip tests reliable on headless CI runners without `libmpv-2.dll` or client-area animations.
+- **Dual-monitor spurious minimize**: Prevented ordinary desktop (`Progman`/`WorkerW`) focus changes from minimizing Nova Media while preserving real `Win+D` / Show Desktop behavior.
+- **Faster Details page loading**: Decoded backdrops, logos, and cast images asynchronously off the UI thread.
+
+## [2.0.4] - 2026-12-21
+
+### Improved
+- **Immediate Start with Windows**: Switched autostart from a delayed Run key to an immediate per-user Task Scheduler logon trigger (`Priority=4`, `LeastPrivilege`, battery-safe) with legacy Run-key and uninstall cleanup.
+
+## [2.0.3] - 2026-12-21
+
+### Added
+- **Delete from disk**: Added a `Delete from disk...` action in poster right-click and Details 3-dot menus with a confirmation dialog that defaults to **No**.
+
+### Fixed
+- **In-app update relaunch**: Relaunches Nova Media reliably after installing an update (`/RELAUNCH=1`) without conflicting with manual launches.
+- **Start with Windows fullscreen**: Removed `--background` from autostart so Nova Media opens fullscreen cleanly when Windows starts.
+
+## [2.0.2] - 2026-12-21
 
 ### Changed
-- **Navigation moved into a top bar.** The left sidebar is gone: the Nova Media mark and wordmark anchor a 64 px bar, Home, Movies, TV shows and Unwatched are pills centred on the window, and the search field and menu button own the right edge. Playlists, Folders, Settings, Quick Setup, Open file, Open stream and Rescan folders live behind the menu button, which wears the accent while one of the menu's sections is open.
-- **The window has no caption buttons of its own.** Minimize, Maximize/Restore, Close and Full screen are the last group in the top bar's menu, so the bar can use the whole width. Dragging the bar (or double-clicking it) still moves and maximizes the window, and Esc, Alt+F4 and the taskbar keep working as before.
-- On a narrow window the wordmark and the pill icons step aside and the search field narrows, so the four section names keep fitting. Scan progress and status messages moved to a slim strip along the bottom, which only appears when there is something to say.
-- Searching, the current section highlight, D-Pad focus movement and screen-reader names all follow the new bar. The `interface.compactSidebar` setting and the sidebar's collapse button were removed with the sidebar.
+- **Unified `FloatingToast` notifications**: Replaced remaining bottom-bar status text with consistent top-left floating toasts, keeping Rescan and Update notices scoped to the app window only (`appOnly`).
+
+## [2.0.1] - 2026-12-21
+
+### Added
+- **Live microphone monitor & manual sensitivity**: Added a `Microphone sensitivity` slider and live `Listen` toggle in both **Settings → Voice** and **Quick Setup → Voice** (auto-stops when leaving the page or closing).
+
+### Improved
+- **Voice recognition accuracy**: Added pre-roll audio buffering and `[unk]` token stripping to reduce missed commands.
+- **Quick Setup Library step**: Lists all added folders inline (with duplicate prevention) as you add them.
+
+### Fixed
+- **Autostart white screen**: Removed `StartupUri` from `App.xaml`, switched to explicit `StartInTray()`, and added `TaskbarCreated` retry handling for the tray icon.
+
+## [2.0.0] - 2026-12-18
+
+### Added
+- **Fullscreen online trailers**: Watch movie and TV show trailers directly inside Nova Media (online stream, no local caching) via right-click menu, Details 3-dot menu, or the **`Show Trailer`** voice command, with keyboard-navigable controls, theme-matched accents, and inline loading indicators.
+- **New top-bar navigation & redesigned menus**: Replaced the left sidebar with a streamlined 64 px top bar (`Home`, `Movies`, `TV shows`, `Resume`, `Unwatched`, `Playlists`), reorganized the main menu, and prioritized context/3-dot menus with `Watch Trailer` first and `Hide from library...` last.
+- **Selectable `Neon` accent color**: Made the Neon accent available across all themes (and selected by default for Neon Aurora).
+- **Power actions in menu**: Added convenient quick access options alongside window controls.
+
+### Fixed
+- **Rescan folders no longer freezes the window** and stays silent during background auto-rescans when nothing changed.
+- **Empty status box removed** after quiet rescans with no changes.
+- **Clicking the menu button again closes the open menu.**
+- **Alt+Tab and Win+D work in fullscreen.**
+- **Collapsible search CI width assertion & keyboard focus guard.**
 
 ## [1.0.0] - 2026-12-09
 

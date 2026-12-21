@@ -1,136 +1,175 @@
 <p align="center">
-  <img src="assets/brand/logo/nova-mark.png" width="96" alt="Nova Media logo" />
+  <img src="assets/brand/logo/nova-mark.png" width="92" alt="Nova Media logo" />
 </p>
 
 <h1 align="center">Nova Media</h1>
 
-<p align="center"><strong>Your media, brilliantly organized — with Neon Aurora, offline voice control, and a libmpv engine.</strong><br/>
-A modern desktop media library and video player for Windows. Point it at your folders, browse a rich poster wall with metadata, subtitles, and ratings, and control everything by mouse, D-Pad/keyboard, or offline voice commands.</p>
+<p align="center">
+  <strong>A fast, Netflix-style media center for Windows — powered by <code>libmpv</code>, with zero server setup and 100% offline voice control.</strong>
+</p>
+
+<p align="center">
+  <strong>English</strong> · <a href="README.fa.md">فارسی</a>
+</p>
 
 <p align="center">
   <a href="https://github.com/prof-javad/NovaMedia/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/prof-javad/NovaMedia?display_name=tag&sort=semver&color=22D3EE"></a>
   <a href="LICENSE"><img alt="Licence: GPL-3.0-or-later" src="https://img.shields.io/badge/licence-GPL--3.0--or--later-blue"></a>
-  <img alt="Windows 10 1809 or newer, x64" src="https://img.shields.io/badge/Windows-10%201809%2B%20x64-0078D4">
+  <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%201809%2B%20x64-0078D4">
   <img alt=".NET 10 Self-Contained" src="https://img.shields.io/badge/.NET-10%20Self--Contained-512BD4">
   <img alt="100% Offline Voice Control" src="https://img.shields.io/badge/Voice-100%25%20Offline%20(Vosk)-A855F7">
 </p>
 
-<p align="center"><img src="docs/images/home-hero.png" alt="Nova Media Home screen in Neon Aurora theme" /></p>
+<p align="center">
+  <img src="docs/images/home-hero.jpg" alt="Nova Media Home screen featuring hero banner and movie library" width="100%" />
+</p>
 
-## Why Nova Media
-
-Most media apps are either a bare video window or a heavy background server. **Nova Media** is a fast, native Windows desktop app that gives you both: a streaming-style poster library for your local files and a high-performance `libmpv` player that plays virtually anything.
-
-- **Reads your folders, touches nothing.** Scans local folders and network shares (NAS), identifies films and series, and fetches posters, backdrops, logos, summaries, cast, ratings, and episode stills. Your media files are never moved, renamed, or uploaded.
-- **Built on `libmpv`.** Hardware decoding (zero-copy D3D11), HDR-to-SDR tone mapping, bit-perfect WASAPI audio, and smooth playback on modest hardware.
-- **Neon Aurora & 3 more themes.** Switch between **Neon Aurora**, **Dark**, **Light**, or **Match Windows**, plus nine accent colours and translucent acrylic chrome.
-- **100% Offline Voice Control (`Nova ...`).** Control playback or trigger app-wide actions from anywhere in Windows using bundled offline speech recognition — zero cloud, zero audio ever leaves your PC.
-- **Full Keyboard & D-Pad Navigation.** Built for 10-foot / couch use: navigate from the top navigation bar across shelves, details, settings, and dialogs using only Arrow keys, Enter, and Esc, with automatic cursor hiding.
-- **Private by default.** No accounts, no telemetry, no tracking. Metadata and subtitle services (TMDB, OMDb, OpenSubtitles, Subsource, Trakt) are completely optional and use your own keys.
-
----
-
-## What's New & Signature Features
-
-### 1. Offline Voice Control (`Nova ...`)
-
-<p align="center"><img src="docs/images/voice-control.jpg" alt="Nova Media 100% offline voice control commands" /></p>
-
-Powered by **Vosk + NAudio**, Nova Media's voice engine stays completely off (zero RAM, zero microphone access) until you enable it in **Quick Setup** or **Settings → Voice**.
-
-- **Two listening modes:** **Push-to-Talk** (hold a global hotkey, default `V`) or **Open** (continuous listening with an RMS energy gate so room silence doesn't wake the recognizer).
-- **Player Control (Built-in & External):** Say `Nova Play`, `Nova Pause`, `Nova Stop`, `Nova Mute`, `Nova Fullscreen`, `Nova Back`, `Nova Skip Forward/Back`, `Nova Volume Up/Down`, `Nova Next/Previous`, `Nova Subtitle`, or `Nova Audio`. Presets automatically adapt hotkeys for **Nova Media**, **VLC**, **MPC-HC**, **MPC-BE**, **PotPlayer**, **mpv**, and **mpv.net**.
-- **Global App Control (works from any app with Toast feedback):**
-  - `Nova Find Subtitles` · `Nova Rescan`
-  - `Nova App Fullscreen` · `Nova Exit Fullscreen`
-  - `Nova Continue Watching` *(launches your latest in-progress title immediately)*
-  - `Nova Light` · `Nova Dark` · `Nova Neon`
-  - `Nova Go Home` · `Nova Open Movies` · `Nova Open Shows` · `Nova Open Settings`
-  - `Nova Show App` · `Nova Minimize` · `Nova Play Random` · `Nova Stop Playback`
-
-### 2. 5-Step Quick Setup Wizard
-
-<p align="center"><img src="docs/images/quick-setup.jpg" alt="Nova Media 5-step Quick Setup wizard" /></p>
-
-Accessible anytime from **Quick Setup** in the top bar's menu (runs non-modally so you can still minimize or use the main window):
-
-1. **Library:** Point Nova Media at your local or NAS media folders.
-2. **Player:** Choose the built-in player or an external player — Nova Media **auto-detects** installed players (via App Paths, Program Files, `PATH`, and Uninstall registry) and lets you **Browse** for an `.exe` right inside the wizard.
-3. **Voice:** Toggle offline voice control, select your microphone, pick Push-to-Talk or Open mode, and preview your active commands.
-4. **Keys & Subtitles:** Add optional free keys for TMDB, OMDb, **OpenSubtitles**, and **Subsource**, choose your preferred subtitle source and download languages, and test each key inline.
-5. **Theme:** Pick **Dark**, **Light**, **Neon Aurora**, or **Match Windows** with live preview.
+<p align="center">
+  <a href="https://github.com/prof-javad/NovaMedia/releases/latest"><strong>⬇ Download Latest Release</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#nova-media-vs-alternatives">Compare</a>
+  &nbsp;·&nbsp;
+  <a href="#features">Features</a>
+  &nbsp;·&nbsp;
+  <a href="#build-from-source">Build from Source</a>
+  &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
 ---
 
-## Screenshots
+## Why Nova Media?
 
-| | |
-|---|---|
-| ![Home](docs/images/home.png) | ![Movies](docs/images/movies.png) |
-| **Home.** Continue watching, recently added, genres, and custom shelves. | **Library.** Posters, unwatched markers, sorting, and filtering. |
-| ![Show details](docs/images/details.png) | ![Player](docs/images/player.png) |
-| **Details.** Title logos, resume progress, episodes, cast, and ratings. | **Player.** `libmpv` with Modern, VLC, Classic, and Floating bars. |
+Most media apps force a choice: a bare video player with no library, or a heavy background server you have to configure and maintain. **Nova Media** is a native Windows desktop app that gives you a rich streaming-style poster wall for your local files and network shares — with a high-performance `libmpv` player built right in.
+
+- **No server, no accounts, no telemetry.** Install, point it at your folders, and start watching.
+- **Your files stay untouched.** Nova Media never moves, renames, or uploads your media.
+- **Built for both desk and couch.** Seamless mouse, keyboard, D-Pad, and air-mouse navigation with automatic cursor hiding.
+- **Private by default.** Metadata and subtitle keys (TMDB, OMDb, OpenSubtitles, Subsource, Trakt) are optional and stay locally in your `config.json`.
+
+---
+
+## Nova Media vs Alternatives
+
+Every app below is great at what it was designed for. Here is an honest look at how **Nova Media** compares for **local Windows desktop & couch playback**:
+
+| Feature | **Nova Media** | Jellyfin | Plex | Kodi |
+|---|:---:|:---:|:---:|:---:|
+| **No background server required** | ✅ | ❌ | ❌ | ✅ |
+| **100% offline voice control (built-in)** | ✅ | ❌ | ❌ | ❌ |
+| **Fullscreen online trailers (1-click / voice)** | ✅ | ➖ | ➖ | ➖ |
+| **Startup intro videos (built-in + custom + preview)** | ✅ | ➖ | ➖ | ➖ |
+| **Built-in `libmpv` engine (D3D11, HDR tone mapping)** | ✅ | ➖ | ➖ | ➖ |
+| **Zero-account, private by default** | ✅ | ✅ | ❌ | ✅ |
+| **D-Pad / couch / air-mouse friendly UI** | ✅ | ➖ | ➖ | ✅ |
+| **Built-in subtitle downloader (OpenSubtitles & Subsource)** | ✅ | ➖ | ➖ | ➖ |
+| **Fast native Windows installer & portable zip** | ✅ | ➖ | ➖ | ✅ |
+| **Remote streaming to phones / smart TVs** | ❌ | ✅ | ✅ | ➖ |
+
+*Legend: `✅` Built-in out of the box · `➖` Requires plugins, add-ons, paid tier, or extra setup · `❌` Not designed for / not supported*
 
 ---
 
 ## Features
 
-**Library & Discovery**
-- Scans local folders and network shares; separates movies and TV shows automatically.
-- Rich artwork, summaries, genres, cast/crew, and episode stills from [TMDB](https://www.themoviedb.org/); IMDb & Rotten Tomatoes scores via [OMDb](https://www.omdbapi.com/).
-- Continue watching, recently added, unwatched, top rated, genres, favourites, custom **Collections**, **Box sets**, and rule-based **Smart playlists**.
-- Version picker for multiple copies (e.g. 1080p & 4K), Extras/Trailers grouping, per-folder PIN lock, **Metadata language** selector, and optional two-way [Trakt](https://trakt.tv/) sync.
+### 1. Cinematic Home & Poster Library
 
-**Player & Subtitles**
-- `libmpv` playback with D3D11 hardware decoding, HDR tone mapping, WASAPI exclusive audio, equaliser, compressor, spatial sound, and optional `mpv.conf` support.
-- **Skip intro, recap & credits** (from chapter markers or per-season user marks) and **Up Next** countdown.
-- **Multi-provider Subtitles:** Embedded tracks, local sidecar files, [OpenSubtitles](https://www.opensubtitles.com/), and **Subsource**, with selectable languages and per-video size/position/delay memory.
-- **Smart External Player Fallback:** Play in **VLC**, **PotPlayer**, **MPC-HC/BE**, **mpv**, **mpv.net**, or any custom `.exe` (with resume & subtitle handoff). If a chosen external player isn't found at playback time, Nova Media offers to locate its `.exe` or immediately play with the built-in engine.
-- Seek-bar preview thumbnails, mouse-wheel scrubbing, A-B loop, frame step, snapshots, recording, sleep timer, and miniplayer.
+Browse movies, TV shows, collections, box sets, unwatched titles, and smart playlists in a clean, fast top-bar layout with customizable Home rows, poster sizing, ratings (TMDB, IMDb, Rotten Tomatoes), and instant search.
 
-**Windows Integration**
-- Standard Windows installer (`NovaMedia-<version>-win-x64-setup.exe`) with selectable install directory (defaults to `%LOCALAPPDATA%\Programs\Nova Media` or `Program Files\Nova Media`), Start Menu & optional Desktop shortcuts, and Windows "Open with" file associations.
-- Portable build (`NovaMedia-<version>-win-x64-portable.zip`) extracted cleanly inside a `Nova Media\` folder, storing all data in `data\` beside `NovaMedia.exe`.
-- Single-instance forwarding, taskbar progress & jump list, system media keys, tray icon, start with Windows, auto-hide taskbar reveal in fullscreen, and in-app GitHub release update checker.
+<p align="center">
+  <img src="docs/images/movies.jpg" alt="Nova Media Movies library poster wall" width="100%" />
+</p>
+
+### 2. Rich Details Pages & Fullscreen Trailers
+
+Every movie and series gets a full backdrop, logo, summary, ratings, cast & crew pages, episode thumbnails, multi-version picker (e.g. 1080p vs 4K), and direct actions:
+
+- **Watch Trailer** — right-click any poster, open the 3-dot menu on a Details page, or say **`Show Trailer`** to stream trailers fullscreen online with keyboard controls and instant return to your exact position.
+- **Find subtitles** directly from the context menu or 3-dot menu (**OpenSubtitles** & **Subsource**).
+- **Delete from disk** (with a confirmation dialog that defaults to **No** to prevent accidental deletion).
+- **Edit details** to override title, year, summary, genres, poster, or backdrop.
+
+<p align="center">
+  <img src="docs/images/details.jpg" alt="Nova Media Movie Details page showing Rogue One" width="100%" />
+</p>
+
+### 3. 100% Offline Voice Control (`Nova ...`)
+
+Powered by **Vosk + NAudio**, speech recognition runs **100% offline** on your PC — zero cloud, zero audio ever leaves your computer. It stays completely off until you enable it in **Quick Setup** or **Settings → Voice**.
+
+- **Two listening modes:** **Push to talk** (hold a global hotkey) or **Always listening** (continuous listening with pre-roll buffering).
+- **Manual microphone tuning:** adjust **Microphone sensitivity** directly and use the live **Listen** toggle to hear your mic while calibrating.
+- **Works with built-in and external players:** presets adapt automatically for **Nova Media**, **VLC**, **MPC-HC**, **MPC-BE**, **PotPlayer**, **mpv**, and **mpv.net**.
+- **Global App Control** (with top-left unified Toast feedback): `Nova Play` / `Pause` / `Stop` / `Mute` / `Fullscreen`, `Show Trailer`, `Find Subtitles`, `Rescan`, `Continue Watching`, `Light` / `Dark` / `Neon`, `Go Home`, `Open Movies`, `Open Shows`, `Open Settings`, and more.
+
+<p align="center">
+  <img src="docs/images/voice-settings.jpg" alt="Nova Media Offline voice commands settings page" width="100%" />
+</p>
+
+### 4. Startup Intro Videos & Customization
+
+Open Nova Media with a short console-style startup intro while your library finishes loading smoothly in the background (powered by `libmpv` with zero Windows Media Player dependency):
+
+- **Multiple built-in intros:** **Wednesday** *(default)*, **Star Wars**, and **The Witcher**.
+- **Add your own intro:** upload any `.mp4`, `.webm`, `.mkv`, `.mov`, `.m4v`, or `.avi` and **Preview** it right inside **Settings → Interface** without restarting.
+- **Instant skip:** click or press any key to fade straight into Home — with full protection against accidental click-through or key repeats.
+- **Themes & accents:** **Neon Aurora**, **Dark**, **Light**, and **Match Windows**, plus 10 selectable accent colors (including **Neon** on every theme).
+- **Fast Windows startup:** uses Task Scheduler for immediate launch on sign-in and clean relaunch after in-app updates.
+
+<p align="center">
+  <img src="docs/images/intro-settings.jpg" alt="Nova Media Interface settings showing Intro video selector and controller styles" width="100%" />
+</p>
+
+### 5. High-Performance `libmpv` Video Player
+
+- Zero-copy **D3D11 hardware decoding**, **HDR-to-SDR tone mapping**, and smooth `audio`-synced playback tuned for low-overhead GPUs.
+- **4 controller styles:** **Modern**, **VLC**, **Classic bar**, and **Floating pill**.
+- **Seek-bar thumbnail previews**, **Skip intro / recap / credits**, **Up Next** auto-play, bookmarks, audio equalizer/night mode, and automatic fuzzy subtitle loading.
+- **Smart external player detection** (auto-detects VLC, PotPlayer, MPC-HC/BE, mpv, mpv.net, or browse for any `.exe`).
+
+<p align="center">
+  <img src="docs/images/player.png" alt="Nova Media built-in libmpv video player" width="100%" />
+</p>
 
 ---
 
-## Install
+## Installation
 
-1. Download **`NovaMedia-<version>-win-x64-setup.exe`** (installer) or **`NovaMedia-<version>-win-x64-portable.zip`** (portable) from the [latest release](https://github.com/prof-javad/NovaMedia/releases/latest).
-2. Run the installer (or unzip the portable archive anywhere — it extracts cleanly into a `Nova Media` folder).
-3. Launch **Nova Media** and follow **Quick Setup**.
+Download the latest release from [GitHub Releases](https://github.com/prof-javad/NovaMedia/releases/latest):
 
-**Requirements:** Windows 10 (version 1809 or newer, 64-bit). **No separate .NET installation is required** — the `.NET 10` runtime, `libmpv`, and offline Vosk voice model are all bundled.
+1. **Windows Installer (recommended):** `NovaMedia-*-win-x64-setup.exe`
+   - Installs per-user (no admin rights required) with in-app update checking and automatic relaunch.
+2. **Portable ZIP:** `NovaMedia-*-win-x64-portable.zip`
+   - Extract anywhere and run `NovaMedia.exe`. Add an empty `portable.txt` beside it to store settings, database, and logs in a local `data\` folder.
 
-> **Note on SmartScreen:** Releases are currently unsigned, so Windows SmartScreen may show a warning on first launch (*More info* → *Run anyway*). You can verify your download against `SHA256SUMS.txt` on the release page.
+Each release publishes `SHA256SUMS.txt` so you can verify your download.
 
-### Optional API Keys (Artwork, Ratings & Subtitles)
+---
 
-Nova Media plays local files out of the box with zero keys. To fetch artwork, ratings, or online subtitles, add free keys in **Quick Setup** or **Settings → Accounts**:
+## Optional API Keys
 
-| Service | Used for | Where to get a key |
-|---|---|---|
-| TMDB | Posters, backdrops, summaries, cast | <https://www.themoviedb.org/settings/api> |
-| OMDb | IMDb & Rotten Tomatoes scores (optional) | <https://www.omdbapi.com/apikey.aspx> |
-| OpenSubtitles | Online subtitle search (optional) | <https://www.opensubtitles.com/consumers> |
-| Subsource | Online subtitle search (optional) | <https://subsource.net/> |
-| Trakt | Two-way watched sync (optional) | <https://trakt.tv/oauth/applications> |
+Nova Media works out of the box with local files. To fetch rich artwork, ratings, and subtitles, add your own free keys in **Quick Setup** or **Settings → Accounts**:
 
-Keys stay in `config.json` on your PC and are only sent to their respective service.
+| Service | Purpose |
+|---|---|
+| [TMDB](https://www.themoviedb.org/settings/api) | Posters, backdrops, logos, summaries, cast, ratings, box sets & trailers |
+| [OMDb](https://www.omdbapi.com/apikey.aspx) | IMDb and Rotten Tomatoes scores |
+| [OpenSubtitles](https://www.opensubtitles.com/en/consumers) | Automatic & manual subtitle search/download |
+| [Subsource](https://subsource.net/) | Alternative subtitle provider |
+| [Trakt](https://trakt.tv/oauth/applications) | Optional watch-history & progress sync |
 
 ---
 
 ## Build from Source
 
-To build and run from source, you need the [.NET 10 SDK](https://dotnet.microsoft.com/download) on Windows, `libmpv-2.dll` (x64), and optionally a Vosk English model (for offline voice commands):
+Requires [.NET 10 SDK](https://dotnet.microsoft.com/download) on Windows, `libmpv-2.dll` (x64), and optionally the Vosk English model for offline voice control:
 
 ```powershell
 git clone https://github.com/prof-javad/NovaMedia.git
 cd NovaMedia
 
 # Place libmpv-2.dll in third_party\libmpv\
-# (Optional for voice control) Place extracted vosk-model-small-en-us-0.15 in third_party\vosk-model\
+# (Optional) Extract vosk-model-small-en-us-0.15 into third_party\vosk-model\
 dotnet build Lumina.sln -c Release
 dotnet run --project src/Lumina -c Release
 ```
@@ -151,33 +190,32 @@ powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -NoKeys
 
 ## Documentation
 
-| | |
+| Guide | Description |
 |---|---|
 | [Getting started](docs/getting-started.md) | Install, first run, adding folders, keys |
-| [User guide](docs/user-guide.md) | The library, details pages, the player, subtitles, touch |
-| [Keyboard and mouse shortcuts](docs/shortcuts.md) | Default shortcuts and rebinding |
-| [Settings reference](docs/settings.md) | Settings pages and options |
-| [Troubleshooting](docs/troubleshooting.md) | Stutter, blocked services, missing posters, SmartScreen |
-| [Architecture](docs/architecture.md) | Project layout and architecture |
-| [Development](docs/development.md) | Building, testing, and packaging |
-| [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) | Release history and upcoming work |
+| [User guide](docs/user-guide.md) | Library, details, player, subtitles, touch |
+| [Keyboard & mouse shortcuts](docs/shortcuts.md) | Default shortcuts and custom rebinding |
+| [Settings reference](docs/settings.md) | All settings categories and options |
+| [Troubleshooting](docs/troubleshooting.md) | Stutter, blocked services, SmartScreen, artwork |
+| [Architecture](docs/architecture.md) · [Development](docs/development.md) | Project layout, building, testing & packaging |
+| [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) | Version history and current status |
 | [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) | Community guidelines |
 
 ---
 
-## Privacy
+## Special Thanks
 
-Nova Media contains **no accounts, no telemetry, and no crash reporting**. Network requests are made only when you configure or trigger them (TMDB, OMDb, OpenSubtitles, Subsource, Trakt, or the optional daily GitHub release check in **Settings → Advanced**).
+A heartfelt thank you to the creators and open-source projects that made Nova Media possible:
 
-## Credits & Licences
+- **[Lumina](https://github.com/shiftedx/lumina)** by `shiftedx` — the original project that Nova Media was forked from and built upon.
+- **[subsourceCLI](https://github.com/saeedrss/subsourceCLI)** by `saeedrss` — for inspiring and powering the automatic Persian subtitle download workflow.
 
-Nova Media is free and open-source software licensed under the **GNU General Public License v3.0 or later** ([LICENSE](LICENSE)), built on the Lumina codebase and powered by:
-- [mpv / libmpv](https://mpv.io/) & [FFmpeg](https://ffmpeg.org/)
-- [Vosk](https://alphacephei.com/vosk/) & [NAudio](https://github.com/naudio/NAudio)
-- [WPF-UI](https://github.com/lepoco/wpfui)
-- [Microsoft.Data.Sqlite](https://learn.microsoft.com/dotnet/standard/data/sqlite/)
-- [Inno Setup](https://jrsoftware.org/isinfo.php)
+## Privacy & Licences
+
+- **Privacy:** Nova Media has **no accounts, no telemetry, and no tracking**. Network traffic occurs only when you configure or trigger metadata, subtitles, trailers, Trakt sync, or update checks.
+- **Licence:** Free and open-source software under the **GNU General Public License v3.0 or later** ([LICENSE](LICENSE)), built on the Lumina codebase.
+- **Powered by:** [mpv / libmpv](https://mpv.io/) · [FFmpeg](https://ffmpeg.org/) · [Vosk](https://alphacephei.com/vosk/) · [NAudio](https://github.com/naudio/NAudio) · [WPF-UI](https://github.com/lepoco/wpfui) · [Microsoft.Data.Sqlite](https://learn.microsoft.com/dotnet/standard/data/sqlite/) · [Inno Setup](https://jrsoftware.org/isinfo.php)
 
 See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for full licence details.
 
-*This product uses the TMDB API but is not endorsed or certified by TMDB. Movie/TV metadata and images are provided by [TMDB](https://www.themoviedb.org/); ratings by [OMDb](https://www.omdbapi.com/). All third-party product names and marks belong to their respective owners.*
+*This product uses the TMDB API but is not endorsed or certified by TMDB. Movie/TV metadata and images are provided by [TMDB](https://www.themoviedb.org/); ratings by [OMDb](https://www.omdbapi.com/). All third-party names, logos, and media belong to their respective owners.*
