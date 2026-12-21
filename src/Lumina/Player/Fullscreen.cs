@@ -34,6 +34,9 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     struct MonitorInfo { public int Size; public Rect32 Monitor, Work; public uint Flags; }
 
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point32 pt, uint flags);
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out Point32 pt);
+    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
@@ -94,6 +97,8 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     WindowStyle _style;
     ResizeMode _resize;
     bool _topmost;
+    bool _wasActivatedSinceEnter;
+    long _enteredAt;
     Rect _bounds;
     (int X, int Y, int W, int H)? _fsBounds;
     HwndSource? _source;
@@ -115,10 +120,25 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
 
     void Post(Action action) => window.Dispatcher.BeginInvoke(action, System.Windows.Threading.DispatcherPriority.Background);
 
+    /// <summary>Ignore premature foreground bounces right after entering fullscreen or before the window has ever been activated.</summary>
+    public static bool ShouldIgnoreForegroundChange(bool wasActivatedSinceEnter, long elapsedMs, long graceMs = 600) =>
+        !wasActivatedSinceEnter || elapsedMs < graceMs;
+
+    bool IsClickOnOtherMonitor(IntPtr windowHwnd)
+    {
+        const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02;
+        bool mouseDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 || (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+        if (!mouseDown || !GetCursorPos(out var pt)) return false;
+        var winMon = MonitorFromWindow(windowHwnd, MONITOR_DEFAULTTONEAREST);
+        var curMon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+        return winMon != IntPtr.Zero && curMon != IntPtr.Zero && winMon != curMon;
+    }
+
     /// <summary>Move with the window that is in front: our own windows put fullscreen back on top, another program's send it behind.</summary>
     void FollowForeground()
     {
         if (!On) return;
+        if (ShouldIgnoreForegroundChange(_wasActivatedSinceEnter, Environment.TickCount64 - _enteredAt)) return;
         var fg = GetForegroundWindow();
         if (fg == IntPtr.Zero) return;
         GetWindowThreadProcessId(fg, out var pid);
@@ -130,10 +150,12 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
             if (!window.Topmost) window.Topmost = true;
             return;
         }
-        // Win+D (show desktop) brings the desktop itself to the front. Windows lowers the other windows but not a topmost one, so the picture would
-        // keep the desktop covered; a fullscreen window steps aside the same way it does for any other program.
+        // Win+D (show desktop) brings the desktop itself to the front. Windows lowers ordinary windows but not a topmost one,
+        // so minimize here — while ignoring desktop clicks on another monitor so dual-monitor browsing never self-minimizes.
         if (name is "Progman" or "WorkerW")
         {
+            var hwnd = new WindowInteropHelper(window).Handle;
+            if (hwnd != IntPtr.Zero && IsClickOnOtherMonitor(hwnd)) return;
             if (window.WindowState != WindowState.Minimized) window.WindowState = WindowState.Minimized;
             return;
         }
@@ -162,6 +184,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     void OnActivated(object? s, EventArgs e)
     {
         if (!On || window.WindowState == WindowState.Minimized) return;
+        _wasActivatedSinceEnter = true;
         window.Topmost = true;
         var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero || IsIconic(hwnd)) return;
@@ -321,6 +344,8 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
         var (x, y, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
         _reveal.Start();
         On = true;
+        _wasActivatedSinceEnter = window.IsActive;
+        _enteredAt = Environment.TickCount64;
         _foregroundProc = OnForegroundEvent;
         _foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, _foregroundProc, 0, 0, WINEVENT_OUTOFCONTEXT);
         _source = HwndSource.FromHwnd(hwnd);
@@ -333,6 +358,8 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     {
         if (!On) return;
         On = false;
+        _wasActivatedSinceEnter = false;
+        _enteredAt = 0;
         _fsBounds = null;
         if (_foregroundHook != IntPtr.Zero) { UnhookWinEvent(_foregroundHook); _foregroundHook = IntPtr.Zero; }
         _foregroundProc = null;

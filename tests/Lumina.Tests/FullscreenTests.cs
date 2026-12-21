@@ -182,6 +182,16 @@ public class FullscreenFrontTests
     [InlineData("TaskSwitcherWnd")]   // the Alt+Tab switcher itself: it is how the user looks, not where the user goes
     [InlineData("CabinetWClass")]
     public void AnotherProgramsWindowPushesFullscreenAside(string cls) => Assert.True(Fullscreen.StepAsideFor(cls));
+
+    [Theory]
+    [InlineData(false, 0, true)]
+    [InlineData(false, 5000, true)]
+    [InlineData(true, 0, true)]
+    [InlineData(true, 599, true)]
+    [InlineData(true, 600, false)]
+    [InlineData(true, 5000, false)]
+    public void ForegroundChangesAreIgnoredUntilActivatedAndAfterStartupGrace(bool wasActivated, long elapsedMs, bool expectedIgnore) =>
+        Assert.Equal(expectedIgnore, Fullscreen.ShouldIgnoreForegroundChange(wasActivated, elapsedMs));
 }
 
 public class MouseForwarderMathTests
