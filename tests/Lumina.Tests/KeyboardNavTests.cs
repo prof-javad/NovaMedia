@@ -1524,7 +1524,10 @@ public class KeyboardNavTests : IDisposable
                 };
                 win.RaiseEvent(down);
                 Assert.True(down.Handled);
-                Assert.True(introHost.IsHitTestVisible);
+                // When animations are enabled, IntroHost stays hit-testable through the fade;
+                // on headless VMs with ClientAreaAnimation == false, Complete() runs synchronously while _introSwallowButtons still swallows the release.
+                if (SystemParameters.ClientAreaAnimation)
+                    Assert.True(introHost.IsHitTestVisible);
 
                 Pump(450);
                 Assert.Equal(Visibility.Collapsed, introHost.Visibility);
