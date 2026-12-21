@@ -990,7 +990,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (AppSettings.Bool("interface.startFullscreen"))
             {
                 if (WindowState == WindowState.Minimized) _pendingStartFullscreen = true;
-                else _fs.Enter(keepChrome: true);
+                else
+                {
+                    _fs.Enter(keepChrome: true);
+                    _fs.RaiseOverTaskbar();
+                    Dispatcher.BeginInvoke(() => _fs.RaiseOverTaskbar(onlyIfShellOrSelf: true), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                }
             }
             if (Stage.Visibility == Visibility.Visible) return;
             FocusMode.SetKeyboard(this, true);

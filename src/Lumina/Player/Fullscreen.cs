@@ -37,6 +37,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int max);
@@ -158,7 +159,39 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
         SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 
-    void OnActivated(object? s, EventArgs e) { if (On) window.Topmost = true; }
+    void OnActivated(object? s, EventArgs e)
+    {
+        if (!On || window.WindowState == WindowState.Minimized) return;
+        window.Topmost = true;
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero || IsIconic(hwnd)) return;
+        var (x, y, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
+        SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+
+    /// <summary>Brings a newly entered fullscreen window to the foreground so Windows places it above the taskbar without requiring a click.</summary>
+    public void RaiseOverTaskbar(bool onlyIfShellOrSelf = false)
+    {
+        if (!On || !window.IsVisible || window.WindowState == WindowState.Minimized) return;
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero || IsIconic(hwnd)) return;
+        if (onlyIfShellOrSelf)
+        {
+            var fg = GetForegroundWindow();
+            if (fg != IntPtr.Zero)
+            {
+                GetWindowThreadProcessId(fg, out var pid);
+                var cls = new System.Text.StringBuilder(64);
+                GetClassName(fg, cls, cls.Capacity);
+                if (pid != (uint)Environment.ProcessId && !IsShellSurface(cls.ToString())) return;
+            }
+        }
+        var (x, y, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
+        window.Topmost = true;
+        SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        SetForegroundWindow(hwnd);
+        window.Activate();
+    }
 
     /// <summary>Records the monitor the window currently occupies so restoring from minimized returns to the same monitor.</summary>
     public void RememberMonitor()
