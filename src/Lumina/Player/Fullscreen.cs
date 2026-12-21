@@ -34,12 +34,16 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     struct MonitorInfo { public int Size; public Rect32 Monitor, Work; public uint Flags; }
 
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
-    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(Point32 pt, uint flags);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out Point32 pt);
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vKey);
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int w, int h, uint flags);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd, out Rect32 rect);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
+    [DllImport("user32.dll")] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string? cls, string? title);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc proc, IntPtr lParam);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
@@ -47,8 +51,11 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr module, WinEventProc proc, uint pid, uint tid, uint flags);
     [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
 
+    delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
     delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
     const uint EVENT_SYSTEM_FOREGROUND = 0x0003, WINEVENT_OUTOFCONTEXT = 0, OBJID_WINDOW = 0;
+    const int GWL_EXSTYLE = -20, WS_EX_TOPMOST = 0x00000008, WS_EX_TOOLWINDOW = 0x00000080;
+    const int VK_LWIN = 0x5B, VK_RWIN = 0x5C, VK_D = 0x44;
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
@@ -99,6 +106,8 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     bool _topmost;
     bool _wasActivatedSinceEnter;
     long _enteredAt;
+    long _lastShowDesktopSignalAt;
+    string _lastShowDesktopSignal = "";
     Rect _bounds;
     (int X, int Y, int W, int H)? _fsBounds;
     HwndSource? _source;
@@ -112,26 +121,98 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     // Fullscreen covers the taskbar by being topmost. A topmost window also stays over the window the user switches to (Alt+Tab, Win+D, a click),
     // and dropping the topmost flag alone is not enough: Windows then keeps it above every ordinary window, so the switch still seems to do nothing.
     // The window has to step down to the bottom of the order, and come back up when it is chosen again.
-    void OnDeactivated(object? s, EventArgs e) => Post(FollowForeground);
+    void OnDeactivated(object? s, EventArgs e)
+    {
+        CaptureShowDesktopSignals();
+        Post(FollowForeground);
+    }
+
     void OnForegroundEvent(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time)
     {
-        if (ev == EVENT_SYSTEM_FOREGROUND && idObject == OBJID_WINDOW) Post(FollowForeground);
+        if (ev == EVENT_SYSTEM_FOREGROUND && idObject == OBJID_WINDOW)
+        {
+            CaptureShowDesktopSignals();
+            Post(FollowForeground);
+        }
     }
 
     void Post(Action action) => window.Dispatcher.BeginInvoke(action, System.Windows.Threading.DispatcherPriority.Background);
 
     /// <summary>Ignore premature foreground bounces right after entering fullscreen or before the window has ever been activated.</summary>
-    public static bool ShouldIgnoreForegroundChange(bool wasActivatedSinceEnter, long elapsedMs, long graceMs = 600) =>
+    public static bool ShouldIgnoreForegroundChange(bool wasActivatedSinceEnter, long elapsedMs, long graceMs = 1200) =>
         !wasActivatedSinceEnter || elapsedMs < graceMs;
 
-    bool IsClickOnOtherMonitor(IntPtr windowHwnd)
+    /// <summary>Decides whether a desktop foreground event (Progman/WorkerW) represents a real Show Desktop action (Win+D / corner button / raised desktop).</summary>
+    public static bool ShouldMinimizeForDesktop(bool hasRecentShowDesktopSignal, bool desktopRaisedOverNormalWindows) =>
+        hasRecentShowDesktopSignal || desktopRaisedOverNormalWindows;
+
+    void CaptureShowDesktopSignals()
     {
-        const int VK_LBUTTON = 0x01, VK_RBUTTON = 0x02;
-        bool mouseDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 || (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
-        if (!mouseDown || !GetCursorPos(out var pt)) return false;
-        var winMon = MonitorFromWindow(windowHwnd, MONITOR_DEFAULTTONEAREST);
-        var curMon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
-        return winMon != IntPtr.Zero && curMon != IntPtr.Zero && winMon != curMon;
+        bool winDown = (GetAsyncKeyState(VK_LWIN) & 0x8000) != 0 || (GetAsyncKeyState(VK_RWIN) & 0x8000) != 0;
+        bool dDown = (GetAsyncKeyState(VK_D) & 0x8000) != 0;
+        if (winDown && dDown)
+        {
+            _lastShowDesktopSignalAt = Environment.TickCount64;
+            _lastShowDesktopSignal = "Win+D";
+            return;
+        }
+        if (IsCursorOverShowDesktopButton())
+        {
+            _lastShowDesktopSignalAt = Environment.TickCount64;
+            _lastShowDesktopSignal = "ShowDesktopButton";
+        }
+    }
+
+    static bool IsCursorOverShowDesktopButton()
+    {
+        if (!GetCursorPos(out var pt)) return false;
+        IntPtr tray = IntPtr.Zero;
+        while ((tray = FindWindowEx(IntPtr.Zero, tray, "Shell_TrayWnd", null)) != IntPtr.Zero)
+            if (IsCursorOverShowDesktopInTray(tray, pt)) return true;
+        IntPtr sec = IntPtr.Zero;
+        while ((sec = FindWindowEx(IntPtr.Zero, sec, "Shell_SecondaryTrayWnd", null)) != IntPtr.Zero)
+            if (IsCursorOverShowDesktopInTray(sec, pt)) return true;
+        return false;
+    }
+
+    static bool IsCursorOverShowDesktopInTray(IntPtr trayHwnd, Point32 pt)
+    {
+        var notify = FindWindowEx(trayHwnd, IntPtr.Zero, "TrayNotifyWnd", null);
+        if (notify == IntPtr.Zero) return false;
+        var btn = FindWindowEx(notify, IntPtr.Zero, "TrayShowDesktopButtonWClass", null);
+        if (btn == IntPtr.Zero || !GetWindowRect(btn, out var rc)) return false;
+        return pt.X >= rc.Left - 2 && pt.X <= rc.Right + 2 && pt.Y >= rc.Top - 2 && pt.Y <= rc.Bottom + 2;
+    }
+
+    /// <summary>True when Windows actually lowered or covered all normal app windows under the desktop (Show Desktop mode).</summary>
+    static bool IsDesktopRaisedOverNormalWindows(IntPtr desktopHwnd, IntPtr selfHwnd)
+    {
+        bool seenDesktop = false;
+        int normalAbove = 0;
+        int normalTotal = 0;
+
+        EnumWindows((h, _) =>
+        {
+            if (h == desktopHwnd) { seenDesktop = true; return true; }
+            if (h == selfHwnd || !IsWindowVisible(h)) return true;
+
+            int ex = GetWindowLong(h, GWL_EXSTYLE);
+            if ((ex & (WS_EX_TOPMOST | WS_EX_TOOLWINDOW)) != 0) return true;
+
+            var cls = new System.Text.StringBuilder(64);
+            GetClassName(h, cls, cls.Capacity);
+            if (IsShellSurface(cls.ToString())) return true;
+
+            GetWindowThreadProcessId(h, out var pid);
+            if (pid == (uint)Environment.ProcessId) return true;
+
+            normalTotal++;
+            if (!IsIconic(h) && !seenDesktop) normalAbove++;
+            return true;
+        }, IntPtr.Zero);
+
+        // Only count as raised when other ordinary app windows exist and none remain un-minimized above the desktop.
+        return normalTotal > 0 && normalAbove == 0;
     }
 
     /// <summary>Move with the window that is in front: our own windows put fullscreen back on top, another program's send it behind.</summary>
@@ -150,12 +231,18 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
             if (!window.Topmost) window.Topmost = true;
             return;
         }
-        // Win+D (show desktop) brings the desktop itself to the front. Windows lowers ordinary windows but not a topmost one,
-        // so minimize here — while ignoring desktop clicks on another monitor so dual-monitor browsing never self-minimizes.
+        // Only minimize on Progman/WorkerW when Show Desktop (Win+D, taskbar corner button, or raised desktop) actually happened —
+        // never on ordinary desktop focus, dual-monitor desktop clicks, or launch/console-exit focus bounces.
         if (name is "Progman" or "WorkerW")
         {
+            CaptureShowDesktopSignals();
+            bool recentSignal = _lastShowDesktopSignalAt != 0 && Environment.TickCount64 - _lastShowDesktopSignalAt < 1000;
             var hwnd = new WindowInteropHelper(window).Handle;
-            if (hwnd != IntPtr.Zero && IsClickOnOtherMonitor(hwnd)) return;
+            bool raised = hwnd != IntPtr.Zero && IsDesktopRaisedOverNormalWindows(fg, hwnd);
+            if (!ShouldMinimizeForDesktop(recentSignal, raised)) return;
+            var reason = recentSignal ? _lastShowDesktopSignal : "DesktopRaised";
+            _lastShowDesktopSignalAt = 0;
+            Lumina.Diagnostics.Log.Info($"Fullscreen minimized for {name} ({reason})");
             if (window.WindowState != WindowState.Minimized) window.WindowState = WindowState.Minimized;
             return;
         }
@@ -346,6 +433,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
         On = true;
         _wasActivatedSinceEnter = window.IsActive;
         _enteredAt = Environment.TickCount64;
+        _lastShowDesktopSignalAt = 0;
         _foregroundProc = OnForegroundEvent;
         _foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, IntPtr.Zero, _foregroundProc, 0, 0, WINEVENT_OUTOFCONTEXT);
         _source = HwndSource.FromHwnd(hwnd);
@@ -360,6 +448,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
         On = false;
         _wasActivatedSinceEnter = false;
         _enteredAt = 0;
+        _lastShowDesktopSignalAt = 0;
         _fsBounds = null;
         if (_foregroundHook != IntPtr.Zero) { UnhookWinEvent(_foregroundHook); _foregroundHook = IntPtr.Zero; }
         _foregroundProc = null;

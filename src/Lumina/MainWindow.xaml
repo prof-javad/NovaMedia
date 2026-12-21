@@ -838,5 +838,10 @@
         <Border x:Name="MirrorHost" Grid.Row="1" Grid.RowSpan="3" Panel.ZIndex="3" Opacity="0" IsHitTestVisible="False" VerticalAlignment="Bottom" HorizontalAlignment="Center" Visibility="Collapsed" />
         <!-- Fullscreen online trailer theatre; lazily initialized only when a trailer is opened. -->
         <Border x:Name="TrailerHost" Grid.Row="0" Grid.RowSpan="4" Background="Black" Visibility="Collapsed" Panel.ZIndex="10" />
+        <!-- Full-window startup intro overlay: plays intro.mp4 via bundled libmpv (zero WMP dependency), then smoothly fades black into Home with zero flash. -->
+        <Grid x:Name="IntroHost" Grid.Row="0" Grid.RowSpan="4" Background="Black" Visibility="Collapsed" Panel.ZIndex="20"
+              Focusable="True" FocusVisualStyle="{x:Null}" MouseDown="OnIntroSkipClick">
+            <Border x:Name="IntroVideoHost" Background="Black" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+        </Grid>
     </Grid>
 </ui:FluentWindow>

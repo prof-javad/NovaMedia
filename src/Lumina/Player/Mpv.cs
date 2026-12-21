@@ -53,6 +53,23 @@ public sealed class Mpv : IDisposable
         _ => "Playback stopped because of an error (" + error + ").",
     };
 
+    /// <summary>Lightweight libmpv instance without Lumina's OSC scripts or input bindings (e.g. for the startup intro).</summary>
+    public Mpv(IntPtr hostHwnd, IReadOnlyDictionary<string, string> options)
+    {
+        _h = mpv_create();
+        if (_h == IntPtr.Zero) throw new InvalidOperationException("mpv_create failed (is libmpv-2.dll next to the exe?)");
+
+        Opt("wid", hostHwnd.ToInt64().ToString());
+        Opt("config", "no");
+        foreach (var (k, v) in options)
+            if (mpv_set_option_string(_h, k, v) < 0) BadOptions.Add(k);
+
+        Check(mpv_initialize(_h), "mpv_initialize");
+
+        _pump = new Thread(Pump) { IsBackground = true, Name = "mpv-intro-events" };
+        _pump.Start();
+    }
+
     public Mpv(IntPtr hostHwnd, string configDir, string extraOptions = "")
     {
         _h = mpv_create();

@@ -187,11 +187,19 @@ public class FullscreenFrontTests
     [InlineData(false, 0, true)]
     [InlineData(false, 5000, true)]
     [InlineData(true, 0, true)]
-    [InlineData(true, 599, true)]
-    [InlineData(true, 600, false)]
+    [InlineData(true, 1199, true)]
+    [InlineData(true, 1200, false)]
     [InlineData(true, 5000, false)]
     public void ForegroundChangesAreIgnoredUntilActivatedAndAfterStartupGrace(bool wasActivated, long elapsedMs, bool expectedIgnore) =>
         Assert.Equal(expectedIgnore, Fullscreen.ShouldIgnoreForegroundChange(wasActivated, elapsedMs));
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public void DesktopForegroundOnlyMinimizesForRealShowDesktop(bool hasSignal, bool desktopRaised, bool expectedMinimize) =>
+        Assert.Equal(expectedMinimize, Fullscreen.ShouldMinimizeForDesktop(hasSignal, desktopRaised));
 }
 
 public class MouseForwarderMathTests

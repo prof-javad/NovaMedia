@@ -33,6 +33,7 @@ public class KeyboardNavTests : IDisposable
             ["LUMINA_CONFIG"] = Path.Combine(_dir, "cfg.json"),
             ["LUMINA_LOG"] = Path.Combine(_dir, "logs"),
             ["LUMINA_ART"] = Path.Combine(_dir, "art"),
+            ["LUMINA_NO_INTRO"] = "1",
         })
         {
             _old[k] = Environment.GetEnvironmentVariable(k);
@@ -1420,6 +1421,58 @@ public class KeyboardNavTests : IDisposable
                 Environment.SetEnvironmentVariable("LUMINA_CATEGORY", prevCat);
             }
         });
+    }
+
+    [Fact]
+    public void StartupIntroOverlayShowsWhenEnabledAndSkipsCleanly()
+    {
+        var oldNoIntro = Environment.GetEnvironmentVariable("LUMINA_NO_INTRO");
+        Environment.SetEnvironmentVariable("LUMINA_NO_INTRO", null);
+        try
+        {
+            RunSta(() =>
+            {
+                Config.Save(new Dictionary<string, string>
+                {
+                    ["general.tour"] = "false",
+                    ["general.scanOnStart"] = "false",
+                    ["updates.onStart"] = "false",
+                    ["privacy.fetchArtwork"] = "false",
+                    ["interface.startFullscreen"] = "false",
+                    ["interface.playIntro"] = "true",
+                });
+
+                var win = new MainWindow { Width = 1280, Height = 720 };
+                win.Show();
+                Pump(150);
+
+                var introHost = (Grid)win.FindName("IntroHost");
+                Assert.Equal(Visibility.Visible, introHost.Visibility);
+
+                // Toasts raised while the intro is visible stay hidden and only appear after the intro finishes
+                FloatingToast.CloseCurrent();
+                var showGlobal = typeof(MainWindow).GetMethod("ShowGlobalToast",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                showGlobal.Invoke(win, new object?[] { "No microphone detected.", 1800, FloatingToast.ToastKind.Error });
+                Pump(80);
+                var duringIntro = Application.Current.Windows.OfType<FloatingToast>().SingleOrDefault();
+                Assert.True(duringIntro == null || !duringIntro.IsVisible);
+
+                // Any key cleanly triggers smooth skip fade-out, releases IntroHost, and then shows the deferred toast
+                Press(win, Key.Space);
+                Pump(500);
+                Assert.Equal(Visibility.Collapsed, introHost.Visibility);
+                var afterIntro = Application.Current.Windows.OfType<FloatingToast>().SingleOrDefault();
+                Assert.NotNull(afterIntro);
+                Assert.True(afterIntro!.IsVisible);
+                FloatingToast.CloseCurrent();
+                win.Close();
+            });
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("LUMINA_NO_INTRO", oldNoIntro);
+        }
     }
 
     [Fact]

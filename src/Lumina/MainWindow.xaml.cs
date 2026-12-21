@@ -386,7 +386,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void UpdateBillboardPlayback() =>
         Billboard.SetActive(_page == Page.Home && IsActive && WindowState != WindowState.Minimized
-                            && Stage.Visibility != Visibility.Visible && !_trailerFullscreen && Billboard.IsVisible);
+                            && Stage.Visibility != Visibility.Visible && !_trailerFullscreen && !_introActive && Billboard.IsVisible);
 
     // ================= right-click menus =================
 
@@ -854,7 +854,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         };
         Loaded += (_, _) => { if (!_backgroundInitDone) MaybeCheckOnStart(); };
         if (AppSettings.Bool("general.tour") && !App.Launch.HasMedia)
-            Loaded += (_, _) => Dispatcher.BeginInvoke(() =>
+            Loaded += (_, _) => Dispatcher.BeginInvoke(() => RunAfterIntro(() =>
             {
                 var tmdbBefore = Config.Raw("tmdbKey");
                 Onboarding.Show(this, PickAndAddFolder, () =>
@@ -862,7 +862,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     Refresh();                                                         // the missing-key banner may need to go
                     if (Config.Raw("tmdbKey") != tmdbBefore && Db.Roots().Count > 0) _ = Rescan();   // a key added after a folder: dress the library now
                 });
-            }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         Topmost = AppSettings.Bool("interface.keepOnTop");
         RestoreWindow();
         SourceInitialized += (_, _) => FitToScreen();
@@ -889,7 +889,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (Environment.GetEnvironmentVariable("LUMINA_SEED_ROOT") is { Length: > 0 } seed) Db.AddRoot(seed);
         Closing += OnWindowClosing;
         Application.Current.SessionEnding += (_, _) => _quitting = true;       // Windows is signing out or shutting down: never hold that up
-        Closed += (_, _) => { FloatingToast.CloseCurrent(); Lumina.Themes.ThemeManager.ThemeChanged -= UpdateAurora; _auroraStory?.Stop(); _micMonitor.Dispose(); _voice?.Dispose(); _trailerOverlay?.Dispose(); LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
+        Closed += (_, _) => { DisposeIntro(); FloatingToast.CloseCurrent(); Lumina.Themes.ThemeManager.ThemeChanged -= UpdateAurora; _auroraStory?.Stop(); _micMonitor.Dispose(); _voice?.Dispose(); _trailerOverlay?.Dispose(); LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
         // mpv's window lives on its own thread and never gets keyboard focus from us, so forward keys to it.
         PreviewKeyDown += OnPlayerKey;
         PreviewKeyDown += OnBrowseKey;
@@ -919,6 +919,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         bool mouseMoved = false;
         AddHandler(PreviewKeyDownEvent, new KeyEventHandler((_, e) =>
         {
+            if (_introActive)
+            {
+                FinishIntro(fadeMs: 280);
+                e.Handled = true;
+                return;
+            }
             // The back key of the air mouse and Escape close the keyboard first, before they move a page.
             if (KeyPadHost.Visibility == Visibility.Visible && e.Key is Key.Escape or Key.BrowserBack)
             {
@@ -999,13 +1005,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             }
             if (Stage.Visibility == Visibility.Visible) return;
             FocusMode.SetKeyboard(this, true);
-            NavHome.Focus();
+            if (_introActive) IntroHost.Focus();
+            else NavHome.Focus();
             if (!_backgroundInitDone) ApplyVoiceSettings();
             Lumina.Themes.ThemeManager.ThemeChanged += UpdateAurora;
             UpdateAurora();
             WireNavPreview();
+            if (_introActive) StartIntro();
         };
         Loaded += (_, _) => Dispatcher.BeginInvoke(NameTitleBarButtons, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        PrepareIntro();
         Refresh();
         UpdateTraktButton();
         if (App.Launch.HasMedia || App.Launch.Problems is { Count: > 0 }) Loaded += (_, _) => OpenFromLaunch(App.Launch);
@@ -1019,6 +1028,257 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         // and LUMINA_DETAILS=<title> opens that title's page after the library has loaded
         if (Environment.GetEnvironmentVariable("LUMINA_DETAILS") is { Length: > 0 } startTitle)
             Loaded += async (_, _) => { await Task.Delay(1500); if (_entries.FirstOrDefault(x => x.Title.Contains(startTitle, StringComparison.OrdinalIgnoreCase)) is { } hit) ShowDetails(hit.Key); };
+    }
+
+    // ================= startup intro =================
+
+    bool _introActive;
+    bool _introFading;
+    bool _introStarted;
+    bool _introFileLoaded;
+    string? _introPath;
+    Mpv? _introMpv;
+    MpvHost? _introMpvHost;
+    readonly List<Action> _afterIntro = new();
+    (string Message, int Ms, FloatingToast.ToastKind? Kind, bool AppOnly)? _pendingIntroToast;
+    System.Windows.Threading.DispatcherTimer? _introPollTimer;
+    System.Windows.Threading.DispatcherTimer? _introGuardTimer;
+
+    static string? ResolveIntroPath()
+    {
+        var p1 = Path.Combine(AppContext.BaseDirectory, "Assets", "Brand", "intro.mp4");
+        if (File.Exists(p1)) return p1;
+        var p2 = Path.Combine(AppContext.BaseDirectory, "intro.mp4");
+        return File.Exists(p2) ? p2 : null;
+    }
+
+    static bool ShouldSkipIntroByEnvironment() =>
+        Environment.GetEnvironmentVariable("LUMINA_NO_INTRO") == "1"
+        || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LUMINA_PAGE"))
+        || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LUMINA_DETAILS"))
+        || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LUMINA_EDIT"));
+
+    void PrepareIntro()
+    {
+        if (App.Launch.HasMedia || App.Launch.Background || ShouldSkipIntroByEnvironment()) return;
+        if (!AppSettings.Bool("interface.playIntro")) return;
+        var path = ResolveIntroPath();
+        if (path == null) return;
+
+        _introPath = path;
+        _introActive = true;
+        _introFading = false;
+        _introStarted = false;
+        _introFileLoaded = false;
+        IntroHost.BeginAnimation(OpacityProperty, null);
+        IntroHost.Opacity = 1;
+        IntroHost.IsHitTestVisible = true;
+        IntroVideoHost.Visibility = Visibility.Visible;
+        IntroHost.Visibility = Visibility.Visible;
+    }
+
+    void StartIntro()
+    {
+        if (!_introActive || _introStarted || _introPath == null) return;
+        _introStarted = true;
+        try
+        {
+            var host = new MpvHost();
+            _introMpvHost = host;
+            IntroVideoHost.Child = host;
+            IntroVideoHost.UpdateLayout();
+
+            if (host.Hwnd == IntPtr.Zero)
+            {
+                FinishIntro(fadeMs: 180);
+                return;
+            }
+
+            var opts = new Dictionary<string, string>
+            {
+                ["load-scripts"] = "no",
+                ["osc"] = "no",
+                ["osd-level"] = "0",
+                ["input-default-bindings"] = "no",
+                ["input-vo-keyboard"] = "no",
+                ["cursor-autohide"] = "always",
+                ["keep-open"] = "yes",
+                ["hwdec"] = "auto-safe",
+                ["vo"] = "gpu",
+                ["background-color"] = "#000000",
+                ["volume"] = "100",
+                ["ytdl"] = "no",
+            };
+            var mpv = new Mpv(host.Hwnd, opts);
+            _introMpv = mpv;
+            host.PassInputThrough();
+
+            mpv.FileLoaded += () => Dispatcher.BeginInvoke(OnIntroOpened);
+            mpv.EndFile += (reason, error) => Dispatcher.BeginInvoke(() =>
+            {
+                if (reason == 4) Lumina.Diagnostics.Log.Info("Startup intro playback error: " + Mpv.FailureText(error));
+                FinishIntro(fadeMs: reason == 0 ? 500 : 220);
+            });
+            mpv.Command("loadfile", _introPath);
+
+            // Safety timeout if libmpv stalls opening the file so startup never hangs on black.
+            _introGuardTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) };
+            _introGuardTimer.Tick += (_, _) =>
+            {
+                _introGuardTimer?.Stop();
+                if (_introActive && !_introFading && !_introFileLoaded) FinishIntro(fadeMs: 220);
+            };
+            _introGuardTimer.Start();
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or IOException or InvalidOperationException or NotSupportedException)
+        {
+            Lumina.Diagnostics.Log.Info("Startup intro skipped: " + e.Message);
+            FinishIntro(fadeMs: 180);
+        }
+    }
+
+    void OnIntroOpened()
+    {
+        if (!_introActive || _introFading) return;
+        _introFileLoaded = true;
+        _introGuardTimer?.Stop();
+
+        var maxWait = TimeSpan.FromSeconds(12);
+        try
+        {
+            if (double.TryParse(_introMpv?.Get("duration"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var durSec) && durSec > 0)
+                maxWait = TimeSpan.FromSeconds(Math.Clamp(durSec + 1.5, 2.0, 12.0));
+        }
+        catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { }
+
+        _introPollTimer?.Stop();
+        _introPollTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+        _introPollTimer.Tick += (_, _) =>
+        {
+            if (!_introActive || _introFading || _introMpv is not { } m) { _introPollTimer?.Stop(); return; }
+            try
+            {
+                if (m.Get("eof-reached") == "yes")
+                {
+                    _introPollTimer?.Stop();
+                    FinishIntro(fadeMs: 550);
+                    return;
+                }
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                if (double.TryParse(m.Get("duration"), System.Globalization.NumberStyles.Float, inv, out var dur)
+                    && double.TryParse(m.Get("time-pos"), System.Globalization.NumberStyles.Float, inv, out var pos)
+                    && dur > 0 && dur - pos <= 0.12)
+                {
+                    _introPollTimer?.Stop();
+                    FinishIntro(fadeMs: 550);
+                }
+            }
+            catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException)
+            {
+                _introPollTimer?.Stop();
+                FinishIntro(fadeMs: 280);
+            }
+        };
+        _introPollTimer.Start();
+
+        _introGuardTimer = new System.Windows.Threading.DispatcherTimer { Interval = maxWait };
+        _introGuardTimer.Tick += (_, _) =>
+        {
+            _introGuardTimer?.Stop();
+            if (_introActive && !_introFading) FinishIntro(fadeMs: 450);
+        };
+        _introGuardTimer.Start();
+    }
+
+    void OnIntroSkipClick(object sender, MouseButtonEventArgs e)
+    {
+        if (!_introActive) return;
+        FinishIntro(fadeMs: 320);
+        e.Handled = true;
+    }
+
+    void RunAfterIntro(Action action)
+    {
+        if (!_introActive && !_introFading) { action(); return; }
+        _afterIntro.Add(action);
+    }
+
+    void StopIntroTimers()
+    {
+        _introPollTimer?.Stop();
+        _introPollTimer = null;
+        _introGuardTimer?.Stop();
+        _introGuardTimer = null;
+    }
+
+    void ReleaseIntroMedia(bool asyncDispose)
+    {
+        var mpv = _introMpv;
+        _introMpv = null;
+        IntroVideoHost.Child = null;
+        _introMpvHost = null;
+        if (mpv == null) return;
+        if (asyncDispose)
+            _ = Task.Run(() => { try { mpv.Dispose(); } catch { } });
+        else
+            try { mpv.Dispose(); } catch { }
+    }
+
+    void FinishIntro(int fadeMs)
+    {
+        if (!_introActive || _introFading) return;
+        _introFading = true;
+        _introActive = false;
+        StopIntroTimers();
+        IntroHost.IsHitTestVisible = false;
+        // Hide the child HWND immediately onto pure-black IntroHost so there is zero white/garbage frame before fading out into Home.
+        IntroVideoHost.Visibility = Visibility.Collapsed;
+        ReleaseIntroMedia(asyncDispose: true);
+        UpdateBillboardPlayback();
+
+        void Complete()
+        {
+            IntroHost.Visibility = Visibility.Collapsed;
+            IntroHost.BeginAnimation(OpacityProperty, null);
+            IntroHost.Opacity = 1;
+            _introFading = false;
+
+            if (FocusMode.GetKeyboard(this) && _page == Page.Home && Stage.Visibility != Visibility.Visible && IsActive)
+                NavHome.Focus();
+
+            var pending = _afterIntro.ToList();
+            _afterIntro.Clear();
+            foreach (var act in pending) act();
+
+            if (_pendingIntroToast is { } pt)
+            {
+                _pendingIntroToast = null;
+                ShowToast(pt.Message, pt.Ms, pt.Kind, pt.AppOnly);
+            }
+        }
+
+        if (fadeMs <= 0 || !SystemParameters.ClientAreaAnimation)
+        {
+            Complete();
+            return;
+        }
+
+        var fade = new DoubleAnimation(IntroHost.Opacity, 0, TimeSpan.FromMilliseconds(fadeMs))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+        };
+        fade.Completed += (_, _) => Complete();
+        IntroHost.BeginAnimation(OpacityProperty, fade);
+    }
+
+    void DisposeIntro()
+    {
+        StopIntroTimers();
+        _introActive = false;
+        _introFading = false;
+        _afterIntro.Clear();
+        _pendingIntroToast = null;
+        ReleaseIntroMedia(asyncDispose: false);
     }
 
     // ================= navigation =================
@@ -1406,6 +1666,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnBrowseKey(object sender, KeyEventArgs e)
     {
         if (Stage.Visibility == Visibility.Visible) return;
+        if (_introActive)
+        {
+            FinishIntro(fadeMs: 280);
+            e.Handled = true;
+            return;
+        }
         if (_trailerFullscreen)
         {
             if (e.Key is Key.Escape or Key.Back or Key.BrowserBack)
@@ -5076,6 +5342,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void ShowToast(string message, int ms, FloatingToast.ToastKind? kind, bool appOnly)
     {
         if (string.IsNullOrWhiteSpace(message)) return;
+        if (_introActive || _introFading)
+        {
+            _pendingIntroToast = (message, ms, kind, appOnly);
+            return;
+        }
         double topOffset = Stage.Visibility == Visibility.Visible
             ? (BarTitle.Visibility == Visibility.Visible ? 44 : 20)
             : 76;

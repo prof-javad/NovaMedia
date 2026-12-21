@@ -42,6 +42,7 @@
     <Content Include="mpv.conf" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="input.conf" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="scripts\lumina-osc.lua" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\assets\brand\splash\intro.mp4" Link="Assets\Brand\intro.mp4" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\assets\brand\splash\intro.mp4')" />
     <Content Include="..\..\third_party\libmpv\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\third_party\libmpv\libmpv-2.dll')" />
     <Content Include="..\..\third_party\vosk-model\**\*.*" Link="voice-model\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\third_party\vosk-model\conf\mfcc.conf')" />
   </ItemGroup>

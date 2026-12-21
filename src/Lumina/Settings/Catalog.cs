@@ -112,6 +112,8 @@ public static class Catalog
             "Percentage scale for the poster view (50 to 200, default 100).", "100"),
         Toggle("interface.startFullscreen", "interface", "Window", "Always open in full screen", true,
             "Opens Nova Media maximised to fill the screen. Turn off to use the remembered window size."),
+        Toggle("interface.playIntro", "interface", "Window", "Play intro video on launch", true,
+            "Plays the short Nova Media intro while your library loads behind it. Press any key or click to skip."),
         Toggle("interface.rememberWindow", "interface", "Window", "Remember window size and position", true),
         Toggle("interface.keepOnTop", "interface", "Window", "Keep the window above others", false),
         Toggle("interface.showFileName", "interface", "Window", "Show the file name in the title bar", true),
