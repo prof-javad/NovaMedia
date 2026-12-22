@@ -823,6 +823,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (!_pendingStartFullscreen || !IsVisible || WindowState == WindowState.Minimized) return;
         _pendingStartFullscreen = false;
         _fs.Enter(keepChrome: true);
+        _fs.RaiseOverTaskbar(onlyIfShellOrSelf: true);
+        _fs.WatchTaskbarAfterStart();
     }
 
     void BringToFront()
@@ -1004,6 +1006,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 {
                     _fs.Enter(keepChrome: true);
                     _fs.RaiseOverTaskbar();
+                    _fs.WatchTaskbarAfterStart();
                     Dispatcher.BeginInvoke(() => _fs.RaiseOverTaskbar(onlyIfShellOrSelf: true), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 }
             }

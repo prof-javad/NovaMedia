@@ -255,7 +255,7 @@ public class UpdateFlowTests
     [Fact]
     public void InstallerArgumentsAreSilentAndRestartLumina()
     {
-        Assert.All(new[] { "/SILENT", "/CLOSEAPPLICATIONS", "/RELAUNCH=1" }, a => Assert.Contains(a, UpdateCheck.InstallerArguments));
+        Assert.All(new[] { "/SILENT", "/CLOSEAPPLICATIONS", "/RELAUNCH=1", "/MERGETASKS=\"!desktopicon\"" }, a => Assert.Contains(a, UpdateCheck.InstallerArguments));
         Assert.DoesNotContain("/RESTARTAPPLICATIONS", UpdateCheck.InstallerArguments);
     }
 }

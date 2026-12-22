@@ -119,6 +119,6 @@ public static class UpdateCheck
         finally { try { if (File.Exists(part)) File.Delete(part); } catch (IOException) { } }
     }
 
-    /// <summary>The command line for the installer: silent, closing Nova Media first and relaunching it cleanly once installation finishes.</summary>
-    public static string InstallerArguments => "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RELAUNCH=1";
+    /// <summary>The command line for the installer: silent, closing Nova Media first, skipping desktop shortcut recreation, and relaunching it cleanly once installation finishes.</summary>
+    public static string InstallerArguments => "/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RELAUNCH=1 /MERGETASKS=\"!desktopicon\"";
 }

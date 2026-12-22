@@ -37,7 +37,7 @@ SetupIconFile=..\assets\brand\app-icon\lumina.ico
 SetupLogging=yes
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"
+Name: "desktopicon"; Description: "Create a desktop shortcut"; Check: ShouldCreateDesktopShortcut
 Name: "assoc"; Description: "Show Nova Media in the Open with list for video files"; Flags: unchecked
 
 [Files]
@@ -45,7 +45,7 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Nova Media"; Filename: "{app}\NovaMedia.exe"
-Name: "{autodesktop}\Nova Media"; Filename: "{app}\NovaMedia.exe"; Tasks: desktopicon
+Name: "{autodesktop}\Nova Media"; Filename: "{app}\NovaMedia.exe"; Tasks: desktopicon; Check: ShouldCreateDesktopShortcut
 
 [Run]
 Filename: "{app}\NovaMedia.exe"; Parameters: "--register-types"; Tasks: assoc; Flags: runhidden waituntilterminated
@@ -59,6 +59,7 @@ Filename: "schtasks.exe"; Parameters: "/Delete /TN ""NovaMedia"" /F"; Flags: run
 [Code]
 var
   PurgeData: Boolean;
+  IsUpgrade: Boolean;
 
 // "1.2.3" -> 1002003-style number so versions compare by value, not as text
 function PartAt(const V: String; Index: Integer): Integer;
@@ -106,6 +107,11 @@ begin
   Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
 end;
 
+function ShouldCreateDesktopShortcut(): Boolean;
+begin
+  Result := (not IsUpgrade) and (not ShouldRelaunchAfterUpdate());
+end;
+
 function InstalledVersion(): String;
 var
   Key, V: String;
@@ -123,6 +129,7 @@ var
 begin
   Result := True;
   Have := InstalledVersion();
+  IsUpgrade := Have <> '';
   if (Have <> '') and (CompareVersions(Have, '{#AppVersion}') > 0) then
   begin
     if not WizardSilent then

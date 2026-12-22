@@ -47,15 +47,36 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd, uint cmd);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint from, uint to, bool attach);
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, System.Text.StringBuilder name, int max);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string name);
     [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint eventMin, uint eventMax, IntPtr module, WinEventProc proc, uint pid, uint tid, uint flags);
     [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
+
+    [ComImport, Guid("602D4995-B13A-429b-A66E-1935E44F4317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ITaskbarList2
+    {
+        [PreserveSig] int HrInit();
+        [PreserveSig] int AddTab(IntPtr hwnd);
+        [PreserveSig] int DeleteTab(IntPtr hwnd);
+        [PreserveSig] int ActivateTab(IntPtr hwnd);
+        [PreserveSig] int SetActiveAlt(IntPtr hwnd);
+        [PreserveSig] int MarkFullscreenWindow(IntPtr hwnd, [MarshalAs(UnmanagedType.Bool)] bool fFullscreen);
+    }
+
+    [ComImport, Guid("56FDF344-FD6D-11d0-958A-006097C9A090")]
+    class TaskbarList { }
 
     delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
     delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
     const uint EVENT_SYSTEM_FOREGROUND = 0x0003, WINEVENT_OUTOFCONTEXT = 0, OBJID_WINDOW = 0;
+    const uint GW_HWNDPREV = 3;
     const int GWL_EXSTYLE = -20, WS_EX_TOPMOST = 0x00000008, WS_EX_TOOLWINDOW = 0x00000080;
     const int VK_LWIN = 0x5B, VK_RWIN = 0x5C, VK_D = 0x44;
+    const uint WM_SETTINGCHANGE = 0x001A, WM_DISPLAYCHANGE = 0x007E, SPI_SETWORKAREA = 0x002F;
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 
@@ -113,6 +134,10 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     HwndSource? _source;
     WinEventProc? _foregroundProc;    // the system holds only the pointer, so it must stay alive as a field
     IntPtr _foregroundHook;
+    ITaskbarList2? _taskbarList;
+    readonly uint _taskbarCreatedMsg = RegisterWindowMessage("TaskbarCreated");
+    System.Windows.Threading.DispatcherTimer? _startupGuardTimer;
+    int _startupGuardTicksLeft;
 
     readonly Lumina.Windows.TaskbarReveal _reveal = new(window);
 
@@ -145,6 +170,149 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     /// <summary>Decides whether a desktop foreground event (Progman/WorkerW) represents a real Show Desktop action (Win+D / corner button / raised desktop).</summary>
     public static bool ShouldMinimizeForDesktop(bool hasRecentShowDesktopSignal, bool desktopRaisedOverNormalWindows) =>
         hasRecentShowDesktopSignal || desktopRaisedOverNormalWindows;
+
+    /// <summary>True for shell/display messages that mean the taskbar or monitor geometry may have just initialized or changed.</summary>
+    public static bool ShouldHandleShellRefresh(uint msg, uint taskbarCreatedMsg, IntPtr wParam) =>
+        (taskbarCreatedMsg != 0 && msg == taskbarCreatedMsg)
+        || msg == WM_DISPLAYCHANGE
+        || (msg == WM_SETTINGCHANGE && wParam.ToInt64() == SPI_SETWORKAREA);
+
+    /// <summary>True when startup stabilization should re-assert fullscreen over the taskbar.</summary>
+    public static bool ShouldReassertOverTaskbar(bool taskbarAbove, bool boundsMatch, bool isTopmost) =>
+        taskbarAbove || !boundsMatch || !isTopmost;
+
+    /// <summary>True when two integer rectangles overlap by at least 1 pixel.</summary>
+    public static bool RectsIntersect((int X, int Y, int W, int H) a, (int X, int Y, int W, int H) b) =>
+        a.X < b.X + b.W && a.X + a.W > b.X && a.Y < b.Y + b.H && a.Y + a.H > b.Y;
+
+    void MarkFullscreen(IntPtr hwnd, bool fullscreen)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        try
+        {
+            if (_taskbarList == null)
+            {
+                var list = (ITaskbarList2)new TaskbarList();
+                list.HrInit();
+                _taskbarList = list;
+            }
+            _taskbarList.MarkFullscreenWindow(hwnd, fullscreen);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or NotImplementedException or EntryPointNotFoundException)
+        {
+            _taskbarList = null;
+        }
+    }
+
+    static bool IsForegroundShellOrSelf()
+    {
+        var fg = GetForegroundWindow();
+        if (fg == IntPtr.Zero) return true;
+        GetWindowThreadProcessId(fg, out var pid);
+        if (pid == (uint)Environment.ProcessId) return true;
+        var cls = new System.Text.StringBuilder(64);
+        GetClassName(fg, cls, cls.Capacity);
+        return IsShellSurface(cls.ToString());
+    }
+
+    static void ForceForeground(IntPtr hwnd)
+    {
+        var fg = GetForegroundWindow();
+        uint fgThread = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, out _) : 0;
+        uint me = GetCurrentThreadId();
+        bool attached = fgThread != 0 && fgThread != me && AttachThreadInput(me, fgThread, true);
+        try
+        {
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+        }
+        finally
+        {
+            if (attached) AttachThreadInput(me, fgThread, false);
+        }
+    }
+
+    bool IsTaskbarAbove(IntPtr selfHwnd)
+    {
+        var bounds = TargetBounds(selfHwnd);
+        var cur = GetWindow(selfHwnd, GW_HWNDPREV);
+        int steps = 0;
+        while (cur != IntPtr.Zero && steps++ < 512)
+        {
+            if (IsWindowVisible(cur))
+            {
+                var cls = new System.Text.StringBuilder(64);
+                GetClassName(cur, cls, cls.Capacity);
+                if (cls.ToString() is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd"
+                    && GetWindowRect(cur, out var rc)
+                    && RectsIntersect((rc.Left, rc.Top, rc.Right - rc.Left, rc.Bottom - rc.Top), bounds))
+                    return true;
+            }
+            cur = GetWindow(cur, GW_HWNDPREV);
+        }
+        return false;
+    }
+
+    static bool MatchesBounds(IntPtr hwnd, int x, int y, int w, int h) =>
+        GetWindowRect(hwnd, out var rc)
+        && rc.Left == x && rc.Top == y && (rc.Right - rc.Left) == w && (rc.Bottom - rc.Top) == h;
+
+    void StopStartupGuard()
+    {
+        _startupGuardTimer?.Stop();
+        _startupGuardTicksLeft = 0;
+    }
+
+    /// <summary>
+    /// Watches the taskbar briefly right after startup fullscreen entry so late Explorer/taskbar initialization
+    /// (common with Task Scheduler logon launches) cannot leave the taskbar painted over Nova Media.
+    /// Stops immediately once the window exits fullscreen, minimizes, or the user focuses another app.
+    /// </summary>
+    public void WatchTaskbarAfterStart()
+    {
+        if (!On) return;
+        _startupGuardTicksLeft = 20; // ~12s at 600ms intervals
+        if (_startupGuardTimer == null)
+        {
+            _startupGuardTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+            _startupGuardTimer.Tick += (_, _) =>
+            {
+                if (!On || !window.IsVisible || window.WindowState == WindowState.Minimized || _startupGuardTicksLeft-- <= 0)
+                {
+                    StopStartupGuard();
+                    return;
+                }
+                if (!IsForegroundShellOrSelf())
+                {
+                    StopStartupGuard();
+                    return;
+                }
+                var hwnd = new WindowInteropHelper(window).Handle;
+                if (hwnd == IntPtr.Zero || IsIconic(hwnd))
+                {
+                    StopStartupGuard();
+                    return;
+                }
+                _fsBounds = MonitorBounds(hwnd);
+                var (x, y, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
+                bool tbAbove = IsTaskbarAbove(hwnd);
+                bool boundsMatch = MatchesBounds(hwnd, x, y, w, h);
+                if (!ShouldReassertOverTaskbar(tbAbove, boundsMatch, window.Topmost)) return;
+
+                Lumina.Diagnostics.Log.Info($"Re-asserting startup fullscreen over taskbar (taskbarAbove={tbAbove}, boundsMatch={boundsMatch}, topmost={window.Topmost})");
+                MarkFullscreen(hwnd, true);
+                window.Topmost = true;
+                SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW | (window.IsActive ? SWP_NOACTIVATE : 0u));
+                if (!window.IsActive && IsForegroundShellOrSelf())
+                {
+                    ForceForeground(hwnd);
+                    window.Activate();
+                }
+            };
+        }
+        _startupGuardTimer.Stop();
+        _startupGuardTimer.Start();
+    }
 
     void CaptureShowDesktopSignals()
     {
@@ -229,6 +397,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
         if (pid == (uint)Environment.ProcessId)
         {
             if (!window.Topmost) window.Topmost = true;
+            MarkFullscreen(new WindowInteropHelper(window).Handle, true);
             return;
         }
         // Only minimize on Progman/WorkerW when Show Desktop (Win+D, taskbar corner button, or raised desktop) actually happened —
@@ -243,6 +412,8 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
             var reason = recentSignal ? _lastShowDesktopSignal : "DesktopRaised";
             _lastShowDesktopSignalAt = 0;
             Lumina.Diagnostics.Log.Info($"Fullscreen minimized for {name} ({reason})");
+            StopStartupGuard();
+            if (hwnd != IntPtr.Zero) MarkFullscreen(hwnd, false);
             if (window.WindowState != WindowState.Minimized) window.WindowState = WindowState.Minimized;
             return;
         }
@@ -262,8 +433,10 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     /// <summary>Drop the topmost flag and put the window under every other window, so the window that was switched to is really visible.</summary>
     void StepBehind()
     {
+        StopStartupGuard();
         var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return;
+        MarkFullscreen(hwnd, false);
         if (window.Topmost) window.Topmost = false;
         SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
@@ -275,6 +448,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
         window.Topmost = true;
         var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero || IsIconic(hwnd)) return;
+        MarkFullscreen(hwnd, true);
         var (x, y, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
         SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
@@ -285,21 +459,15 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
         if (!On || !window.IsVisible || window.WindowState == WindowState.Minimized) return;
         var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero || IsIconic(hwnd)) return;
-        if (onlyIfShellOrSelf)
-        {
-            var fg = GetForegroundWindow();
-            if (fg != IntPtr.Zero)
-            {
-                GetWindowThreadProcessId(fg, out var pid);
-                var cls = new System.Text.StringBuilder(64);
-                GetClassName(fg, cls, cls.Capacity);
-                if (pid != (uint)Environment.ProcessId && !IsShellSurface(cls.ToString())) return;
-            }
-        }
+        bool shellOrSelf = IsForegroundShellOrSelf();
+        if (onlyIfShellOrSelf && !shellOrSelf) return;
+        _fsBounds = MonitorBounds(hwnd);
         var (x, y, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
+        MarkFullscreen(hwnd, true);
         window.Topmost = true;
         SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-        SetForegroundWindow(hwnd);
+        if (shellOrSelf) ForceForeground(hwnd);
+        else SetForegroundWindow(hwnd);
         window.Activate();
     }
 
@@ -321,6 +489,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
         window.Topmost = true;
         var hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero) return;
+        MarkFullscreen(hwnd, true);
         var (x, y, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
         SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
     }
@@ -369,6 +538,30 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
                     Marshal.StructureToPtr(wp, lParam, true);
                 }
             }
+        }
+        else if (ShouldHandleShellRefresh((uint)msg, _taskbarCreatedMsg, wParam))
+        {
+            bool isTaskbarCreated = _taskbarCreatedMsg != 0 && (uint)msg == _taskbarCreatedMsg;
+            window.Dispatcher.BeginInvoke(() =>
+            {
+                if (!On || !window.IsVisible || window.WindowState == WindowState.Minimized || IsIconic(hwnd)) return;
+                _fsBounds = MonitorBounds(hwnd);
+                if (isTaskbarCreated)
+                {
+                    _taskbarList = null; // Explorer started/restarted: recreate ITaskbarList2 proxy
+                    RaiseOverTaskbar(onlyIfShellOrSelf: true);
+                }
+                else if (IsForegroundShellOrSelf())
+                {
+                    RaiseOverTaskbar(onlyIfShellOrSelf: true);
+                }
+                else if (window.Topmost)
+                {
+                    var (x, y, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
+                    MarkFullscreen(hwnd, true);
+                    SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_NOACTIVATE);
+                }
+            }, System.Windows.Threading.DispatcherPriority.Background);
         }
         return IntPtr.Zero;
     }
@@ -439,6 +632,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
         _source = HwndSource.FromHwnd(hwnd);
         _source?.AddHook(Hook);
         Frame(hwnd, true);
+        MarkFullscreen(hwnd, true);
         SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
     }
 
@@ -446,6 +640,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     {
         if (!On) return;
         On = false;
+        StopStartupGuard();
         _wasActivatedSinceEnter = false;
         _enteredAt = 0;
         _lastShowDesktopSignalAt = 0;
@@ -459,7 +654,9 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
         window.Activated -= OnActivated;
         window.StateChanged -= OnStateChanged;
         if (chrome != null) chrome.Visibility = Visibility.Visible;
-        Frame(new WindowInteropHelper(window).Handle, false);
+        var exitHwnd = new WindowInteropHelper(window).Handle;
+        MarkFullscreen(exitHwnd, false);
+        Frame(exitHwnd, false);
         window.Topmost = _topmost;
         window.ResizeMode = _resize;
         window.WindowStyle = _style;

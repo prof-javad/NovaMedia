@@ -200,6 +200,34 @@ public class FullscreenFrontTests
     [InlineData(true, true, true)]
     public void DesktopForegroundOnlyMinimizesForRealShowDesktop(bool hasSignal, bool desktopRaised, bool expectedMinimize) =>
         Assert.Equal(expectedMinimize, Fullscreen.ShouldMinimizeForDesktop(hasSignal, desktopRaised));
+
+    [Theory]
+    [InlineData(0xC123u, 0xC123u, 0, true)]     // TaskbarCreated
+    [InlineData(0x007Eu, 0xC123u, 0, true)]     // WM_DISPLAYCHANGE
+    [InlineData(0x001Au, 0xC123u, 0x002F, true)] // WM_SETTINGCHANGE (SPI_SETWORKAREA)
+    [InlineData(0x001Au, 0xC123u, 0x0001, false)] // unrelated WM_SETTINGCHANGE
+    [InlineData(0x000Fu, 0xC123u, 0, false)]    // WM_PAINT
+    [InlineData(0u, 0u, 0, false)]              // unregistered message 0 never matches
+    public void ShellRefreshMessagesTriggerFullscreenReassert(uint msg, uint tbCreated, int wParam, bool expected) =>
+        Assert.Equal(expected, Fullscreen.ShouldHandleShellRefresh(msg, tbCreated, new IntPtr(wParam)));
+
+    [Theory]
+    [InlineData(false, true, true, false)]
+    [InlineData(true, true, true, true)]
+    [InlineData(false, false, true, true)]
+    [InlineData(false, true, false, true)]
+    public void StartupGuardReassertsOnlyWhenNeeded(bool taskbarAbove, bool boundsMatch, bool isTopmost, bool expected) =>
+        Assert.Equal(expected, Fullscreen.ShouldReassertOverTaskbar(taskbarAbove, boundsMatch, isTopmost));
+
+    [Fact]
+    public void RectsIntersectIgnoresTaskbarOnOtherMonitor()
+    {
+        var primary = (0, 0, 1920, 1080);
+        var primaryBar = (0, 1040, 1920, 40);
+        var secondaryBar = (-1920, 1040, 1920, 40);
+        Assert.True(Fullscreen.RectsIntersect(primary, primaryBar));
+        Assert.False(Fullscreen.RectsIntersect(primary, secondaryBar));
+    }
 }
 
 public class MouseForwarderMathTests
