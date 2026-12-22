@@ -1760,6 +1760,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 }
                 return FirstFocusable(HomePage)?.Focus() == true;
             case Page.Library:
+                if (_resetLibraryScroll)
+                {
+                    _resetLibraryScroll = false;
+                    if (LibGrid.Visibility == Visibility.Visible && RestoreListFocusNoVerticalJump(LibGrid, 0, LibraryPage, 0)) return true;
+                    if (LibList.Visibility == Visibility.Visible && RestoreListFocusNoVerticalJump(LibList, 0, LibraryPage, 0)) return true;
+                    LibraryPage.ScrollToTop();
+                    return FirstFocusable(LibraryPage)?.Focus() == true;
+                }
                 if (LibGrid.Visibility == Visibility.Visible && FocusListItem(LibGrid)) return true;
                 if (LibList.Visibility == Visibility.Visible && FocusListItem(LibList)) return true;
                 return FirstFocusable(LibraryPage)?.Focus() == true;
@@ -2464,8 +2472,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             case "movies": case "shows": case "resume": case "unwatched": case "favourites": case "toprated":
                 ClearHomePosition();
                 _libMode = key;
+                _resetLibraryScroll = true;
                 ResetLibraryFilters();
+                LibGrid.SelectedIndex = 0;
+                LibList.SelectedIndex = 0;
                 RenderLibrary();
+                LibraryPage.ScrollToTop();
                 ShowPage(Page.Library);
                 break;
             case "folders": ClearHomePosition(); RenderFolders(); ShowPage(Page.Folders); break;
@@ -2479,6 +2491,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (sender is RadioButton { CommandParameter: string key }) Navigate(key);
     }
 
+    bool _resetLibraryScroll;
     GenreTile? _genre;
 
     /// <summary>The Library page showing one genre of films or shows.</summary>
@@ -2489,8 +2502,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         SetNav(g.Kind == "show" ? "shows" : "movies");
         _genre = g;
         _libMode = "genre";
+        _resetLibraryScroll = true;
         ResetLibraryFilters();
+        LibGrid.SelectedIndex = 0;
+        LibList.SelectedIndex = 0;
         RenderLibrary();
+        LibraryPage.ScrollToTop();
         ShowPage(Page.Library);
     }
 
@@ -2503,8 +2520,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         ClearSearchQuietly();
         _collectionId = id;
         _libMode = "collection";
+        _resetLibraryScroll = true;
         ResetLibraryFilters();
+        LibGrid.SelectedIndex = 0;
+        LibList.SelectedIndex = 0;
         RenderLibrary();
+        LibraryPage.ScrollToTop();
         ShowPage(Page.Library);
     }
 
@@ -2549,8 +2570,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _personId = id;
         _personName = name;
         _libMode = "person";
+        _resetLibraryScroll = true;
         ResetLibraryFilters();
+        LibGrid.SelectedIndex = 0;
+        LibList.SelectedIndex = 0;
         RenderLibrary();
+        LibraryPage.ScrollToTop();
         ShowPage(Page.Library);
         if (Db.GetPerson(id) == null && !string.IsNullOrEmpty(Config.TmdbKey)) _ = LoadPerson(id);
     }

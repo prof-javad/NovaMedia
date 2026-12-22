@@ -4,6 +4,13 @@ All notable changes to **Nova Media** (formerly Lumina) are listed here. The for
 
 ## [Unreleased]
 
+## [2.0.6] - 2026-12-23
+
+### Fixed
+- **Startup fullscreen above taskbar**: Registered fullscreen windows with `ITaskbarList2::MarkFullscreenWindow`, handled `TaskbarCreated` / `WM_DISPLAYCHANGE` / `SPI_SETWORKAREA`, and added a short self-stopping startup guard timer so late Explorer initialization at sign-in never leaves the taskbar visible over Nova Media.
+- **No desktop shortcut recreated on update**: Added `ShouldCreateDesktopShortcut()` check in `installer/Lumina.iss` and `/MERGETASKS="!desktopicon"` in `UpdateCheck.InstallerArguments` so updates never restore a deleted desktop shortcut.
+- **Library / Unwatched initial scroll position**: Reset `LibraryPage` scroll and selection to the top when entering `Unwatched`, `Movies`, `TV shows`, `Resume`, `Favourites`, `Top rated`, genres, collections, or person pages without breaking scroll restoration when returning from Details.
+
 ## [2.0.5] - 2026-12-22
 
 ### Added
