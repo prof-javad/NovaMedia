@@ -37,11 +37,29 @@ public sealed class JustifiedWrapPanel : Panel
         if (row.Count > 0) rows.Add(row);
 
         double y = 0;
+        double lastFullGap = 0;
         for (int r = 0; r < rows.Count; r++)
         {
             var items = rows[r];
             double used = items.Sum(i => i.DesiredSize.Width);
-            double gap = r < rows.Count - 1 && items.Count > 1 ? Math.Max(0, (finalSize.Width - used) / (items.Count - 1)) : 0;
+            bool isLast = r == rows.Count - 1;
+            double gap;
+            if (isLast && rows.Count > 1)
+            {
+                // Match the gap of the full row above so the last row aligns with the same columns.
+                gap = items.Count > 1
+                    ? Math.Max(0, Math.Min(lastFullGap, (finalSize.Width - used) / (items.Count - 1)))
+                    : 0;
+            }
+            else if (!isLast && items.Count > 1)
+            {
+                gap = Math.Max(0, (finalSize.Width - used) / (items.Count - 1));
+                lastFullGap = gap;
+            }
+            else
+            {
+                gap = 0;
+            }
             double x = 0, h = items.Max(i => i.DesiredSize.Height);
             foreach (var i in items)
             {

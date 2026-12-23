@@ -5373,6 +5373,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     bool _updating;
 
     /// <summary>Ask the update server, tell the user, and (only if they agree) download, verify and run the installer.</summary>
+    async void OnMenuCheckUpdates(object sender, RoutedEventArgs e)
+    {
+        if (MenuBtn.ContextMenu is { } menu) menu.IsOpen = false;
+        await CheckForUpdatesAsync(userAsked: true);
+    }
+
     async Task CheckForUpdatesAsync(bool userAsked)
     {
         if (_updating) return;

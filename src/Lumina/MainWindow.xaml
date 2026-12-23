@@ -408,14 +408,6 @@
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
-                                <MenuItem Click="OnCustomiseHome" AutomationProperties.Name="Customise Home">
-                                    <MenuItem.Header>
-                                        <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="Options24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock Text="Customise Home" Style="{StaticResource MenuLabel}" />
-                                        </StackPanel>
-                                    </MenuItem.Header>
-                                </MenuItem>
 
                                 <MenuItem Style="{StaticResource MenuChromeItem}" IsHitTestVisible="False">
                                     <MenuItem.Header><Border Height="1" Margin="8,8,8,2" Background="{DynamicResource Lumina.Brush.Border}" IsHitTestVisible="False" /></MenuItem.Header>
@@ -439,11 +431,27 @@
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
+                                <MenuItem Click="OnCustomiseHome" AutomationProperties.Name="Customise Home">
+                                    <MenuItem.Header>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="Options24" Style="{StaticResource MenuGlyph}" />
+                                            <TextBlock Text="Customise Home" Style="{StaticResource MenuLabel}" />
+                                        </StackPanel>
+                                    </MenuItem.Header>
+                                </MenuItem>
                                 <MenuItem Click="OnMenuNav" CommandParameter="settings" AutomationProperties.Name="Settings">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
                                             <ui:SymbolIcon Symbol="Settings24" Style="{StaticResource MenuGlyph}" />
                                             <TextBlock Text="Settings" Style="{StaticResource MenuLabel}" />
+                                        </StackPanel>
+                                    </MenuItem.Header>
+                                </MenuItem>
+                                <MenuItem Click="OnMenuCheckUpdates" AutomationProperties.Name="Check for updates">
+                                    <MenuItem.Header>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="ArrowDownload24" Style="{StaticResource MenuGlyph}" />
+                                            <TextBlock Text="Check for updates" Style="{StaticResource MenuLabel}" />
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
