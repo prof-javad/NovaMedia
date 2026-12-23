@@ -17,6 +17,11 @@ public static partial class DiskDelete
     [GeneratedRegex(@"^(season\s*\d+|s\d{1,2}|specials)$", RegexOptions.IgnoreCase)]
     private static partial Regex SeasonFolderRegex();
 
+    static readonly HashSet<string> AllowedSidecarDirs = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "sub", "subs", "subtitle", "subtitles", "artwork", "cover", "covers", "images", "fanart", "metadata",
+    };
+
     static string Norm(string path) =>
         Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
@@ -28,6 +33,68 @@ public static partial class DiskDelete
         if (IsSame(child, parent)) return false;
         var prefix = parent + Path.DirectorySeparatorChar;
         return child.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+    }
+
+    static bool IsDriveRoot(string dir)
+    {
+        var root = Path.GetPathRoot(dir)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return root != null && IsSame(dir, root);
+    }
+
+    static bool IsReparsePoint(string path)
+    {
+        try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
+        catch { return true; } // if we cannot inspect it safely, refuse to delete the whole folder
+    }
+
+    /// <summary>
+    /// Verifies directly against the filesystem that deleting <paramref name="dir"/> recursively
+    /// cannot destroy hidden/unscanned video files, unrelated subfolders, or traverse junctions/symlinks.
+    /// </summary>
+    static bool FolderContainsOnlyTargets(string dir, HashSet<string> targetSet)
+    {
+        if (!Directory.Exists(dir) || IsReparsePoint(dir)) return false;
+
+        try
+        {
+            var stack = new Stack<(string Path, bool InsideSidecar)>();
+            stack.Push((dir, false));
+
+            while (stack.Count > 0)
+            {
+                var (cur, insideSidecar) = stack.Pop();
+
+                foreach (var file in Directory.EnumerateFiles(cur))
+                {
+                    var normFile = Norm(file);
+                    if (IsReparsePoint(normFile)) return false;
+                    if (Scanner.IsVideo(normFile) && !targetSet.Contains(normFile))
+                        return false;
+                }
+
+                foreach (var sub in Directory.EnumerateDirectories(cur))
+                {
+                    var normSub = Norm(sub);
+                    if (IsReparsePoint(normSub)) return false;
+
+                    var name = Path.GetFileName(normSub);
+                    bool allowedDir = insideSidecar
+                        || AllowedSidecarDirs.Contains(name)
+                        || SeasonFolderRegex().IsMatch(name);
+
+                    if (!allowedDir)
+                        return false;
+
+                    stack.Push((normSub, insideSidecar || AllowedSidecarDirs.Contains(name)));
+                }
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     public static DeletePlan Plan(
@@ -57,11 +124,11 @@ public static partial class DiskDelete
 
         bool IsStrictlyInsideAnyRoot(string dir) => roots.Any(r => IsInside(dir, r));
         bool ContainsOtherLibraryFiles(string dir) => others.Any(o => IsInside(o, dir));
-        bool IsDriveRoot(string dir)
-        {
-            var root = Path.GetPathRoot(dir)?.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            return root != null && IsSame(dir, root);
-        }
+        bool IsSafeFolder(string dir) =>
+            !IsDriveRoot(dir)
+            && IsStrictlyInsideAnyRoot(dir)
+            && !ContainsOtherLibraryFiles(dir)
+            && FolderContainsOnlyTargets(dir, targetSet);
 
         var folders = new List<string>();
         var files = new List<string>();
@@ -83,16 +150,12 @@ public static partial class DiskDelete
                 if (!string.IsNullOrWhiteSpace(parentRaw))
                 {
                     var parent = Norm(parentRaw);
-                    if (!IsDriveRoot(parent) && IsStrictlyInsideAnyRoot(parent) && !ContainsOtherLibraryFiles(parent))
+                    if (IsSafeFolder(parent))
                         candidate = parent;
                 }
             }
 
-            bool safeFolder = !IsDriveRoot(candidate)
-                && IsStrictlyInsideAnyRoot(candidate)
-                && !ContainsOtherLibraryFiles(candidate);
-
-            if (safeFolder)
+            if (IsSafeFolder(candidate))
             {
                 if (!folders.Any(f => IsSame(f, candidate) || IsInside(candidate, f)))
                 {
@@ -120,9 +183,10 @@ public static partial class DiskDelete
         {
             try
             {
-                if (!Directory.Exists(folder)) continue;
-                ClearReadOnlyAttributes(folder);
-                Directory.Delete(folder, recursive: true);
+                var norm = Norm(folder);
+                if (IsDriveRoot(norm) || !Directory.Exists(norm) || IsReparsePoint(norm)) continue;
+                ClearReadOnlyAttributes(norm);
+                Directory.Delete(norm, recursive: true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

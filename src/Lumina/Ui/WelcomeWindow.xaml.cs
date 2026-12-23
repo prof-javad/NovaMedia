@@ -681,23 +681,73 @@ public partial class WelcomeWindow : Window
         left.Children.Add(details);
         Put(columns, left, 0);
 
-        // Right: the phrases that come with the chosen player
-        var cmds = VoiceCommands.Parse(AppSettings.Get("voice.commands")).Where(x => x.Enabled).ToList();
+        // Right: toggle between the chosen player's commands (default) and Nova Media app-wide commands
+        var playerCmds = VoiceCommands.Parse(AppSettings.Get("voice.commands")).Where(x => x.Enabled).ToList();
+        var appCmds = VoiceCommands.ParseApp(AppSettings.Get("voice.appCommands")).Where(x => x.Enabled).ToList();
+
         var right = new StackPanel();
-        right.Children.Add(new TextBlock
+        var tabRow = new StackPanel
         {
-            Text = "Say this to control " + playerLabel,
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 0, 0, 12),
+        };
+        var tabPlayer = new RadioButton
+        {
+            Content = playerLabel + " Commands",
+            GroupName = "welcome-voice-cmds",
+            Style = S("Lumina.Seg.Item"),
+            IsChecked = true,
+            Margin = new Thickness(0, 0, 6, 0),
+        };
+        AutomationProperties.SetName(tabPlayer, playerLabel + " Commands");
+        var tabNova = new RadioButton
+        {
+            Content = "NOVA Command",
+            GroupName = "welcome-voice-cmds",
+            Style = S("Lumina.Seg.Item"),
+            IsChecked = false,
+        };
+        AutomationProperties.SetName(tabNova, "NOVA Command");
+        tabRow.Children.Add(tabPlayer);
+        tabRow.Children.Add(tabNova);
+        right.Children.Add(tabRow);
+
+        var cmdHeading = new TextBlock
+        {
             Style = S("Lumina.Text.Label"),
             FontWeight = FontWeights.SemiBold,
             FontSize = 14,
             Margin = new Thickness(0, 0, 0, 10),
-        });
+        };
+        right.Children.Add(cmdHeading);
+
         var chips = new UniformGrid { Columns = 2 };
-        foreach (var c in cmds) chips.Children.Add(CommandChip(c.Phrase, Shortcuts.Display(c.Target)));
         right.Children.Add(chips);
+
+        void RenderCommands(bool showNova)
+        {
+            chips.Children.Clear();
+            chips.Columns = showNova ? 1 : 2;
+            if (showNova)
+            {
+                cmdHeading.Text = "Say this to control Nova Media";
+                foreach (var c in appCmds)
+                    chips.Children.Add(CommandChip(c.Phrase, VoiceCommands.FindAppAction(c.Target)?.Label ?? c.Target, wide: true));
+            }
+            else
+            {
+                cmdHeading.Text = "Say this to control " + playerLabel;
+                foreach (var c in playerCmds)
+                    chips.Children.Add(CommandChip(c.Phrase, Shortcuts.Display(c.Target), wide: false));
+            }
+        }
+        tabPlayer.Checked += (_, _) => RenderCommands(showNova: false);
+        tabNova.Checked += (_, _) => RenderCommands(showNova: true);
+        RenderCommands(showNova: false);
+
         right.Children.Add(new TextBlock
         {
-            Text = "Change phrases and add app commands in Settings, Voice.",
+            Text = "Change phrases and customise commands in Settings, Voice.",
             Style = S("Lumina.Text.Caption"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 6, 0, 0),
@@ -708,8 +758,49 @@ public partial class WelcomeWindow : Window
         return panel;
     }
 
-    static Border CommandChip(string phrase, string action)
+    static Border CommandChip(string phrase, string action, bool wide = false)
     {
+        if (wide)
+        {
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12, GridUnitType.Pixel) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.15, GridUnitType.Star) });
+
+            var pText = new TextBlock
+            {
+                Text = phrase,
+                Style = S("Lumina.Text.Label"),
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+            };
+            var aText = new TextBlock
+            {
+                Text = action,
+                Style = S("Lumina.Text.Caption"),
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                TextAlignment = TextAlignment.Right,
+                TextWrapping = TextWrapping.Wrap,
+            };
+            Grid.SetColumn(pText, 0);
+            Grid.SetColumn(aText, 2);
+            grid.Children.Add(pText);
+            grid.Children.Add(aText);
+
+            return new Border
+            {
+                Margin = new Thickness(0, 0, 0, 5),
+                Padding = new Thickness(10, 5, 10, 5),
+                CornerRadius = new CornerRadius(8),
+                BorderThickness = new Thickness(1),
+                Background = B("Lumina.Brush.Surface"),
+                BorderBrush = B("Lumina.Brush.Border"),
+                Child = grid,
+            };
+        }
+
         var act = new TextBlock
         {
             Text = action,
@@ -978,6 +1069,8 @@ public partial class WelcomeWindow : Window
     static bool ArrowBelongsToField(DependencyObject? focused, Key key)
     {
         if (focused == null) return false;
+        if (focused is Slider)
+            return key is Key.Left or Key.Right;
         if (FindAncestor<Wpf.Ui.Controls.PasswordBox>(focused) != null)
             return key is Key.Left or Key.Right;
         if (focused is TextBox tb)
@@ -1104,7 +1197,16 @@ public partial class WelcomeWindow : Window
             if (row != null)
             {
                 var inside = candidates.Where(c => IsInside(c.Item, row)).ToList();
-                candidates = inside.Count > 0 ? inside : new List<(FrameworkElement, double)>();
+                if (inside.Count > 0)
+                {
+                    candidates = inside;
+                }
+                else
+                {
+                    // At the edge of a choice row: allow crossing into a neighbouring column inside the step (e.g. Voice settings -> Command tabs).
+                    var inStep = candidates.Where(c => IsInside(c.Item, StepHost) && !IsInside(c.Item, row)).ToList();
+                    candidates = inStep;
+                }
             }
         }
         else

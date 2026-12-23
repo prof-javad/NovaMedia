@@ -4,6 +4,21 @@ All notable changes to **Nova Media** (formerly Lumina) are listed here. The for
 
 ## [Unreleased]
 
+## [2.0.7] - 2026-12-23
+
+### Added
+- **Quick Setup → Voice command tabs**: Added toggle tabs above the voice commands list so you can view both your selected player's commands (default) and `NOVA Command` app-wide commands in a readable full-width layout.
+- **Hamburger menu improvements**: Moved `Customise Home` above `Settings` and added `Check for updates` directly below `Settings`.
+
+### Improved
+- **Smooth horizontal & vertical keyboard navigation**: Added eased absolute-target scrolling (`SmoothScroll.To`), intercepted WPF's abrupt arrow-key `RequestBringIntoView` before bubbling, and projected rapid consecutive arrow inputs against the active scroll target so carousels and rows glide continuously.
+- **Quick Setup → Voice keyboard navigation**: Allowed `Left`/`Right` arrows to cross cleanly between settings and command tabs at row edges and adjust the microphone sensitivity slider directly.
+
+### Fixed
+- **Post-intro startup fullscreen & focus**: Re-asserted fullscreen (`RaiseOverTaskbar`), restarted `WatchTaskbarAfterStart`, and restored keyboard focus right after the startup intro completes so the taskbar stays hidden and arrow keys work immediately without clicking.
+- **Last-row poster alignment**: Matched the horizontal gap of an incomplete final grid row to the full row above in `JustifiedWrapPanel`.
+- **Safer disk deletion**: Added direct filesystem verification in `DiskDelete` so hidden/unscanned video files, unrelated subfolders, or symlinks/junctions are never deleted when removing a title folder.
+
 ## [2.0.6] - 2026-12-23
 
 ### Fixed

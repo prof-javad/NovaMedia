@@ -84,6 +84,17 @@ public class KeyboardNavTests : IDisposable
         Dispatcher.PushFrame(frame);
     }
 
+    static void WaitScroll(ScrollViewer sv, bool horizontal = false, int maxMs = 900)
+    {
+        int waited = 0;
+        while (SmoothScroll.IsAnimating(sv, horizontal) && waited < maxMs)
+        {
+            Pump(25);
+            waited += 25;
+        }
+        Pump(20);
+    }
+
     static void Press(MainWindow win, Key key)
     {
         var target = Keyboard.FocusedElement ?? win;
@@ -803,6 +814,7 @@ public class KeyboardNavTests : IDisposable
 
                 void CheckFocused(string step, ScrollViewer scroller)
                 {
+                    WaitScroll(scroller, horizontal: false);
                     if (Keyboard.FocusedElement is not ListBoxItem lbi) { trace.Add($"{step}: not LBI ({Keyboard.FocusedElement?.GetType().Name})"); return; }
                     // Account for 1.04x CardRoot scale (~8px visual overhang around layout box)
                     var topLeft = lbi.TranslatePoint(new Point(0, -8), scroller);
@@ -830,9 +842,11 @@ public class KeyboardNavTests : IDisposable
                 Press(win, Key.Right);
                 Assert.Equal(0.0, firstShelfSv.HorizontalOffset, 1.0);
                 for (int i = 0; i < 6; i++) Press(win, Key.Right);
+                WaitScroll(firstShelfSv, horizontal: true);
                 Assert.True(firstShelfSv.HorizontalOffset > 0 && firstShelfSv.HorizontalOffset < firstShelfSv.ScrollableWidth,
                     $"Expected partial horizontal scroll, got {firstShelfSv.HorizontalOffset}/{firstShelfSv.ScrollableWidth}");
                 for (int i = 0; i < 7; i++) Press(win, Key.Left);
+                WaitScroll(firstShelfSv, horizontal: true);
                 Assert.Equal(0.0, firstShelfSv.HorizontalOffset, 1.0);
                 // After keyboard navigation (hidden cursor / pointer over top bar), a two-finger horizontal swipe (WM_MOUSEHWHEEL) still scrolls the focused shelf.
                 var hWnd = new System.Windows.Interop.WindowInteropHelper(win).Handle;
@@ -951,10 +965,12 @@ public class KeyboardNavTests : IDisposable
             Press(win, Key.Left);
             Assert.Same(billboard.PrimaryButton, Keyboard.FocusedElement);
 
-            // Down drops into the first shelf below Billboard; Up returns to Billboard Play at scroll 0
+            // Down drops into the first shelf below Billboard; Up returns to Billboard Play smoothly to scroll 0
             Press(win, Key.Down);
+            WaitScroll(homePage, horizontal: false);
             Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
             Press(win, Key.Up);
+            WaitScroll(homePage, horizontal: false);
             Assert.Same(billboard.PrimaryButton, Keyboard.FocusedElement);
             Assert.Equal(0.0, homePage.VerticalOffset);
 
@@ -1628,6 +1644,95 @@ public class KeyboardNavTests : IDisposable
         {
             Environment.SetEnvironmentVariable("LUMINA_NO_INTRO", oldNoIntro);
         }
+    }
+
+    [Fact]
+    public void RapidHorizontalAndVerticalNavigationEasesSmoothlyAndStaysSynchronized()
+    {
+        var mediaDir = Path.Combine(_dir, "media");
+        for (int i = 1; i <= 16; i++)
+            File.WriteAllBytes(Path.Combine(mediaDir, $"Smooth Film {i:00} (2024).mkv"), new byte[32]);
+        Scanner.ScanAll();
+        for (int i = 1; i <= 16; i++)
+        {
+            Db.SetMatch("movie", $"Smooth Film {i:00}", 2024, new Meta("movie", 8000 + i, $"Smooth Film {i:00}", "", null, null, 7.8, 2024));
+            Db.SetDetail("movie", 8000 + i, Detail.Empty with { Genres = new[] { "Action", "Sci-Fi", "Drama" } });
+        }
+        AppSettings.Set("general.scanOnStart", "false");
+
+        RunSta(() =>
+        {
+            var win = new MainWindow { Width = 1280, Height = 720 };
+            win.Show();
+            Pump(300);
+
+            var homePage = Assert.IsType<ScrollViewer>(win.FindName("HomePage"));
+            var shelves = ((StackPanel)win.FindName("HomeRows")).Children.OfType<Shelf>().Where(s => s.IsVisible).ToList();
+            Assert.True(shelves.Count >= 3);
+
+            // Drop into the first shelf (wait for vertical ease to settle).
+            Press(win, Key.Down);
+            WaitScroll(homePage, horizontal: false);
+            var firstShelf = shelves[0];
+            var firstList = (ListBox)firstShelf.FindName("List")!;
+            var hSv = ScrollForward.FindScroller(firstList);
+            Assert.NotNull(hSv);
+            Assert.True(hSv!.ScrollableWidth > 200);
+
+            // Rapid consecutive Right presses with minimal delay (15ms) must not stall or overshoot,
+            // and when ClientAreaAnimation is enabled should ease smoothly instead of snapping instantly.
+            void RapidKey(Key k)
+            {
+                var target = Keyboard.FocusedElement ?? win;
+                var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(win)!, 0, k)
+                {
+                    RoutedEvent = UIElement.PreviewKeyDownEvent,
+                };
+                target.RaiseEvent(args);
+                if (!args.Handled)
+                {
+                    target.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(win)!, 0, k)
+                    {
+                        RoutedEvent = UIElement.KeyDownEvent,
+                    });
+                }
+                Pump(15);
+            }
+
+            for (int i = 0; i < 8; i++) RapidKey(Key.Right);
+            if (SystemParameters.ClientAreaAnimation)
+            {
+                // Mid-flight: should still be easing toward a target further right (continuous slide, not instant jump).
+                var targetX = SmoothScroll.TargetOffset(hSv, horizontal: true);
+                Assert.True(targetX > hSv.HorizontalOffset || SmoothScroll.IsAnimating(hSv, horizontal: true),
+                    $"Expected smooth horizontal animation in flight (off={hSv.HorizontalOffset:0.0}, target={targetX:0.0})");
+            }
+            WaitScroll(hSv, horizontal: true);
+            Assert.True(hSv.HorizontalOffset > 0);
+            var focusedRight = Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+            Assert.True(focusedRight.TranslatePoint(new Point(0, 0), hSv).X >= -2.0);
+            Assert.True(focusedRight.TranslatePoint(new Point(focusedRight.ActualWidth, 0), hSv).X <= hSv.ViewportWidth + 2.0);
+
+            // Rapid Down across rows and then back Left/Up keeps focus and scroll synchronized.
+            for (int i = 0; i < 3; i++) RapidKey(Key.Down);
+            WaitScroll(homePage, horizontal: false);
+            var rowFocused = Assert.IsType<ListBoxItem>(Keyboard.FocusedElement);
+            Assert.True(rowFocused.TranslatePoint(new Point(0, -8), homePage).Y >= -2.0);
+            Assert.True(rowFocused.TranslatePoint(new Point(0, rowFocused.ActualHeight + 8), homePage).Y <= homePage.ViewportHeight + 2.0);
+
+            // Rapid Up all the way back to top billboard/header settles cleanly at y=0.
+            for (int i = 0; i < 5; i++) RapidKey(Key.Up);
+            WaitScroll(homePage, horizontal: false);
+            Assert.Equal(0.0, homePage.VerticalOffset, 1.0);
+
+            // SmoothScroll.To seamlessly retargets without throwing or leaving dangling animation when cancelled/snapped.
+            SmoothScroll.To(homePage, 300, horizontal: false, speed: 12.0);
+            SmoothScroll.SnapTo(homePage, 0, horizontal: false);
+            Assert.False(SmoothScroll.IsAnimating(homePage, horizontal: false));
+            Assert.Equal(0.0, homePage.VerticalOffset, 0.5);
+
+            win.Close();
+        });
     }
 
     [Fact]

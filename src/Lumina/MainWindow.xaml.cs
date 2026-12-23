@@ -964,6 +964,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             mouseMoved = true;
             if (Mouse.OverrideCursor != null) Mouse.OverrideCursor = null;
         };
+        EnsureBringIntoViewHook();
         Pages.AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, ev) =>
         {
             if (!FocusMode.GetKeyboard(this) || ev.NewFocus is not FrameworkElement fe) return;
@@ -1035,6 +1036,27 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         // and LUMINA_DETAILS=<title> opens that title's page after the library has loaded
         if (Environment.GetEnvironmentVariable("LUMINA_DETAILS") is { Length: > 0 } startTitle)
             Loaded += async (_, _) => { await Task.Delay(1500); if (_entries.FirstOrDefault(x => x.Title.Contains(startTitle, StringComparison.OrdinalIgnoreCase)) is { } hit) ShowDetails(hit.Key); };
+    }
+
+    static bool _bringIntoViewHooked;
+
+    internal bool ShouldSuppressKeyBringIntoView(ListBoxItem lbi) =>
+        FocusMode.GetKeyboard(this)
+        && FindAncestor<ListBox>(lbi) is { } lb
+        && (lb == LibGrid || lb == LibList || lb == DEpisodes || lb == DCast || FindAncestor<Shelf>(lb) != null);
+
+    void EnsureBringIntoViewHook()
+    {
+        if (_bringIntoViewHooked) return;
+        _bringIntoViewHooked = true;
+        // Registered on ListBoxItem itself so WPF's built-in arrow-key BringIntoView is intercepted BEFORE
+        // bubbling into the inner horizontal ScrollViewer or the outer vertical page ScrollViewer.
+        EventManager.RegisterClassHandler(typeof(ListBoxItem), FrameworkElement.RequestBringIntoViewEvent,
+            new RequestBringIntoViewEventHandler((s, ev) =>
+            {
+                if (s is ListBoxItem lbi && Window.GetWindow(lbi) is MainWindow mw && mw.ShouldSuppressKeyBringIntoView(lbi))
+                    ev.Handled = true;
+            }));
     }
 
     // ================= startup intro =================
@@ -1359,6 +1381,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         // Hide the child HWND immediately onto pure-black IntroHost so there is zero white/garbage frame before fading out into Home.
         IntroVideoHost.Visibility = Visibility.Collapsed;
         ReleaseIntroMedia(asyncDispose: true);
+        if (!_introIsPreview && _fs.On) _fs.RaiseOverTaskbar(onlyIfShellOrSelf: true);
         UpdateBillboardPlayback();
         UpdateAurora();
 
@@ -1379,9 +1402,20 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             {
                 if (returnFocus != null) Keyboard.Focus(returnFocus);
             }
-            else if (FocusMode.GetKeyboard(this) && _page == Page.Home && Stage.Visibility != Visibility.Visible && IsActive)
+            else if (Stage.Visibility != Visibility.Visible && WindowState != WindowState.Minimized)
             {
-                NavHome.Focus();
+                // Re-assert fullscreen & keyboard focus right after the intro HWND is destroyed,
+                // because late startup shell activity can paint the taskbar over Nova Media or drop activation.
+                if (_fs.On)
+                {
+                    _fs.RaiseOverTaskbar(onlyIfShellOrSelf: true);
+                    _fs.WatchTaskbarAfterStart();
+                }
+                if (FocusMode.GetKeyboard(this) && _page == Page.Home && IsActive)
+                {
+                    Focus();
+                    NavHome.Focus();
+                }
             }
 
             var pending = _afterIntro.ToList();
@@ -1562,14 +1596,20 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (p == Page.Home && _restoreHome && _homeReturnScroll is { } y)
         {
             HomePage.UpdateLayout();
-            HomePage.ScrollToVerticalOffset(y);
+            SmoothScroll.SnapTo(HomePage, y);
             SetTopBarSolid(HomePage.VerticalOffset > 4);
         }
         else if (p == Page.Details && _restoreDetails && _restoreDetailsScroll is { } dy)
         {
             DetailsPage.UpdateLayout();
-            DetailsPage.ScrollToVerticalOffset(dy);
+            SmoothScroll.SnapTo(DetailsPage, dy);
             SetTopBarSolid(DetailsPage.VerticalOffset > 4);
+        }
+        else
+        {
+            SmoothScroll.CancelAll(HomePage);
+            SmoothScroll.CancelAll(LibraryPage);
+            SmoothScroll.CancelAll(DetailsPage);
         }
         if (animate) Fade(target);
         UpdateBillboardPlayback();
@@ -1580,7 +1620,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         if (fe.ActualHeight <= 0) fe.UpdateLayout();
 
-        // Keep horizontal lists (shelves, cast, episodes) framed with room for the 1.04x zoom + focus ring.
+        // Keep horizontal lists (shelves, cast, episodes) framed with room for the 1.035x zoom + focus ring + peeking neighbor.
+        const double hPad = 24;
+        const double hSpeed = 14.0;
+        const double vSpeed = 13.0;
         var innerSv = FindAncestor<ScrollViewer>(fe);
         var pageSv = FindPageScroller(fe);
         if (innerSv != null && innerSv != pageSv && innerSv.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled)
@@ -1592,12 +1635,19 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             }
             if (innerSv.ScrollableWidth > 0)
             {
-                var left = fe.TranslatePoint(new Point(0, 0), innerSv).X - 16;
-                var right = fe.TranslatePoint(new Point(fe.ActualWidth, 0), innerSv).X + 16;
-                if (right > innerSv.ViewportWidth)
-                    innerSv.ScrollToHorizontalOffset(Math.Min(innerSv.ScrollableWidth, innerSv.HorizontalOffset + (right - innerSv.ViewportWidth)));
-                else if (left < 0)
-                    innerSv.ScrollToHorizontalOffset(Math.Max(0, innerSv.HorizontalOffset + left));
+                // Project the card's coordinates to the in-flight animation target so rapid Left/Right inputs
+                // compound smoothly without jitter or fighting the active transition.
+                double curX = innerSv.HorizontalOffset;
+                double tgtX = SmoothScroll.TargetOffset(innerSv, horizontal: true);
+                double remX = tgtX - curX;
+                var visualLeft = fe.TranslatePoint(new Point(0, 0), innerSv).X - hPad;
+                var visualRight = fe.TranslatePoint(new Point(fe.ActualWidth, 0), innerSv).X + hPad;
+                var projLeft = visualLeft - remX;
+                var projRight = visualRight - remX;
+                if (projRight > innerSv.ViewportWidth)
+                    SmoothScroll.To(innerSv, tgtX + (projRight - innerSv.ViewportWidth), horizontal: true, speed: hSpeed);
+                else if (projLeft < 0)
+                    SmoothScroll.To(innerSv, tgtX + projLeft, horizontal: true, speed: hSpeed);
             }
         }
 
@@ -1614,13 +1664,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 || (LibGrid.IsVisible && fe is ListBoxItem topLbi && topLbi.IsDescendantOf(LibGrid) && topLbi.TranslatePoint(new Point(0, 0), LibGrid).Y < 40)
                 || (LibList.IsVisible && fe is ListBoxItem topRow && topRow.IsDescendantOf(LibList) && LibList.ItemContainerGenerator.IndexFromContainer(topRow) == 0))
             {
-                LibraryPage.ScrollToTop();
+                SmoothScroll.To(LibraryPage, 0, horizontal: false, speed: vSpeed);
                 return;
             }
             if ((LibGrid.IsVisible && fe is ListBoxItem botLbi && botLbi.IsDescendantOf(LibGrid) && IsLastGridRow(botLbi))
                 || (LibList.IsVisible && fe is ListBoxItem botRow && botRow.IsDescendantOf(LibList) && LibList.ItemContainerGenerator.IndexFromContainer(botRow) >= LibList.Items.Count - 1))
             {
-                LibraryPage.ScrollToBottom();
+                SmoothScroll.To(LibraryPage, LibraryPage.ScrollableHeight, horizontal: false, speed: vSpeed);
                 return;
             }
         }
@@ -1630,34 +1680,37 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
              && Billboard.Visibility != Visibility.Visible && KeyBanner.Visibility != Visibility.Visible && Tiles.Visibility != Visibility.Visible
              && ReferenceEquals(firstShelf, HomeRows.Children.OfType<Shelf>().FirstOrDefault(s => s.IsVisible)))))
         {
-            HomePage.ScrollToTop();
+            SmoothScroll.To(HomePage, 0, horizontal: false, speed: vSpeed);
             return;
         }
 
         if (pageSv.ScrollableHeight <= 0) return;
 
-        // Reserve ~22px above and ~24px below the card's layout box so the 1.04x zoom (~7px), focus ring,
+        // Reserve ~22px above and ~24px below the card's layout box so the 1.035x zoom (~7px), focus ring,
         // and comfortable breathing margin never clip at either viewport edge. When Home sits full-bleed
         // behind TopBar (billboard active), keep scrolled-to shelves clear of the 64px top bar.
         const double padTop = 22;
         const double padBottom = 24;
-        var topSafe = pageSv == HomePage && HomePage.Margin.Top < 1 && pageSv.VerticalOffset > 0 ? 72.0 : 0.0;
-        var cardTop = fe.TranslatePoint(new Point(0, 0), pageSv).Y - padTop;
-        var cardBottom = fe.TranslatePoint(new Point(0, fe.ActualHeight), pageSv).Y + padBottom;
+        double curY = pageSv.VerticalOffset;
+        double tgtY = SmoothScroll.TargetOffset(pageSv, horizontal: false);
+        double remY = tgtY - curY;
+        var topSafe = pageSv == HomePage && HomePage.Margin.Top < 1 && tgtY > 0 ? 72.0 : 0.0;
+        var cardTop = fe.TranslatePoint(new Point(0, 0), pageSv).Y - padTop - remY;
+        var cardBottom = fe.TranslatePoint(new Point(0, fe.ActualHeight), pageSv).Y + padBottom - remY;
 
         if (pageSv == HomePage && FindAncestor<Shelf>(fe) is { } shelf)
         {
-            var shelfTop = shelf.TranslatePoint(new Point(0, 0), pageSv).Y - 12;
+            var shelfTop = shelf.TranslatePoint(new Point(0, 0), pageSv).Y - 12 - remY;
             if (cardBottom - shelfTop <= pageSv.ViewportHeight - topSafe)
                 cardTop = Math.Min(cardTop, shelfTop);
         }
 
         if (cardBottom > pageSv.ViewportHeight)
-            pageSv.ScrollToVerticalOffset(Math.Min(pageSv.ScrollableHeight, pageSv.VerticalOffset + (cardBottom - pageSv.ViewportHeight)));
+            SmoothScroll.To(pageSv, tgtY + (cardBottom - pageSv.ViewportHeight), horizontal: false, speed: vSpeed);
         else if (cardTop < topSafe)
-            pageSv.ScrollToVerticalOffset(Math.Max(0, pageSv.VerticalOffset + (cardTop - topSafe)));
+            SmoothScroll.To(pageSv, tgtY + (cardTop - topSafe), horizontal: false, speed: vSpeed);
 
-        SetTopBarSolid(pageSv.VerticalOffset > 4);
+        SetTopBarSolid(Math.Max(pageSv.VerticalOffset, tgtY) > 4);
     }
 
     ScrollViewer? FindPageScroller(DependencyObject d)
@@ -1675,14 +1728,24 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (list.Items.Count == 0) return false;
         var idx = index >= 0 && index < list.Items.Count ? index : Math.Max(0, list.SelectedIndex);
         list.SelectedIndex = idx;
-        list.ScrollIntoView(list.Items[idx]);
-        if (list.ItemContainerGenerator.ContainerFromIndex(idx) is ListBoxItem lbi)
-            return lbi.Focus() || Keyboard.Focus(lbi) == lbi;
-        list.ApplyTemplate();
-        list.UpdateLayout();
-        if (list.ItemContainerGenerator.ContainerFromIndex(idx) is ListBoxItem lbi2)
-            return lbi2.Focus() || Keyboard.Focus(lbi2) == lbi2;
-        return list.Focus();
+        ListBoxItem? lbi = list.ItemContainerGenerator.ContainerFromIndex(idx) as ListBoxItem;
+        if (lbi == null)
+        {
+            list.ApplyTemplate();
+            list.UpdateLayout();
+            lbi = list.ItemContainerGenerator.ContainerFromIndex(idx) as ListBoxItem;
+            if (lbi == null)
+            {
+                list.ScrollIntoView(list.Items[idx]);
+                lbi = list.ItemContainerGenerator.ContainerFromIndex(idx) as ListBoxItem;
+            }
+        }
+        if (lbi == null) return list.Focus();
+        // Suppress WPF's instant BringIntoView so GotKeyboardFocus -> EnsureKeyboardTargetInView eases both axes smoothly.
+        static void SuppressBring(object? _, RequestBringIntoViewEventArgs ev) => ev.Handled = true;
+        lbi.RequestBringIntoView += SuppressBring;
+        try { return lbi.Focus() || Keyboard.Focus(lbi) == lbi; }
+        finally { lbi.RequestBringIntoView -= SuppressBring; }
     }
 
     static FrameworkElement? FirstFocusable(DependencyObject root)
@@ -1703,7 +1766,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (scrollY is { } offset)
         {
             scroller.UpdateLayout();
-            scroller.ScrollToVerticalOffset(offset);
+            SmoothScroll.SnapTo(scroller, offset);
             SetTopBarSolid(scroller.VerticalOffset > 4);
         }
         if (list is not { IsVisible: true } || idx < 0 || idx >= list.Items.Count) return false;
@@ -1722,7 +1785,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         finally { lbi.RequestBringIntoView -= SuppressBring; }
         if (scrollY is { } offset2)
         {
-            scroller.ScrollToVerticalOffset(offset2);
+            SmoothScroll.SnapTo(scroller, offset2);
             SetTopBarSolid(scroller.VerticalOffset > 4);
         }
         return ok;
@@ -1746,7 +1809,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     {
                         if (y is { } offset2)
                         {
-                            HomePage.ScrollToVerticalOffset(offset2);
+                            SmoothScroll.SnapTo(HomePage, offset2);
                             SetTopBarSolid(HomePage.VerticalOffset > 4);
                         }
                         return true;
@@ -1986,7 +2049,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     {
                         if (Billboard.Visibility == Visibility.Visible) Billboard.PrimaryButton.Focus();
                         else FocusHeader();                        // the top bar sits above the first shelf
-                        HomePage.ScrollToTop();
+                        SmoothScroll.To(HomePage, 0, horizontal: false, speed: 13.0);
                     }
                     e.Handled = true;
                     return;
@@ -2002,7 +2065,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 if (e.Key == Key.Up)
                 {
                     FocusHeader();
-                    HomePage.ScrollToTop();
+                    SmoothScroll.To(HomePage, 0, horizontal: false, speed: 13.0);
                 }
                 else if (e.Key == Key.Down)
                 {
@@ -2176,7 +2239,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     if (e.Key == Key.Left && (SizeBox.CaretIndex > 0 || SizeBox.SelectionLength > 0)) return;
                     if (e.Key == Key.Right && (SizeBox.CaretIndex < SizeBox.Text.Length || SizeBox.SelectionLength > 0)) return;
                 }
-                if (e.Key == Key.Up) { LibraryPage.ScrollToTop(); FocusHeader(); e.Handled = true; return; }
+                if (e.Key == Key.Up) { SmoothScroll.To(LibraryPage, 0, horizontal: false, speed: 13.0); FocusHeader(); e.Handled = true; return; }
                 if (e.Key == Key.Down)
                 {
                     if (LibGrid.IsVisible) FocusListItem(LibGrid);
@@ -2199,7 +2262,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             }
             if (e.Key == Key.Up && LibList.IsVisible && LibList.IsKeyboardFocusWithin && LibList.SelectedIndex <= 0)
             {
-                LibraryPage.ScrollToTop();
+                SmoothScroll.To(LibraryPage, 0, horizontal: false, speed: 13.0);
                 libHdr.FirstOrDefault()?.Focus();
                 e.Handled = true;
                 return;
@@ -2207,7 +2270,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (e.Key == Key.Up && LibGrid.IsVisible && LibGrid.IsKeyboardFocusWithin && focused is ListBoxItem upLbi
                 && (ScrollForward.FindScroller(LibGrid)?.VerticalOffset ?? 0) < 2 && upLbi.TranslatePoint(new Point(0, 0), LibGrid).Y < 40)
             {
-                LibraryPage.ScrollToTop();
+                SmoothScroll.To(LibraryPage, 0, horizontal: false, speed: 13.0);
                 libHdr.FirstOrDefault()?.Focus();
                 e.Handled = true;
                 return;
@@ -2468,7 +2531,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         SetNav(key);
         switch (key)
         {
-            case "home": ClearHomePosition(); ShowPage(Page.Home); HomePage.ScrollToTop(); break;
+            case "home": ClearHomePosition(); ShowPage(Page.Home); SmoothScroll.SnapTo(HomePage, 0); break;
             case "movies": case "shows": case "resume": case "unwatched": case "favourites": case "toprated":
                 ClearHomePosition();
                 _libMode = key;
@@ -2477,7 +2540,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 LibGrid.SelectedIndex = 0;
                 LibList.SelectedIndex = 0;
                 RenderLibrary();
-                LibraryPage.ScrollToTop();
+                SmoothScroll.SnapTo(LibraryPage, 0);
                 ShowPage(Page.Library);
                 break;
             case "folders": ClearHomePosition(); RenderFolders(); ShowPage(Page.Folders); break;
@@ -2507,7 +2570,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         LibGrid.SelectedIndex = 0;
         LibList.SelectedIndex = 0;
         RenderLibrary();
-        LibraryPage.ScrollToTop();
+        SmoothScroll.SnapTo(LibraryPage, 0);
         ShowPage(Page.Library);
     }
 
@@ -2525,7 +2588,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         LibGrid.SelectedIndex = 0;
         LibList.SelectedIndex = 0;
         RenderLibrary();
-        LibraryPage.ScrollToTop();
+        SmoothScroll.SnapTo(LibraryPage, 0);
         ShowPage(Page.Library);
     }
 
@@ -2575,7 +2638,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         LibGrid.SelectedIndex = 0;
         LibList.SelectedIndex = 0;
         RenderLibrary();
-        LibraryPage.ScrollToTop();
+        SmoothScroll.SnapTo(LibraryPage, 0);
         ShowPage(Page.Library);
         if (Db.GetPerson(id) == null && !string.IsNullOrEmpty(Config.TmdbKey)) _ = LoadPerson(id);
     }
@@ -3116,7 +3179,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         ShowPage(Page.Details, animate: _page != Page.Details);
         FitHero();
-        if (!inPlace && !_restoreDetails) DetailsPage.ScrollToTop();       // a refresh while pictures arrive must not move what the user is reading
+        if (!inPlace && !_restoreDetails) SmoothScroll.SnapTo(DetailsPage, 0);       // a refresh while pictures arrive must not move what the user is reading
 
         if (needArtLoad)
         {

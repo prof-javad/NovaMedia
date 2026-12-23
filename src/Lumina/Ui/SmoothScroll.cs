@@ -13,7 +13,14 @@ namespace Lumina;
 /// </summary>
 public static class SmoothScroll
 {
-    sealed class State { public double Target; public bool Running; public TimeSpan Last; }
+    sealed class State
+    {
+        public double Target;
+        public double Speed = 16.0;
+        public bool Running;
+        public TimeSpan Last;
+        public EventHandler? Handler;
+    }
     static readonly ConditionalWeakTable<ScrollViewer, State> Vertical = new(), Horizontal = new();
     const int WM_MOUSEHWHEEL = 0x020E;
 
@@ -95,32 +102,122 @@ public static class SmoothScroll
         e.Handled = true;
     }
 
+    static double GetOffset(ScrollViewer sv, bool horizontal) => horizontal ? sv.HorizontalOffset : sv.VerticalOffset;
+    static double GetMax(ScrollViewer sv, bool horizontal) => horizontal ? sv.ScrollableWidth : sv.ScrollableHeight;
+    static void SetOffset(ScrollViewer sv, bool horizontal, double v) { if (horizontal) sv.ScrollToHorizontalOffset(v); else sv.ScrollToVerticalOffset(v); }
+
+    /// <summary>True while a smooth scroll animation is actively running on the specified axis.</summary>
+    public static bool IsAnimating(ScrollViewer sv, bool horizontal = false)
+    {
+        var table = horizontal ? Horizontal : Vertical;
+        return table.TryGetValue(sv, out var st) && st.Running;
+    }
+
+    /// <summary>The target offset an active scroll animation is heading toward, or the current offset when idle.</summary>
+    public static double TargetOffset(ScrollViewer sv, bool horizontal = false)
+    {
+        var table = horizontal ? Horizontal : Vertical;
+        return table.TryGetValue(sv, out var st) && st.Running ? st.Target : GetOffset(sv, horizontal);
+    }
+
+    /// <summary>Stops any running scroll animation on the specified axis.</summary>
+    public static void Cancel(ScrollViewer sv, bool horizontal = false)
+    {
+        var table = horizontal ? Horizontal : Vertical;
+        if (!table.TryGetValue(sv, out var st) || !st.Running) return;
+        st.Running = false;
+        if (st.Handler != null)
+        {
+            CompositionTarget.Rendering -= st.Handler;
+            st.Handler = null;
+        }
+    }
+
+    /// <summary>Cancels both vertical and horizontal animations on the viewer.</summary>
+    public static void CancelAll(ScrollViewer sv)
+    {
+        Cancel(sv, false);
+        Cancel(sv, true);
+    }
+
+    /// <summary>Stops any active animation and jumps immediately to the requested offset.</summary>
+    public static void SnapTo(ScrollViewer sv, double offset, bool horizontal = false)
+    {
+        if (horizontal && sv.CanContentScroll) sv.CanContentScroll = false;
+        Cancel(sv, horizontal);
+        SetOffset(sv, horizontal, Math.Clamp(offset, 0, GetMax(sv, horizontal)));
+    }
+
+    /// <summary>Scroll the viewer to an absolute offset, easing smoothly and retargeting cleanly if already animating.</summary>
+    public static void To(ScrollViewer sv, double target, bool horizontal = false, double speed = 14.0)
+    {
+        if (horizontal && sv.CanContentScroll) sv.CanContentScroll = false;
+        double clamped = Math.Clamp(target, 0, GetMax(sv, horizontal));
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            SnapTo(sv, clamped, horizontal);
+            return;
+        }
+        var st = (horizontal ? Horizontal : Vertical).GetOrCreateValue(sv);
+        st.Target = clamped;
+        st.Speed = speed;
+        if (Math.Abs(st.Target - GetOffset(sv, horizontal)) < 0.5)
+        {
+            Cancel(sv, horizontal);
+            SetOffset(sv, horizontal, clamped);
+            return;
+        }
+        if (st.Running) return;
+        StartLoop(sv, st, horizontal);
+    }
+
     /// <summary>Scroll the viewer by this many pixels, eased. Positive goes down, or right when horizontal.</summary>
     public static void By(ScrollViewer sv, double pixels, bool horizontal = false)
     {
         // a list scrolling by item counts would take pixel offsets as items and fly to the end: scroll it by pixels
         if (horizontal && sv.CanContentScroll) sv.CanContentScroll = false;
         var st = (horizontal ? Horizontal : Vertical).GetOrCreateValue(sv);
-        double Offset() => horizontal ? sv.HorizontalOffset : sv.VerticalOffset;
-        void Set(double v) { if (horizontal) sv.ScrollToHorizontalOffset(v); else sv.ScrollToVerticalOffset(v); }
-        double max = horizontal ? sv.ScrollableWidth : sv.ScrollableHeight;
-        if (!st.Running) st.Target = Offset();
-        st.Target = Math.Clamp(st.Target + pixels, 0, max);
+        double max = GetMax(sv, horizontal);
+        double next = Math.Clamp((st.Running ? st.Target : GetOffset(sv, horizontal)) + pixels, 0, max);
+        st.Target = next;
+        st.Speed = 16.0;
+        if (!SystemParameters.ClientAreaAnimation)
+        {
+            Cancel(sv, horizontal);
+            SetOffset(sv, horizontal, next);
+            return;
+        }
         if (st.Running) return;
-        st.Running = true; st.Last = TimeSpan.MinValue;
+        StartLoop(sv, st, horizontal);
+    }
+
+    static void StartLoop(ScrollViewer sv, State st, bool horizontal)
+    {
+        st.Running = true;
+        st.Last = TimeSpan.MinValue;
         void Tick(object? _, EventArgs a)
         {
             var now = ((RenderingEventArgs)a).RenderingTime;
             double dt = st.Last == TimeSpan.MinValue ? 1.0 / 60 : Math.Min(0.05, (now - st.Last).TotalSeconds);
             st.Last = now;
-            double diff = st.Target - Offset();
-            if (Math.Abs(diff) < 0.5 || !sv.IsVisible)
+            if (!sv.IsVisible)
             {
-                if (sv.IsVisible) Set(st.Target);
-                st.Running = false; CompositionTarget.Rendering -= Tick; return;
+                Cancel(sv, horizontal);
+                return;
             }
-            Set(Offset() + diff * (1 - Math.Exp(-dt * 16)));
+            double clamped = Math.Clamp(st.Target, 0, GetMax(sv, horizontal));
+            st.Target = clamped;
+            double current = GetOffset(sv, horizontal);
+            double diff = clamped - current;
+            if (Math.Abs(diff) < 0.5)
+            {
+                SetOffset(sv, horizontal, clamped);
+                Cancel(sv, horizontal);
+                return;
+            }
+            SetOffset(sv, horizontal, current + diff * (1 - Math.Exp(-dt * st.Speed)));
         }
+        st.Handler = Tick;
         CompositionTarget.Rendering += Tick;
     }
 }
