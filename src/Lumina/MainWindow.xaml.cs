@@ -1099,6 +1099,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _introStarted = false;
         _introFileLoaded = false;
         _introIsPreview = false;
+        _fs.HoldForeground = true;
         _introReturnFocus = null;
         _introSwallowButtons.Clear();
         _introSwallowKeys.Clear();
@@ -1375,13 +1376,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (!_introActive || _introFading) return;
         _introFading = true;
         _introActive = false;
+        _fs.HoldForeground = false;
         StopIntroTimers();
         // Keep IntroHost hit-testable through the fade so the skipping click's release (or extra clicks) never reach controls behind it.
         IntroHost.IsHitTestVisible = true;
         // Hide the child HWND immediately onto pure-black IntroHost so there is zero white/garbage frame before fading out into Home.
         IntroVideoHost.Visibility = Visibility.Collapsed;
         ReleaseIntroMedia(asyncDispose: true);
-        if (!_introIsPreview && _fs.On) _fs.RaiseOverTaskbar(onlyIfShellOrSelf: true);
+        if (!_introIsPreview && _fs.On) _fs.ClaimForegroundAfterIntro();
         UpdateBillboardPlayback();
         UpdateAurora();
 
@@ -1404,14 +1406,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             }
             else if (Stage.Visibility != Visibility.Visible && WindowState != WindowState.Minimized)
             {
-                // Re-assert fullscreen & keyboard focus right after the intro HWND is destroyed,
-                // because late startup shell activity can paint the taskbar over Nova Media or drop activation.
+                // Re-assert fullscreen, front position and keyboard focus right after the intro HWND is destroyed,
+                // because at Windows sign-in Explorer or another logon app can hold the foreground and put the taskbar over Nova Media.
                 if (_fs.On)
                 {
-                    _fs.RaiseOverTaskbar(onlyIfShellOrSelf: true);
+                    _fs.ClaimForegroundAfterIntro();
                     _fs.WatchTaskbarAfterStart();
                 }
-                if (FocusMode.GetKeyboard(this) && _page == Page.Home && IsActive)
+                if (FocusMode.GetKeyboard(this) && _page == Page.Home)
                 {
                     Focus();
                     NavHome.Focus();
@@ -1448,6 +1450,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         StopIntroTimers();
         _introActive = false;
         _introFading = false;
+        _fs.HoldForeground = false;
         _introSwallowButtons.Clear();
         _introSwallowKeys.Clear();
         _afterIntro.Clear();

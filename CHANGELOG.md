@@ -4,6 +4,11 @@ All notable changes to **Nova Media** (formerly Lumina) are listed here. The for
 
 ## [Unreleased]
 
+## [2.0.8] - 2026-12-23
+
+### Fixed
+- **Startup fullscreen and keyboard focus after the intro**: At Windows sign-in another app can take the foreground while the intro plays. Nova Media now holds the foreground for the startup intro, then takes it back with a topmost fullscreen claim when the intro ends. The taskbar stays hidden and the arrow keys work at once without a mouse click.
+
 ## [2.0.7] - 2026-12-23
 
 ### Added
@@ -187,6 +192,7 @@ All notable changes to **Nova Media** (formerly Lumina) are listed here. The for
 - Per-user installer and portable zip; file associations, jump list, taskbar progress, media keys, tray, start with Windows, single instance, an auto-hide taskbar that can be revealed in fullscreen.
 - Update check against a release feed (off by default), verified with a checksum.
 
+[2.0.8]: https://github.com/prof-javad/NovaMedia/releases/tag/v2.0.8
 [1.0.0]: https://github.com/prof-javad/NovaMedia/releases/tag/v1.0.0
 [0.4.0]: https://github.com/nomoron28/lumina/releases/tag/v0.4.0
 [0.3.0]: https://github.com/nomoron28/lumina/releases/tag/v0.3.0

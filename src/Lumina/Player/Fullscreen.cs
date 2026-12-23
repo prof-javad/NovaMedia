@@ -143,6 +143,9 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
 
     public bool On { get; private set; }
 
+    /// <summary>While the startup intro plays, another program taking the foreground must not push the intro aside.</summary>
+    public bool HoldForeground { get; set; }
+
     // Fullscreen covers the taskbar by being topmost. A topmost window also stays over the window the user switches to (Alt+Tab, Win+D, a click),
     // and dropping the topmost flag alone is not enough: Windows then keeps it above every ordinary window, so the switch still seems to do nothing.
     // The window has to step down to the bottom of the order, and come back up when it is chosen again.
@@ -271,7 +274,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     public void WatchTaskbarAfterStart()
     {
         if (!On) return;
-        _startupGuardTicksLeft = 20; // ~12s at 600ms intervals
+        _startupGuardTicksLeft = 30; // ~18s at 600ms intervals
         if (_startupGuardTimer == null)
         {
             _startupGuardTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
@@ -417,6 +420,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
             if (window.WindowState != WindowState.Minimized) window.WindowState = WindowState.Minimized;
             return;
         }
+        if (HoldForeground) { ClaimForegroundAfterIntro(); return; }
         if (StepAsideFor(name)) StepBehind();
     }
 
@@ -468,6 +472,27 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
         SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
         if (shellOrSelf) ForceForeground(hwnd);
         else SetForegroundWindow(hwnd);
+        window.Activate();
+    }
+
+    /// <summary>
+    /// Right after the startup intro ends the window must be the front window again: over the taskbar and with the keyboard.
+    /// At Windows sign-in Explorer, the taskbar or another logon app can hold the foreground while the intro plays,
+    /// so this claims it unconditionally instead of only from a shell foreground.
+    /// </summary>
+    public void ClaimForegroundAfterIntro()
+    {
+        if (!On || !window.IsVisible || window.WindowState == WindowState.Minimized) return;
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero || IsIconic(hwnd)) return;
+        _wasActivatedSinceEnter = true;
+        _enteredAt = Environment.TickCount64;
+        _fsBounds = MonitorBounds(hwnd);
+        var (x, y, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
+        MarkFullscreen(hwnd, true);
+        window.Topmost = true;
+        SetWindowPos(hwnd, HWND_TOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        ForceForeground(hwnd);
         window.Activate();
     }
 
