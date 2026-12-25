@@ -1002,7 +1002,16 @@ public partial class WelcomeWindow : Window
 
         var note = new TextBlock { Text = svc.What, Style = S("Lumina.Text.Caption"), Margin = new Thickness(0, 5, 0, 0), TextWrapping = TextWrapping.Wrap, MaxHeight = 34 };
 
-        void Save() { if (box.Password.Trim() != Lumina.Metadata.Config.Raw(svc.Key)) AppSettings.Set(svc.Key, box.Password.Trim()); }
+        void Save()
+        {
+            var v = box.Password.Trim();
+            if (svc.Key == "omdbKey")
+            {
+                var extracted = Lumina.Metadata.Omdb.ExtractKey(v);
+                if (extracted != v) { v = extracted; box.Password = v; }
+            }
+            if (v != Lumina.Metadata.Config.Raw(svc.Key)) AppSettings.Set(svc.Key, v);
+        }
         box.LostFocus += (_, _) => Save();
         test.Click += async (_, _) =>
         {

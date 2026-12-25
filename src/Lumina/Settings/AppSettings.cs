@@ -27,6 +27,7 @@ public static class AppSettings
             return Catalog.Num(n);
         }
         if (d.Choices is { } cs && cs.All(c => c.Value != value)) return d.Default;
+        if (d.Key == "omdbKey") return Omdb.ExtractKey(value);
         if (d.Kind == Kind.Color) return value.TrimStart('#').Length == 6 && value.TrimStart('#').All(Uri.IsHexDigit) ? value.TrimStart('#').ToUpperInvariant() : d.Default;
         return value;
     }

@@ -389,6 +389,11 @@ public sealed class SettingsView : UserControl
     void CommitText(SettingDef d, string text, Action<string> reset)
     {
         text = text.Trim();
+        if (d.Key == "omdbKey")
+        {
+            var extracted = Lumina.Metadata.Omdb.ExtractKey(text);
+            if (extracted != text) { text = extracted; reset(text); }
+        }
         if (d.Key == "subtitleLanguages" && text.Length > 0)
         {
             if (Config.NormalizeLanguages(text) is not { } langs) { reset(AppSettings.Get(d.Key)); Say("Languages must be codes like en, es or pt-br"); return; }

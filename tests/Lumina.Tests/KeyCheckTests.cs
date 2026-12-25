@@ -77,4 +77,25 @@ public class KeyCheckTests : IDisposable
         Key("tmdbKey", "good");
         Assert.Equal("Could not reach TMDB. Check your connection", await KeyCheck.TestAsync(Svc("tmdbKey")));
     }
+
+    [Theory]
+    [InlineData("afbff78e", "afbff78e")]
+    [InlineData("OMDb API: http://www.omdbapi.com/?i=tt3896198&apikey=afbff78e", "afbff78e")]
+    [InlineData("OMDb API: ettp://www.omdbapi.com/?i=tt3896198&apikey=afbff78e", "afbff78e")]
+    [InlineData("https://www.omdbapi.com/?apikey=afbff78e&i=tt3896198", "afbff78e")]
+    [InlineData("?apikey=afbff78e.", "afbff78e")]
+    [InlineData("OMDb API key: afbff78e", "afbff78e")]
+    [InlineData("   ", "")]
+    public void ExtractsOmdbKeyFromEmailOrUrl(string input, string expected)
+    {
+        Assert.Equal(expected, Omdb.ExtractKey(input));
+    }
+
+    [Fact]
+    public async Task OmdbAcceptsFullEmailLineSavedInConfig()
+    {
+        Key("omdbKey", "OMDb API: http://www.omdbapi.com/?i=tt3896198&apikey=good");
+        Assert.Null(await KeyCheck.TestAsync(Svc("omdbKey")));
+        Assert.Equal("good", Omdb.Key);
+    }
 }

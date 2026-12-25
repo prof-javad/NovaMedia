@@ -30,14 +30,35 @@ public record Ratings(string? Imdb, string? RottenTomatoes)
 }
 
 /// <summary>OMDb lookups by IMDb id. Needs the user's free key; without one nothing here runs.</summary>
-public static class Omdb
+public static partial class Omdb
 {
     static readonly System.Net.Http.HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
 
     // LUMINA_OMDB_API points tests at a local fake server.
     static string Api => Environment.GetEnvironmentVariable("LUMINA_OMDB_API") ?? "https://www.omdbapi.com/";
 
-    public static string? Key => Config.OmdbKey;
+    [System.Text.RegularExpressions.GeneratedRegex(@"apikey\s*=\s*([a-z0-9]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex ApiKeyParamRegex();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(?:omdb\s+)?api\s*key\s*[:=]\s*([a-z0-9]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex ApiKeyLabelRegex();
+
+    /// <summary>
+    /// Extracts the bare OMDb API key when a user pastes the full email text, URL, query string, or label
+    /// (e.g. "OMDb API: http://www.omdbapi.com/?i=tt3896198&amp;apikey=afbff78e" -&gt; "afbff78e").
+    /// </summary>
+    public static string ExtractKey(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "";
+        var s = raw.Trim();
+        var m = ApiKeyParamRegex().Match(s);
+        if (m.Success) return m.Groups[1].Value;
+        m = ApiKeyLabelRegex().Match(s);
+        if (m.Success) return m.Groups[1].Value;
+        return s;
+    }
+
+    public static string? Key => Config.OmdbKey is { } k && ExtractKey(k) is { Length: > 0 } clean ? clean : null;
 
     public static Ratings ParseRatings(JsonElement root)
     {
