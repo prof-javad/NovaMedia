@@ -131,7 +131,7 @@ public static partial class SubtitleBidi
                 }
                 if (read < take) Array.Resize(ref buf, read);
             }
-            return DetectText(DecodeSample(buf));
+            return DetectText(DecodeBytes(buf));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -222,7 +222,8 @@ public static partial class SubtitleBidi
         return mode;
     }
 
-    static string DecodeSample(byte[] buf)
+    /// <summary>Decodes subtitle bytes: BOM-aware UTF-8/UTF-16, else strict UTF-8 with a Windows-1256 fallback for legacy Persian/Arabic files.</summary>
+    internal static string DecodeBytes(byte[] buf)
     {
         if (buf.Length >= 3 && buf[0] == 0xEF && buf[1] == 0xBB && buf[2] == 0xBF)
             return Encoding.UTF8.GetString(buf, 3, buf.Length - 3);
