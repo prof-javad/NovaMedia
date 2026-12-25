@@ -215,7 +215,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         bool full = _fs.On;
         var fsLabel = full ? "Leave full screen" : "Full screen";
         MenuFsIcon.Symbol = full ? Wpf.Ui.Controls.SymbolRegular.FullScreenMinimize24 : Wpf.Ui.Controls.SymbolRegular.FullScreenMaximize24;
-        MenuFsBtn.ToolTip = fsLabel;
+        MenuFsBtn.ToolTip = null;
         System.Windows.Automation.AutomationProperties.SetName(MenuFsBtn, fsLabel);
         // Subtitles need a provider key; the row says so by going quiet rather than failing after the click.
         MenuSubtitles.IsEnabled = SubtitleSource.HasActiveKey;

@@ -141,19 +141,22 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bg" CornerRadius="10" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <ContentPresenter x:Name="GlyphHost" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
-                                <Setter TargetName="Bg" Property="Opacity" Value="0.92" />
+                                <Setter TargetName="Bg" Property="Background" Value="#2AFFFFFF" />
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="#3DFFFFFF" />
+                                <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
-                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.AccentDim}" />
+                                <Setter TargetName="Bg" Property="Background" Value="#2AFFFFFF" />
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="#66FFFFFF" />
+                                <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bg" Property="Opacity" Value="0.75" />
+                                <Setter TargetName="Bg" Property="Background" Value="#1CFFFFFF" />
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.9" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -169,19 +172,23 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="Bg" CornerRadius="10" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <ContentPresenter x:Name="GlyphHost" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="#48E05252" />
-                                <Setter TargetName="Bg" Property="BorderBrush" Value="#99F06A6A" />
+                                <Setter TargetName="Bg" Property="Background" Value="#99E05252" />
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="Transparent" />
+                                <Setter TargetName="GlyphHost" Property="TextElement.Foreground" Value="#FFFFFF" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="#48E05252" />
-                                <Setter TargetName="Bg" Property="BorderBrush" Value="#F06A6A" />
+                                <Setter TargetName="Bg" Property="Background" Value="#99E05252" />
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="Transparent" />
+                                <Setter TargetName="GlyphHost" Property="TextElement.Foreground" Value="#FFFFFF" />
+                                <Setter Property="Foreground" Value="#FFFFFF" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bg" Property="Opacity" Value="0.75" />
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.78" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -374,15 +381,15 @@
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
                                             <Button x:Name="MenuMinBtn" Grid.Column="0" Style="{StaticResource MenuCaptionBtn}" Click="OnMenuCaptionClick" CommandParameter="min"
-                                                    ToolTip="Minimize" AutomationProperties.Name="Minimize">
+                                                    AutomationProperties.Name="Minimize">
                                                 <ui:SymbolIcon Symbol="Subtract24" FontSize="17" />
                                             </Button>
                                             <Button x:Name="MenuFsBtn" Grid.Column="2" Style="{StaticResource MenuCaptionBtn}" Click="OnMenuCaptionClick" CommandParameter="fs"
-                                                    ToolTip="Full screen" AutomationProperties.Name="Full screen">
+                                                    AutomationProperties.Name="Full screen">
                                                 <ui:SymbolIcon x:Name="MenuFsIcon" Symbol="FullScreenMaximize24" FontSize="17" />
                                             </Button>
                                             <Button x:Name="MenuCloseBtn" Grid.Column="4" Style="{StaticResource MenuCaptionBtn.Close}" Click="OnMenuCaptionClick" CommandParameter="close"
-                                                    ToolTip="Close" AutomationProperties.Name="Close">
+                                                    AutomationProperties.Name="Close">
                                                 <ui:SymbolIcon Symbol="Dismiss24" FontSize="16" />
                                             </Button>
                                         </Grid>
@@ -537,7 +544,7 @@
                                 <MenuItem Style="{StaticResource MenuChromeItem}" IsHitTestVisible="False">
                                     <MenuItem.Header><TextBlock Text="PC POWER" Style="{StaticResource MenuSection}" /></MenuItem.Header>
                                 </MenuItem>
-                                <MenuItem x:Name="MenuRestartPc" Click="OnMenuRestartPc" ToolTip="Restarts Windows" AutomationProperties.Name="Restart PC">
+                                <MenuItem x:Name="MenuRestartPc" Click="OnMenuRestartPc" AutomationProperties.Name="Restart PC">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
                                             <ui:SymbolIcon Symbol="ArrowCounterclockwise24" Style="{StaticResource MenuGlyph}" Foreground="#F2A33A" />
@@ -545,7 +552,7 @@
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
-                                <MenuItem x:Name="MenuShutdownPc" Click="OnMenuShutdownPc" ToolTip="Turns off Windows" AutomationProperties.Name="Shut down PC">
+                                <MenuItem x:Name="MenuShutdownPc" Click="OnMenuShutdownPc" AutomationProperties.Name="Shut down PC">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
                                             <ui:SymbolIcon Symbol="Power24" Style="{StaticResource MenuGlyph}" Foreground="#F06A6A" />

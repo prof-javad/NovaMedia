@@ -957,7 +957,7 @@ public partial class WelcomeWindow : Window
         var panel = new StackPanel();
         panel.Children.Add(StepHeader(
             "Make it yours",
-            "Choose a theme and an accent colour. Changes apply immediately."));
+            "Choose a theme and an accent color. Changes apply immediately."));
 
         var theme = new StackPanel { Orientation = Orientation.Horizontal };
         var current = AppSettings.Get("general.theme");

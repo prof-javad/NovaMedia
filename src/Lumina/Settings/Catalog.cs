@@ -70,7 +70,7 @@ public static class Catalog
         // ---------------- General ----------------
         Choice("general.theme", "general", "Appearance", "Theme", "dark", Ch("dark|Dark", "light|Light", "aurora|Neon Aurora", "system|Match Windows"),
             "Matches the Windows setting when set to Match Windows. The player controls always stay dark over the picture.", segmented: true),
-        new("general.accent", "general", "Appearance", "Accent colour", Kind.Swatches, "5CE1C6",
+        new("general.accent", "general", "Appearance", "Accent color", Kind.Swatches, "5CE1C6",
             "Used for progress, selection and the player controls. The Nova Media logo keeps its amber whichever you choose."),
         Toggle("general.tour", "general", "Dialogs", "Show the welcome tour at next start", true,
             "Turns itself off after you have seen it. Switch it on to see it again."),
@@ -287,9 +287,9 @@ public static class Catalog
         Text("subtitles.font", "subtitles", "Appearance", "Font", "Segoe UI Semibold", mpv: Opt("sub-font")),
         Slider("subtitles.size", "subtitles", "Appearance", "Size", 46, 20, 90, 2, mpv: Opt("sub-font-size")),
         Toggle("subtitles.bold", "subtitles", "Appearance", "Bold", false, mpv: YesNo("sub-bold")),
-        Color("subtitles.color", "subtitles", "Appearance", "Text colour", "FFFFFF", mpv: v => new[] { $"sub-color=#{v}" }),
+        Color("subtitles.color", "subtitles", "Appearance", "Text color", "FFFFFF", mpv: v => new[] { $"sub-color=#{v}" }),
         Slider("subtitles.outline", "subtitles", "Appearance", "Outline thickness", 2.2, 0, 6, 0.2, mpv: Opt("sub-border-size")),
-        Color("subtitles.outlineColor", "subtitles", "Appearance", "Outline colour", "000000", mpv: v => new[] { $"sub-border-color=#{v}" }),
+        Color("subtitles.outlineColor", "subtitles", "Appearance", "Outline color", "000000", mpv: v => new[] { $"sub-border-color=#{v}" }),
         Toggle("subtitles.shadow", "subtitles", "Appearance", "Shadow", true, mpv: v => new[] { $"sub-shadow-offset={(v == "true" ? "1" : "0")}" }),
         Slider("subtitles.position", "subtitles", "Appearance", "Position", 100, 0, 100, 1, "%", "0 is the top of the picture, 100 the bottom.", Opt("sub-pos")),
 

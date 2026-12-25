@@ -50,7 +50,7 @@ public static class MediaInfo
         if (D(get("container-fps")) is { } fps && fps > 0) Add("Video", "Frame rate", $"{fps:0.###} fps");
         Add("Video", "Pixel format", get("video-params/pixelformat"));
         Add("Video", "Dynamic range", Dynamic(get("video-params/gamma")));
-        if (get("video-params/primaries") is { Length: > 0 } pr) Add("Video", "Colour primaries", pr);
+        if (get("video-params/primaries") is { Length: > 0 } pr) Add("Video", "Color primaries", pr);
         if (get("hwdec-current") is { } hw) Add("Video", "Hardware decoding", hw is "" or "no" ? "Off" : hw);
 
         var count = int.TryParse(get("track-list/count"), out var n) ? n : 0;

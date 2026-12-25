@@ -32,10 +32,10 @@ public sealed class SettingsView : UserControl
     public SettingsView()
     {
         var root = new Grid();
-        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(232) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(244) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var left = new DockPanel { Margin = new Thickness(0, 0, 20, 0) };
+        var left = new DockPanel { Margin = new Thickness(0, 32, 20, 0) };
         _search = new System.Windows.Controls.TextBox { Style = Res<Style>("Lumina.Search"), Tag = "Search settings", Margin = new Thickness(0, 0, 0, 14) };
         System.Windows.Automation.AutomationProperties.SetName(_search, "Search settings");
         _search.TextChanged += (_, _) => { CategoryChanged?.Invoke(_search.Text.Trim().Length == 0 ? _category : ""); Rebuild(); };
@@ -50,7 +50,7 @@ public sealed class SettingsView : UserControl
         _search.Margin = new Thickness(0);
         DockPanel.SetDock(searchField, Dock.Top);
         left.Children.Add(searchField);
-        var navStack = new StackPanel();
+        var navStack = new StackPanel { Margin = new Thickness(0, 0, 12, 16) };
         string? group = null;
         foreach (var c in Catalog.Categories)
         {
@@ -399,7 +399,7 @@ public sealed class SettingsView : UserControl
             if (Config.NormalizeLanguages(text) is not { } langs) { reset(AppSettings.Get(d.Key)); Say("Languages must be codes like en, es or pt-br"); return; }
             text = langs;
         }
-        if (d.Kind == Kind.Color && Normalize(d, text) is var n && n == d.Default && text.TrimStart('#').ToUpperInvariant() != d.Default) { reset("#" + AppSettings.Get(d.Key)); Say("Colours are six hex digits, like FFCC00"); return; }
+        if (d.Kind == Kind.Color && Normalize(d, text) is var n && n == d.Default && text.TrimStart('#').ToUpperInvariant() != d.Default) { reset("#" + AppSettings.Get(d.Key)); Say("Colors are six hex digits, like FFCC00"); return; }
         if (d.Kind == Kind.Color) text = text.TrimStart('#');
         if (text == (d.Kind == Kind.Multiline ? Config.Raw(d.Key) : AppSettings.Get(d.Key))) return;
         Commit(d, text);
