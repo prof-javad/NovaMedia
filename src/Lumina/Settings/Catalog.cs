@@ -1,4 +1,4 @@
-﻿namespace Lumina.Settings;
+namespace Lumina.Settings;
 
 /// <summary>
 /// Every setting Nova Media offers, in the order the page shows them. A row is only here if it does something:
@@ -130,7 +130,6 @@ public static class Catalog
             "Choose which buttons the on-screen controller shows and in what order."),
         Text("interface.controls", "interface", "Controller", "Controller buttons (advanced)", "cc+audio+speed+queue+chap+snap+gear",
             "What Customise the controller saves. Names joined with +, left to right. The gear always stays.", "chap+cc+audio"),
-        Slider("interface.hideAfter", "interface", "Player controls", "Hide after", 2.6, 1, 10, 0.5, "s"),
 
         // ---------------- Privacy ----------------
         Button("privacy.pin", "privacy", "Parental lock", "PIN", "set-pin",
@@ -207,7 +206,7 @@ public static class Catalog
             "Codes in order, such as en,ja. Empty means the file's default.", "en,ja", Opt("alang")),
 
         // ---------------- Video ----------------
-        Toggle("video.fullscreenStart", "video", "Output", "Start videos in fullscreen", false),
+        Toggle("video.fullscreenStart", "video", "Output", "Start videos in fullscreen", true),
         Toggle("video.stopScreensaver", "video", "Output", "Keep the screen awake during playback", true, mpv: YesNo("stop-screensaver")),
         Slider("video.brightness", "video", "Picture", "Brightness", 0, -100, 100, 1, mpv: Opt("brightness")),
         Slider("video.contrast", "video", "Picture", "Contrast", 0, -100, 100, 1, mpv: Opt("contrast")),

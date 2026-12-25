@@ -66,11 +66,11 @@ public class SettingsCatalogTests : IDisposable
     [Fact]
     public void OscOptionsShareOneScriptOptsLineAndAdvancedWinsLast()
     {
-        AppSettings.Set("interface.hideAfter", "4");
+        AppSettings.Set("interface.autoHide", "fullscreen");
         AppSettings.Set("controls.skip", "30");
         AppSettings.Set("mpvOptions", "brightness=5");
         var lines = AppSettings.MpvLines();
-        Assert.Contains("script-opts=lumina-osc-hide_ms=4000,lumina-osc-skip=30,lumina-osc-style=modern", lines);
+        Assert.Contains("script-opts=lumina-osc-autohide=fullscreen,lumina-osc-skip=30,lumina-osc-style=modern", lines);
         Assert.EndsWith("brightness=5", AppSettings.MpvExtra());
     }
 

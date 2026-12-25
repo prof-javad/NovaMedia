@@ -4089,7 +4089,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                         case "lumina-queue-clear": _queue.Clear(); PushQueue(m); SendNeighbors(m, item); break;
                         case "lumina-queue-save": SaveQueueAsPlaylist(); break;
                         case "lumina-fullscreen": _fs.Toggle(); SendFullscreenState(); break;
-                        case "lumina-exit-fullscreen": if (_fs.On) { _fs.Exit(); SendFullscreenState(); } else Stop(); break;   // Esc: leave fullscreen first, then go back to the page
+                        case "lumina-exit-fullscreen": Stop(); break;   // Esc: return directly to the previous page without leaving fullscreen
                     }
                 });
                 m.FileLoaded += () => Dispatcher.BeginInvoke(() => { SendTitle(m, path, item); _ = OnFileLoaded(m, path); if (_mpv == m) { StartThumbnails(m, path); PushBookmarks(m, path); PushSegments(m, path, item); PushSleepState(m); StartMirror(); _recordingPath = null; PushMiniState(m); ApplySubStyle(m, path); } });

@@ -18,11 +18,10 @@ local FONT = "Inter"
 local FONT_BOLD = "Inter"
 
 -- Set from Settings through script-opts=lumina-osc-<name>=<value>.
-local opt = { hide_ms = 2600, autohide = "always", skip = 10, click = "none", dclick = "fullscreen", wheel = "volume", controls = "cc+audio+speed+queue+chap+snap+gear", style = "classic", thumbs = "yes", theme = "dark", accent = "5CE1C6" }
+local opt = { autohide = "always", skip = 10, click = "none", dclick = "fullscreen", wheel = "volume", controls = "cc+audio+speed+queue+chap+snap+gear", style = "classic", thumbs = "yes", theme = "dark", accent = "5CE1C6" }
 opt.font = "inter"
 require("mp.options").read_options(opt, "lumina-osc")
 if opt.font == "system" then FONT, FONT_BOLD = "Segoe UI", "Segoe UI" end     -- fallback when bundled fonts are absent
-local HIDE_AFTER = opt.hide_ms / 1000
 
 -- Which optional buttons sit in the right cluster, left to right. Unknown names and repeats are dropped,
 -- the gear is always there (it holds Settings access), and an empty list means the default order.
@@ -1514,7 +1513,7 @@ dock_draw = function(R, w, h)
 
     L = {}
     local playing_title = st.title or mp.get_property("media-title") or ""
-    local recent = (mp.get_time() - st.last_move) < HIDE_AFTER or paused() or eof()
+    local recent = (st.mx and st.my and in_rect(R.close, st.mx, st.my)) or paused() or eof()
     if not docked then
         scrim_top(w, 130 * d, 0.5)
         text(R.close.x + R.close.w + 16 * d, 18 * d, clip_text_basic(playing_title, R.compact and 34 or 120), (R.compact and 17 or 20) * d, "F2F2F2", 0, 7, true, FONT_BOLD)
@@ -1924,15 +1923,33 @@ end
 local timer
 local drag_flush     -- set below: sends the newest seek-bar position once the player has finished the last seek
 
+local function pointer_over_ui()
+    if not st.mx or not st.my then return false end
+    local _, h = mp.get_osd_size()
+    if not h or h <= 0 then return false end
+    local bar = st.regions.pill or st.regions.bar
+    local bottom_top = (bar and bar.y - 16) or (st.regions.seek and st.regions.seek.y - 24) or (h - math.max(96, math.min(140, h * 0.16)))
+    if st.my >= bottom_top then return true end
+    if st.regions.close and in_rect(st.regions.close, st.mx, st.my) then return true end
+    if st.mx <= 120 and st.my <= 64 then return true end
+    if st.regions.qpanel and (st.panel or st.gopen or st.qopen) and in_rect(st.regions.qpanel, st.mx, st.my) then return true end
+    if st.skip_rect and in_rect(st.skip_rect, st.mx, st.my) then return true end
+    if st.upnext_rects then
+        for _, r in pairs(st.upnext_rects) do
+            if in_rect(r, st.mx, st.my) then return true end
+        end
+    end
+    return false
+end
+
 local function tick()
     if st.dragging and drag_flush then drag_flush() end
     if st.toast then dirty = true end
-    local now = mp.get_time()
     local want = 0
-    local over_ui = st.mx and (st.my or 0) > (st.regions.seek and st.regions.seek.y - 20 or 1e9)
+    local over_ui = pointer_over_ui()
     local keep = opt.autohide == "never" or (opt.autohide == "fullscreen" and not in_fullscreen)
     if st.hideui then want = 0
-    elseif keep or dock_docked() or st.dragging or st.vdrag or st.menu or st.gopen or st.qopen or (not in_fullscreen and (paused() or eof())) or (now - st.last_move) < HIDE_AFTER or over_ui then want = 1 end   -- in fullscreen the bar stays away, even when paused, until the pointer moves
+    elseif keep or dock_docked() or st.dragging or st.vdrag or st.menu or st.gopen or st.qopen or (not in_fullscreen and (paused() or eof())) or over_ui then want = 1 end
     st.target = want
     if st.thumb_on and (want == 0 and st.fade <= 0.05) then thumb_off() end
     local speed = 0.2
@@ -2084,6 +2101,13 @@ actions["thumb-test"] = function(arg)     -- test seam: pretend the pointer is o
     local t = tonumber(arg)
     if t then thumb_at(t, 400, 300) else thumb_off() end
 end
+
+mp.add_forced_key_binding("mouse_leave", "lumina_leave", function()
+    st.mx, st.my, st.hover = nil, nil, nil
+    thumb_off()
+    publish("hover", "")
+    dirty = true
+end)
 
 mp.add_forced_key_binding("mouse_move", "lumina_move", function()
     local x, y = mp.get_mouse_pos()

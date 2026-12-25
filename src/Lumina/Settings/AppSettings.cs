@@ -89,8 +89,6 @@ public static class AppSettings
             lines.Add($"volume={Catalog.Num(Math.Clamp(lv, 0, Num("audio.volumeMax")))}");
 
         var osc = new List<string>();
-        if (Get("interface.hideAfter") != Catalog.Find("interface.hideAfter")!.Default)
-            osc.Add($"lumina-osc-hide_ms={(int)(Num("interface.hideAfter") * 1000)}");
         if (Get("interface.autoHide") != "always") osc.Add($"lumina-osc-autohide={Get("interface.autoHide")}");
         if (Get("controls.skip") != "10") osc.Add($"lumina-osc-skip={Get("controls.skip")}");
         foreach (var (key, name) in new[] { ("controls.click", "click"), ("controls.doubleClick", "dclick"), ("controls.wheel", "wheel") })
