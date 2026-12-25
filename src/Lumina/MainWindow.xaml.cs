@@ -239,6 +239,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         _menuOpen = true;
         _menuCapIdx = 0;
+        if (_availableUpdate != null) { _updateBubbleDismissed = true; UpdateMenuBubble(); }
         AddHandler(PreviewKeyDownEvent, new KeyEventHandler(OnMenuKeyClose), true);
         // The menu lives in its own popup and captures the mouse, so it receives keys the window never sees.
         if (MenuBtn.ContextMenu is { } menu)
@@ -2404,11 +2405,15 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     }
 
     Storyboard? _auroraStory;
+    bool _updateBubbleShown;
+    bool _updateBubbleDismissed;
+    Lumina.Updates.UpdateInfo? _availableUpdate;
 
     void UpdateAurora()
     {
         bool show = Lumina.Themes.ThemeManager.IsAurora && Stage.Visibility != Visibility.Visible;
         AuroraBg.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        UpdateMenuBubble();
         if (!show || _introActive || !SystemParameters.ClientAreaAnimation)
         {
             _auroraStory?.Stop();
@@ -5503,11 +5508,171 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     bool _updating;
 
-    /// <summary>Ask the update server, tell the user, and (only if they agree) download, verify and run the installer.</summary>
+    void OnUpdateBubbleClick(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (_availableUpdate is not { } ready) return;
+        _updateBubbleDismissed = true;
+        UpdateMenuBubble();
+        ShowUpdateDialog(ready);
+    }
+
+    void UpdateMenuBubble()
+    {
+        bool show = _availableUpdate != null && !_updateBubbleDismissed && !_menuOpen && !_introActive && Stage.Visibility != Visibility.Visible;
+        if (show)
+        {
+            if (!_updateBubbleShown)
+            {
+                _updateBubbleShown = true;
+                UpdateBubble.Visibility = Visibility.Visible;
+                if (SystemParameters.ClientAreaAnimation)
+                {
+                    var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                    UpdateBubble.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(280)) { EasingFunction = ease });
+                    UpdateBubbleSlide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-14, 0, TimeSpan.FromMilliseconds(360)) { EasingFunction = ease });
+                }
+                else
+                {
+                    UpdateBubble.BeginAnimation(OpacityProperty, null);
+                    UpdateBubbleSlide.BeginAnimation(TranslateTransform.YProperty, null);
+                    UpdateBubble.Opacity = 1;
+                    UpdateBubbleSlide.Y = 0;
+                }
+            }
+        }
+        else
+        {
+            if (_updateBubbleShown)
+            {
+                _updateBubbleShown = false;
+                if (SystemParameters.ClientAreaAnimation && UpdateBubble.Visibility == Visibility.Visible)
+                {
+                    var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(180));
+                    fade.Completed += (_, _) => { if (!_updateBubbleShown) UpdateBubble.Visibility = Visibility.Collapsed; };
+                    UpdateBubble.BeginAnimation(OpacityProperty, fade);
+                    UpdateBubbleSlide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-10, TimeSpan.FromMilliseconds(180)));
+                }
+                else
+                {
+                    UpdateBubble.Visibility = Visibility.Collapsed;
+                    UpdateBubble.Opacity = 0;
+                    UpdateBubbleSlide.Y = -14;
+                }
+            }
+            else
+            {
+                UpdateBubble.Visibility = Visibility.Collapsed;
+            }
+        }
+    }
+
+    void SetAvailableUpdate(Lumina.Updates.UpdateInfo? info, bool persist = false)
+    {
+        var versionChanged = !string.Equals(_availableUpdate?.Version, info?.Version, StringComparison.OrdinalIgnoreCase);
+        _availableUpdate = info;
+        if (info == null) _updateBubbleDismissed = false;
+        else if (versionChanged) _updateBubbleDismissed = false;
+        if (persist)
+        {
+            try { Db.KvSet("update_available", info == null ? "" : Lumina.Updates.ReleaseNotes.Serialize(info)); }
+            catch (Microsoft.Data.Sqlite.SqliteException) { }
+        }
+
+        if (info == null)
+        {
+            MenuUpdatesItem.Visibility = Visibility.Visible;
+            MenuUpdatesBannerItem.Visibility = Visibility.Collapsed;
+            System.Windows.Automation.AutomationProperties.SetName(MenuUpdatesItem, "Check for updates");
+        }
+        else
+        {
+            MenuUpdatesTitle.Text = $"Update available · v{info.Version}";
+            MenuUpdatesItem.Visibility = Visibility.Collapsed;
+            MenuUpdatesBannerItem.Visibility = Visibility.Visible;
+            System.Windows.Automation.AutomationProperties.SetName(MenuUpdatesBannerItem, $"Update available, version {info.Version}");
+        }
+        UpdateMenuBubble();
+    }
+
+    void RestoreSavedUpdate()
+    {
+        Lumina.Updates.UpdateInfo? saved = null;
+        try { saved = Lumina.Updates.ReleaseNotes.Deserialize(Db.KvGet("update_available")); }
+        catch (Microsoft.Data.Sqlite.SqliteException) { }
+        if (saved == null) return;
+
+        // Already updated to this version (or newer): clear the stored notice.
+        if (AppInfo.Compare(saved.Version, AppInfo.VersionText) is not > 0)
+        {
+            SetAvailableUpdate(null, persist: true);
+            return;
+        }
+        string? skipped = null;
+        try { skipped = Db.KvGet("update_skipped_version"); } catch (Microsoft.Data.Sqlite.SqliteException) { }
+        if (string.Equals(skipped, saved.Version, StringComparison.OrdinalIgnoreCase))
+        {
+            SetAvailableUpdate(null, persist: false);
+            return;
+        }
+        SetAvailableUpdate(saved, persist: false);
+    }
+
+    /// <summary>Ask the update server, light up the menu indicator silently on startup, and show the What's New dialog when the user clicks it.</summary>
     async void OnMenuCheckUpdates(object sender, RoutedEventArgs e)
     {
         if (MenuBtn.ContextMenu is { } menu) menu.IsOpen = false;
+        if (_availableUpdate is { } ready)
+        {
+            ShowUpdateDialog(ready);
+            return;
+        }
         await CheckForUpdatesAsync(userAsked: true);
+    }
+
+    void ShowUpdateDialog(Lumina.Updates.UpdateInfo info)
+    {
+        var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "NovaMediaUpdate");
+        var dlg = new UpdateDialog(this, info, AppInfo.VersionText, async (progress, ct) =>
+        {
+            var file = await Lumina.Updates.UpdateCheck.DownloadAsync(info, folder, progress, ct: ct);
+            Lumina.Diagnostics.Log.Info("Update downloaded and verified: " + System.IO.Path.GetFileName(file));
+            if (Environment.GetEnvironmentVariable("LUMINA_UPDATE_NO_LAUNCH") == "1")
+            {
+                ConfirmDialog.Tell(this, "Update ready", "Downloaded and verified. (Not started: test mode.)");
+                return null;
+            }
+            return file;
+        });
+        dlg.ShowDialog();
+
+        if (dlg.Choice == UpdateDialogChoice.Skip)
+        {
+            try { Db.KvSet("update_skipped_version", info.Version); } catch (Microsoft.Data.Sqlite.SqliteException) { }
+            SetAvailableUpdate(null, persist: false);
+        }
+        else if (dlg.Choice == UpdateDialogChoice.Later)
+        {
+            try
+            {
+                if (string.Equals(Db.KvGet("update_skipped_version"), info.Version, StringComparison.OrdinalIgnoreCase))
+                    Db.KvSet("update_skipped_version", "");
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException) { }
+        }
+        else if (dlg.Choice == UpdateDialogChoice.Installed && dlg.DownloadedInstallerPath is { } installer)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(installer, Lumina.Updates.UpdateCheck.InstallerArguments) { UseShellExecute = true });
+                _quitting = true;                                         // bypass tray-hide so the installer replaces files immediately and relaunches via /RELAUNCH=1
+                Close();
+            }
+            catch (Exception e) when (e is System.IO.IOException or System.ComponentModel.Win32Exception)
+            {
+                ConfirmDialog.Tell(this, "The update was not installed", e.Message);
+            }
+        }
     }
 
     async Task CheckForUpdatesAsync(bool userAsked)
@@ -5528,36 +5693,38 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (!userAsked)
             {
                 try { Db.KvSet("update_last_check", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()); } catch (Microsoft.Data.Sqlite.SqliteException) { }
-                if (r.Status == Lumina.Updates.UpdateStatus.Available) ShowAppToast($"Nova Media {r.Info!.Version} is available. Settings, Advanced.", 6000);
+                if (r.Status == Lumina.Updates.UpdateStatus.Available && r.Info is { } avail)
+                {
+                    string? skipped = null;
+                    try { skipped = Db.KvGet("update_skipped_version"); } catch (Microsoft.Data.Sqlite.SqliteException) { }
+                    if (string.Equals(skipped, avail.Version, StringComparison.OrdinalIgnoreCase))
+                        SetAvailableUpdate(null, persist: true);
+                    else
+                        SetAvailableUpdate(avail, persist: true);
+                }
+                else if (r.Status == Lumina.Updates.UpdateStatus.UpToDate)
+                {
+                    SetAvailableUpdate(null, persist: true);
+                }
                 return;
             }
-            if (r.Status != Lumina.Updates.UpdateStatus.Available) { ConfirmDialog.Tell(this, r.Status == Lumina.Updates.UpdateStatus.UpToDate ? "Nova Media is up to date" : "Could not check for updates", r.Message); return; }
+            if (r.Status != Lumina.Updates.UpdateStatus.Available)
+            {
+                if (r.Status == Lumina.Updates.UpdateStatus.UpToDate) SetAvailableUpdate(null, persist: true);
+                ConfirmDialog.Tell(this, r.Status == Lumina.Updates.UpdateStatus.UpToDate ? "Nova Media is up to date" : "Could not check for updates", r.Message);
+                return;
+            }
 
             var info = r.Info!;
-            var notes = string.IsNullOrWhiteSpace(info.Notes) ? "" : Environment.NewLine + Environment.NewLine + info.Notes;
-            if (!ConfirmDialog.Ask(this, $"Nova Media {info.Version} is available", $"You have {AppInfo.VersionText}. Nova Media downloads it, checks it against its checksum, then closes and installs it.{notes}", "Download and install")) return;
-
-            var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "NovaMediaUpdate");
-            var lastDlMsg = "";
-            try
-            {
-                var progress = new Progress<double>(p => { lastDlMsg = $"Downloading update {(int)(p * 100)}%"; ShowAppToast(lastDlMsg, 15000); });
-                var file = await Lumina.Updates.UpdateCheck.DownloadAsync(info, folder, progress);
-                if (lastDlMsg.Length > 0) FloatingToast.DismissMatching(lastDlMsg);
-                Lumina.Diagnostics.Log.Info("Update downloaded and verified: " + System.IO.Path.GetFileName(file));
-                if (Environment.GetEnvironmentVariable("LUMINA_UPDATE_NO_LAUNCH") == "1") { ConfirmDialog.Tell(this, "Update ready", "Downloaded and verified. (Not started: test mode.)"); return; }
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file, Lumina.Updates.UpdateCheck.InstallerArguments) { UseShellExecute = true });
-                _quitting = true;                                         // bypass tray-hide so the installer replaces files immediately and relaunches via /RELAUNCH=1
-                Close();
-            }
-            catch (Lumina.Updates.UpdateException e) { if (lastDlMsg.Length > 0) FloatingToast.DismissMatching(lastDlMsg); ConfirmDialog.Tell(this, "The update was not installed", e.Message); }
-            catch (Exception e) when (e is System.IO.IOException or System.ComponentModel.Win32Exception) { if (lastDlMsg.Length > 0) FloatingToast.DismissMatching(lastDlMsg); ConfirmDialog.Tell(this, "The update was not installed", e.Message); }
+            SetAvailableUpdate(info, persist: true);
+            ShowUpdateDialog(info);
         }
         finally { _updating = false; }
     }
 
     void MaybeCheckOnStart()
     {
+        RestoreSavedUpdate();
         if (!AppSettings.Bool("updates.onStart") || UpdateFeedUri() == null) return;
         // once a day is plenty
         if (long.TryParse(Db.KvGet("update_last_check"), out var last) && DateTimeOffset.UtcNow.ToUnixTimeSeconds() - last < 86400) return;

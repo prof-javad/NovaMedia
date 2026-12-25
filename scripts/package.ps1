@@ -52,12 +52,20 @@ if (-not $SkipInstaller) {
 $lines = foreach ($f in @($setup, $zip) | Where-Object { Test-Path $_ }) { "{0}  {1}" -f (Get-FileHash $f -Algorithm SHA256).Hash.ToLower(), (Split-Path $f -Leaf) }
 Set-Content (Join-Path $art "SHA256SUMS.txt") $lines -Encoding ascii
 if (Test-Path $setup) {
+    $notes = ""
+    if (Test-Path "CHANGELOG.md") {
+        $changelog = Get-Content "CHANGELOG.md" -Raw -Encoding utf8
+        $verEsc = [regex]::Escape($Version)
+        if ($changelog -match "(?ms)^##\s+\[?$verEsc\]?[^\r\n]*\r?\n(.*?)(?=^##\s+|\z)") {
+            $notes = $Matches[1].Trim()
+        }
+    }
     $feed = [ordered]@{
         version = $Version
         file    = (Split-Path $setup -Leaf)
         sha256  = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
         size    = (Get-Item $setup).Length
-        notes   = ""
+        notes   = $notes
     }
     ($feed | ConvertTo-Json) | Set-Content (Join-Path $art "latest.json") -Encoding utf8
 }

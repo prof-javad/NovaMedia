@@ -447,12 +447,71 @@
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
-                                <MenuItem Click="OnMenuCheckUpdates" AutomationProperties.Name="Check for updates">
+                                <MenuItem x:Name="MenuUpdatesItem" Click="OnMenuCheckUpdates" AutomationProperties.Name="Check for updates">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
                                             <ui:SymbolIcon Symbol="ArrowDownload24" Style="{StaticResource MenuGlyph}" />
                                             <TextBlock Text="Check for updates" Style="{StaticResource MenuLabel}" />
                                         </StackPanel>
+                                    </MenuItem.Header>
+                                </MenuItem>
+                                <MenuItem x:Name="MenuUpdatesBannerItem" Visibility="Collapsed" Click="OnMenuCheckUpdates"
+                                          Cursor="Hand" FocusVisualStyle="{x:Null}" AutomationProperties.Name="Update available">
+                                    <MenuItem.Template>
+                                        <ControlTemplate TargetType="MenuItem">
+                                            <Grid Margin="6,6,6,2">
+                                                <Border x:Name="Card" CornerRadius="12" Padding="12,10"
+                                                        BorderThickness="2" BorderBrush="{DynamicResource Lumina.Brush.PlayGradient}"
+                                                        Background="#241B2740">
+                                                    <Border.Effect>
+                                                        <DropShadowEffect BlurRadius="14" ShadowDepth="0" Opacity="0.28" Color="#3B82F6" />
+                                                    </Border.Effect>
+                                                    <Grid>
+                                                        <!-- Soft inner gradient tint matching user's theme -->
+                                                        <Border CornerRadius="10" Margin="-12,-10" Opacity="0.18"
+                                                                Background="{DynamicResource Lumina.Brush.PlayGradient}" IsHitTestVisible="False" />
+                                                        <ContentPresenter ContentSource="Header" />
+                                                    </Grid>
+                                                </Border>
+                                                <Border x:Name="HoverOverlay" CornerRadius="12" Background="#20FFFFFF" Opacity="1" IsHitTestVisible="False" />
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="HoverOverlay" Property="Background" Value="#2EFFFFFF" />
+                                                </Trigger>
+                                                <Trigger Property="IsHighlighted" Value="True">
+                                                    <Setter TargetName="HoverOverlay" Property="Background" Value="#2EFFFFFF" />
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                                    <Setter TargetName="HoverOverlay" Property="Background" Value="#2EFFFFFF" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </MenuItem.Template>
+                                    <MenuItem.Header>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <!-- Sleek theme-matched circular gradient download icon -->
+                                            <Border Width="28" Height="28" CornerRadius="14" Margin="0,0,11,0" VerticalAlignment="Center"
+                                                    Background="{DynamicResource Lumina.Brush.PlayGradient}">
+                                                <Canvas Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <Path Data="M 7,1.5 L 7,9.5 M 3.5,6.5 L 7,10 L 10.5,6.5 M 2,12.5 L 12,12.5"
+                                                          Stroke="#FFFFFF"
+                                                          StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                                </Canvas>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock x:Name="MenuUpdatesTitle" Text="Update available · v2.9.0"
+                                                           FontSize="12.5" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource Lumina.Brush.Text}" />
+                                                <TextBlock Text="New features &amp; fixes ready"
+                                                           FontSize="10.5" Margin="0,1.5,0,0"
+                                                           Foreground="{DynamicResource Lumina.Brush.TextMuted}" />
+                                            </StackPanel>
+                                        </Grid>
                                     </MenuItem.Header>
                                 </MenuItem>
 
@@ -838,6 +897,36 @@
 
             <!-- Settings: the view is built from Settings/Catalog.cs -->
             <Border x:Name="SettingsPage" Margin="36,74,36,0" Visibility="Collapsed" />
+        </Grid>
+
+        <!-- Speech-bubble update callout anchored right under the hamburger button (single seamless path so PlayGradient flows cleanly into the pointer) -->
+        <Grid x:Name="UpdateBubble" Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="1"
+              HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,52,18,0"
+              Width="172" Height="43"
+              Visibility="Collapsed" Opacity="0" Cursor="Hand"
+              MouseLeftButtonUp="OnUpdateBubbleClick" AutomationProperties.Name="Update available">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="UpdateBubbleSlide" Y="-14" />
+            </Grid.RenderTransform>
+            <Grid.Effect>
+                <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.45" Color="#000000" Direction="270" />
+            </Grid.Effect>
+            <Path Data="M 10,7 L 145,7 L 153,0 L 161,7 L 162,7 A 10,10 0 0 1 172,17 L 172,33 A 10,10 0 0 1 162,43 L 10,43 A 10,10 0 0 1 0,33 L 0,17 A 10,10 0 0 1 10,7 Z"
+                  Fill="{DynamicResource Lumina.Brush.PlayGradient}"
+                  Stroke="#33FFFFFF" StrokeThickness="0.8" />
+            <StackPanel Orientation="Horizontal" Margin="0,7,0,0" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel.Effect>
+                    <DropShadowEffect BlurRadius="4" ShadowDepth="1" Opacity="0.35" Color="#000000" Direction="270" />
+                </StackPanel.Effect>
+                <Canvas Width="14" Height="14" Margin="0,0,7,0" VerticalAlignment="Center">
+                    <Path Data="M 7,1.5 L 7,9.5 M 3.5,6.5 L 7,10 L 10.5,6.5 M 2,12.5 L 12,12.5"
+                          Stroke="#FFFFFF"
+                          StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                </Canvas>
+                <TextBlock Text="Update Available" FontSize="13.5" FontWeight="SemiBold"
+                           Foreground="#FFFFFF"
+                           VerticalAlignment="Center" />
+            </StackPanel>
         </Grid>
 
         <!-- mpv child HWND lives here while playing. It covers the top bar and the pages, and sits below the title bar so the caption buttons stay clickable. -->
