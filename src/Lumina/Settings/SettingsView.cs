@@ -142,7 +142,26 @@ public sealed class SettingsView : UserControl
         if (d.Help is not null)
             labels.Children.Add(new TextBlock { Text = d.Help, Style = Res<Style>("Lumina.Text.Caption"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
 
-        var ctl = Control(d);
+        var svc = Lumina.Metadata.KeyCheck.Services.FirstOrDefault(s => s.Key == d.Key);
+        TextBlock? keyStatus = null;
+        if (svc is not null)
+        {
+            var metaLine = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };
+            var linkBlock = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            linkBlock.Inlines.Add(KeyLink("Get a key", svc.SignUp, "Get a key for " + svc.Name));
+            metaLine.Children.Add(linkBlock);
+            keyStatus = new TextBlock { Style = Res<Style>("Lumina.Text.Caption"), FontSize = 12, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+            metaLine.Children.Add(keyStatus);
+            labels.Children.Add(metaLine);
+        }
+        else if (d.Key == "traktClientId")
+        {
+            var linkBlock = new TextBlock { FontSize = 12, Margin = new Thickness(0, 5, 0, 0) };
+            linkBlock.Inlines.Add(KeyLink("Open Trakt apps", "https://developer.trakt.tv/apps", "Open Trakt apps page"));
+            labels.Children.Add(linkBlock);
+        }
+
+        var ctl = Control(d, svc, keyStatus);
         if (multiline || d.Kind == Kind.Swatches || d.Key == "interface.introVideo")
         {
             grid.Children.Add(new StackPanel { Children = { labels, ctl } });
@@ -174,7 +193,7 @@ public sealed class SettingsView : UserControl
 
     // ---------- controls ----------
 
-    UIElement Control(SettingDef d)
+    UIElement Control(SettingDef d, Lumina.Metadata.KeyCheck.Service? svc = null, TextBlock? keyStatus = null)
     {
         var value = AppSettings.Get(d.Key);
         switch (d.Kind)
@@ -212,12 +231,36 @@ public sealed class SettingsView : UserControl
                 return SliderRow(d);
             case Kind.Secret:
             {
-                var pb = new Wpf.Ui.Controls.PasswordBox { Width = 300, RevealButtonEnabled = true, Password = Config.Raw(d.Key) };
+                var pb = new Wpf.Ui.Controls.PasswordBox { Width = svc is null ? 300 : 236, RevealButtonEnabled = true, Password = Config.Raw(d.Key) };
                 System.Windows.Automation.AutomationProperties.SetName(pb, d.Label);
                 pb.LostFocus += (_, _) => CommitText(d, pb.Password, s => pb.Password = s);
                 // WPF-UI's reveal button has no accessible name of its own.
                 pb.Loaded += (_, _) => { if (pb.Template?.FindName("RevealButton", pb) is DependencyObject b) System.Windows.Automation.AutomationProperties.SetName(b, "Show or hide " + d.Label); };
-                return pb;
+                if (svc is null) return pb;
+
+                var test = new System.Windows.Controls.Button { Content = "Test", Style = Res<Style>("Lumina.Btn.Secondary"), MinHeight = 34, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                System.Windows.Automation.AutomationProperties.SetName(test, "Test " + svc.Name + " key");
+                test.Click += async (_, _) =>
+                {
+                    CommitText(d, pb.Password, s => pb.Password = s);
+                    test.IsEnabled = false;
+                    if (keyStatus is not null)
+                    {
+                        keyStatus.Text = "Checking " + svc.Name + "...";
+                        keyStatus.SetResourceReference(TextBlock.ForegroundProperty, "Lumina.Brush.TextMuted");
+                    }
+                    var problem = await Lumina.Metadata.KeyCheck.TestAsync(svc);
+                    if (keyStatus is not null)
+                    {
+                        keyStatus.Text = problem ?? svc.Name + " key works";
+                        keyStatus.SetResourceReference(TextBlock.ForegroundProperty, problem == null ? "Lumina.Brush.Text" : "Lumina.Brush.Danger");
+                    }
+                    test.IsEnabled = true;
+                };
+                var line = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                line.Children.Add(pb);
+                line.Children.Add(test);
+                return line;
             }
             case Kind.Text:
             case Kind.Multiline:
@@ -361,6 +404,19 @@ public sealed class SettingsView : UserControl
     {
         ["clear-history"] = "Clear", ["show-shortcuts"] = "Show", ["open-folders"] = "Open", ["rescan"] = "Scan", ["reset-picture"] = "Reset", ["open-logs"] = "Open", ["report-problem"] = "Report", ["edit-keys"] = "Customise", ["check-updates"] = "Check", ["show-about"] = "Show", ["show-logins"] = "Manage", ["unhide"] = "Show", ["unhide-boxsets"] = "Show", ["show-profiles"] = "Manage", ["edit-controller"] = "Customise", ["edit-home"] = "Customise", ["set-pin"] = "Set or change", ["remove-pin"] = "Remove", ["lock-now"] = "Lock", ["assoc-add"] = "Add", ["assoc-default"] = "Open", ["assoc-remove"] = "Remove", ["intro-video"] = "Preview", ["voice-ptt-key"] = "Change key", ["voice-mic"] = "Choose", ["voice-mic-listen"] = "Listen", ["voice-commands"] = "Manage", ["voice-app-commands"] = "Manage",
     };
+
+    static System.Windows.Documents.Hyperlink KeyLink(string label, string url, string accessibleName)
+    {
+        var a = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(label)) { NavigateUri = new Uri(url) };
+        a.RequestNavigate += (_, e) =>
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true }); }
+            catch (System.ComponentModel.Win32Exception) { }
+        };
+        System.Windows.Automation.AutomationProperties.SetName(a, accessibleName);
+        a.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "Lumina.Brush.Accent");
+        return a;
+    }
 
     static string Normalize(SettingDef d, string v) => AppSettings.Normalize(d, v);
 

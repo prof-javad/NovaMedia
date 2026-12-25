@@ -1970,6 +1970,30 @@ timer = mp.add_periodic_timer(1 / 30, tick)
 for _, prop in ipairs({ "pause", "eof-reached", "speed", "sid", "aid", "paused-for-cache", "osd-dimensions", "time-pos", "duration", "volume", "mute", "volume-max" }) do
     mp.observe_property(prop, "native", function() dirty = true end)
 end
+local sub_probe, sub_samples = false, 0
+local function update_sub_probe()
+    sub_probe, sub_samples = false, 0
+    local sid = mp.get_property_native("sid")
+    if sid then
+        for _, t in ipairs(mp.get_property_native("track-list") or {}) do
+            if t.type == "sub" and t.id == sid then
+                local c = (t.codec or ""):lower()
+                if not t.external and c ~= "ass" and c ~= "ssa" and c ~= "hdmv_pgs_subtitle" and c ~= "dvd_subtitle" and c ~= "dvb_subtitle" and c ~= "xsub" and c ~= "vobsub" and c ~= "pgssub" then
+                    sub_probe = true
+                end
+                break
+            end
+        end
+    end
+    mp.commandv("script-message", "lumina-sub-track")
+end
+mp.observe_property("sid", "native", update_sub_probe)
+mp.observe_property("sub-text", "string", function(_, text)
+    if not sub_probe or sub_samples >= 20 or not text or text == "" then return end
+    if not text:find("[\214-\219\221\239]") then return end
+    sub_samples = sub_samples + 1
+    mp.commandv("script-message", "lumina-sub-text", text)
+end)
 
 -- ---------- input ----------
 

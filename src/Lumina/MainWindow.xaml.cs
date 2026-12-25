@@ -338,14 +338,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnMenuMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
     void OnMenuRestartPc(object sender, RoutedEventArgs e) =>
-        ConfirmPowerAction(MenuRestartPc, "Restart computer?", "Are you sure you want to restart your computer now?", "/r /t 0");
+        ConfirmPowerAction(MenuRestartPc, "Restart PC?", "This will restart Windows and close all open apps. Continue?", "Restart PC", "/r /t 0");
 
     void OnMenuShutdownPc(object sender, RoutedEventArgs e) =>
-        ConfirmPowerAction(MenuShutdownPc, "Shut down computer?", "Are you sure you want to shut down your computer now?", "/s /t 0");
+        ConfirmPowerAction(MenuShutdownPc, "Shut down PC?", "This will shut down Windows and close all open apps. Continue?", "Shut down PC", "/s /t 0");
 
-    void ConfirmPowerAction(MenuItem item, string title, string body, string shutdownArgs)
+    void ConfirmPowerAction(MenuItem item, string title, string body, string confirmLabel, string shutdownArgs)
     {
-        if (!ConfirmDialog.ConfirmNo(this, title, body, "Yes", "No"))
+        if (!ConfirmDialog.ConfirmNo(this, title, body, confirmLabel, "Cancel"))
         {
             Dispatcher.BeginInvoke(() =>
             {
@@ -2383,7 +2383,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         while (d != null)
         {
             if (d is T t) return t;
-            d = System.Windows.Media.VisualTreeHelper.GetParent(d);
+            d = d is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                ? System.Windows.Media.VisualTreeHelper.GetParent(d)
+                : LogicalTreeHelper.GetParent(d);
         }
         return null;
     }
@@ -4045,6 +4047,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     {
                         case "lumina-subs-pick": _ = PickSubs(m, path, item); break;
                         case "lumina-substyle": if (a.Length > 3) SaveSubStyle(path, a[1], a[2], a[3]); break;
+                        case "lumina-sub-track": ApplySubBidiAsync(m); break;
+                        case "lumina-sub-text": if (a.Length > 1) SampleSubBidiAsync(m, a[1]); break;
                         case "lumina-miniplayer": ToggleMiniplayer(); break;
                         case "lumina-record": ToggleRecording(m, path, item); break;
                         case "lumina-sleep": SleepCommand(m, a.Length > 1 ? a[1] : "cycle"); break;
@@ -4221,6 +4225,66 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (SubStyle.Parse(delay, scale, pos) is not { } style) return;
         try { SubStyleStore.Save(path, style, AppSettings.Num("subtitles.position")); }
         catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { Lumina.Diagnostics.Log.Error("Could not remember the subtitle look", e); }
+    }
+
+    readonly object _subBidiLock = new();
+    SubtitleBidi.Mode? _lastSubBidi;
+    Mpv? _lastSubBidiMpv;
+    string? _subBidiSid;
+    bool _subBidiIsEmbedded;
+    int _subBidiRtlLines, _subBidiLegacy, _subBidiLogical;
+
+    void ApplySubBidiAsync(Mpv m)
+    {
+        if (_mpv != m) return;
+        _ = Task.Run(() =>
+        {
+            lock (_subBidiLock)
+            {
+                try
+                {
+                    if (_mpv != m) return;
+                    var prev = _lastSubBidiMpv == m ? _lastSubBidi : null;
+                    var applied = SubtitleBidi.Apply(m, prev, out var isEmbeddedText, out var sid);
+                    if (_lastSubBidiMpv != m || _subBidiSid != sid)
+                    {
+                        _subBidiRtlLines = 0;
+                        _subBidiLegacy = 0;
+                        _subBidiLogical = 0;
+                        _subBidiSid = sid;
+                    }
+                    _subBidiIsEmbedded = isEmbeddedText;
+                    _lastSubBidiMpv = m;
+                    _lastSubBidi = applied;
+                }
+                catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException or IOException) { }
+            }
+        });
+    }
+
+    void SampleSubBidiAsync(Mpv m, string text)
+    {
+        if (_mpv != m) return;
+        _ = Task.Run(() =>
+        {
+            lock (_subBidiLock)
+            {
+                try
+                {
+                    if (_mpv != m || _lastSubBidiMpv != m || !_subBidiIsEmbedded) return;
+                    var (rtl, leg, log) = SubtitleBidi.ScoreText(text);
+                    if (rtl == 0) return;
+                    _subBidiRtlLines += rtl;
+                    _subBidiLegacy += leg;
+                    _subBidiLogical += log;
+                    var next = SubtitleBidi.Decide(_subBidiRtlLines, _subBidiLegacy, _subBidiLogical);
+                    if (next == _lastSubBidi) return;
+                    SubtitleBidi.SetMode(m, next);
+                    _lastSubBidi = next;
+                }
+                catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { }
+            }
+        });
     }
 
     void ApplySubStyle(Mpv m, string path)
@@ -4644,6 +4708,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         try
         {
+            ApplySubBidiAsync(m);
             if (path.Contains("://")) return; // no file to hash for a stream
             var hash = SubtitleSource.IsSubsource ? null : await Task.Run(() => OpenSubtitles.Hash(path));
             if (_mpv != m) return;

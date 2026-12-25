@@ -460,21 +460,21 @@
                                     <MenuItem.Header><Border Height="1" Margin="8,8,8,2" Background="{DynamicResource Lumina.Brush.Border}" IsHitTestVisible="False" /></MenuItem.Header>
                                 </MenuItem>
                                 <MenuItem Style="{StaticResource MenuChromeItem}" IsHitTestVisible="False">
-                                    <MenuItem.Header><TextBlock Text="POWER" Style="{StaticResource MenuSection}" /></MenuItem.Header>
+                                    <MenuItem.Header><TextBlock Text="PC POWER" Style="{StaticResource MenuSection}" /></MenuItem.Header>
                                 </MenuItem>
-                                <MenuItem x:Name="MenuRestartPc" Click="OnMenuRestartPc" AutomationProperties.Name="Restart">
+                                <MenuItem x:Name="MenuRestartPc" Click="OnMenuRestartPc" ToolTip="Restarts Windows" AutomationProperties.Name="Restart PC">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="ArrowCounterclockwise24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock Text="Restart" Style="{StaticResource MenuLabel}" />
+                                            <ui:SymbolIcon Symbol="ArrowCounterclockwise24" Style="{StaticResource MenuGlyph}" Foreground="#F2A33A" />
+                                            <TextBlock Text="Restart PC" Style="{StaticResource MenuLabel}" />
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
-                                <MenuItem x:Name="MenuShutdownPc" Click="OnMenuShutdownPc" AutomationProperties.Name="Shut down">
+                                <MenuItem x:Name="MenuShutdownPc" Click="OnMenuShutdownPc" ToolTip="Turns off Windows" AutomationProperties.Name="Shut down PC">
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
-                                            <ui:SymbolIcon Symbol="Power24" Style="{StaticResource MenuGlyph}" />
-                                            <TextBlock Text="Shut down" Style="{StaticResource MenuLabel}" />
+                                            <ui:SymbolIcon Symbol="Power24" Style="{StaticResource MenuGlyph}" Foreground="#F06A6A" />
+                                            <TextBlock Text="Shut down PC" Style="{StaticResource MenuLabel}" Foreground="#F06A6A" />
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>

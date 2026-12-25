@@ -273,7 +273,7 @@ public static class Catalog
         Choice("subtitles.source", "subtitles", "Service", "Subtitle source", "opensubtitles",
             Ch("opensubtitles|OpenSubtitles", "subsource|Subsource"),
             "Only one subtitle service is active at a time.", segmented: true),
-        Text("openSubtitlesKey", "subtitles", "Service", "OpenSubtitles key", "", "Press B while a video plays to search.", kind: Kind.Secret),
+        Text("openSubtitlesKey", "subtitles", "Service", "OpenSubtitles key", "", "Free from opensubtitles.com. Press B while a video plays to search.", kind: Kind.Secret),
         Text("subsourceKey", "subtitles", "Service", "Subsource key", "", "From subsource.net. Press B while a video plays to search.", kind: Kind.Secret),
         Toggle("subtitles.enable", "subtitles", "Tracks and languages", "Show subtitles by default", true,
             mpv: v => new[] { $"sid={(v == "true" ? "auto" : "no")}" }),
@@ -340,7 +340,7 @@ public static class Catalog
         // ---------------- Accounts ----------------
         Text("tmdbKey", "accounts", "Artwork", "TMDB key", "", "Free from themoviedb.org. Posters, summaries and episode names.", kind: Kind.Secret),
         Text("omdbKey", "accounts", "Ratings", "OMDb key", "", "Free from omdbapi.com. Adds IMDb and Rotten Tomatoes scores to the details page.", kind: Kind.Secret),
-        Text("traktClientId", "accounts", "Trakt", "Client id", "", "From your app at trakt.tv/oauth/applications.", "Paste your client id"),
+        Text("traktClientId", "accounts", "Trakt", "Client id", "", "From your app at developer.trakt.tv/apps.", "Paste your client id"),
         Text("traktClientSecret", "accounts", "Trakt", "Client secret (optional)", "", "Only if your Trakt app has one. Changing either value signs you out of Trakt.", kind: Kind.Secret),
 
         // ---------------- Advanced ----------------
