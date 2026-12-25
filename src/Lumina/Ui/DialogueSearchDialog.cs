@@ -58,7 +58,14 @@ public static class DialogueSearchDialog
                     : hits.Count == 1 ? "1 matching line." : $"{hits.Count} matching lines.";
         }
 
-        box.TextChanged += (_, _) => Refresh();
+        box.TextChanged += (_, _) =>
+        {
+            // Persian/Arabic/Hebrew queries read right-to-left, so the field flips with the text.
+            bool rtl = box.Text.Any(c => c >= '\u0590' && c <= '\u08FF');
+            box.FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            box.TextAlignment = rtl ? TextAlignment.Right : TextAlignment.Left;
+            Refresh();
+        };
         list.MouseDoubleClick += (_, _) => { if (list.SelectedIndex >= 0) dialog.OnOk(null!, null!); };
         dialog.Loaded += (_, _) => box.Focus();
 
