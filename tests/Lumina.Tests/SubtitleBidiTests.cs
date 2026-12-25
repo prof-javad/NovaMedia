@@ -39,7 +39,11 @@ public class SubtitleBidiTests : IDisposable
 
             2
             00:00:04,000 --> 00:00:06,000
-            ؟حالت خوبه
+            حالت خوبه؟ همه چیز مرتبه؟
+
+            3
+            00:00:07,000 --> 00:00:09,000
+            (صدای باز شدن در)
             """;
         Assert.Equal(SubtitleBidi.Mode.LegacyVsFilter, SubtitleBidi.DetectText(srt));
     }

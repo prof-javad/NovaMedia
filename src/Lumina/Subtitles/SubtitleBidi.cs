@@ -78,12 +78,10 @@ public static partial class SubtitleBidi
             if (startsWithDash && !endsWithDash) logicalScore += 2;
             else if (endsWithDash && !startsWithDash) legacyScore += 2;
 
-            // Mirrored parentheses around an RTL line.
-            if (trimmed.Length >= 3)
-            {
-                if (trimmed[0] == '(' && trimmed[^1] == ')') logicalScore += 2;
-                else if (trimmed[0] == ')' && trimmed[^1] == '(') legacyScore += 2;
-            }
+            // Only reversed parentheses ")...(" are unique to legacy visual-order files;
+            // normal "(...)" appears in both logical and legacy Persian SRTs.
+            if (trimmed.Length >= 3 && trimmed[0] == ')' && trimmed[^1] == '(')
+                legacyScore += 2;
 
             // Single terminal/clause punctuation (ignore "..." ellipses).
             bool startsWithPunct = IsTerminalOrClausePunct(trimmed[0]) && !(trimmed[0] == '.' && trimmed.StartsWith("..", StringComparison.Ordinal));
@@ -278,7 +276,9 @@ public static partial class SubtitleBidi
 
     static bool IsDash(char c) => c is '-' or '–' or '—';
 
-    static bool IsTerminalOrClausePunct(char c) => c is '!' or '?' or '؟' or '.' or '،' or ';' or '؛' or ',';
+    // Exclude '؟' (U+061F) and '؛' (U+061B): in Unicode they have strong RTL (AL) bidi class,
+    // so they belong at the logical end in both legacy VSFilter and modern Unicode SRTs.
+    static bool IsTerminalOrClausePunct(char c) => c is '!' or '?' or '.' or '،' or ';' or ',';
 
     static string StripBidiControls(string s)
     {

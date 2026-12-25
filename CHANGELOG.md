@@ -4,6 +4,25 @@ All notable changes to **Nova Media** (formerly Lumina) are listed here. The for
 
 ## [Unreleased]
 
+## [2.0.9] - 2026-12-26
+
+### Added
+- **Smart Persian RTL subtitle detection**: Automatically detects Unicode logical-order and legacy VSFilter Persian/Arabic/Hebrew subtitles (including Windows-1256 files and untagged embedded MKV/MP4 softsubs) with no manual toggle required.
+- **Hover scroll arrows on poster rows**: Smooth one-page horizontal scrolling with gradient edge arrows and subtle page indicator bars that appear on hover without affecting keyboard navigation.
+- **New update experience**: Replaced the temporary startup toast with a sleek sliding `Update Available` callout under the hamburger menu, a gradient update banner inside the menu, and a keyboard/air-mouse-friendly **What's New** dialog with inline download progress and **Skip this version** support.
+- **Release notes in `latest.json`**: `scripts/package.ps1` now automatically populates `latest.json` release notes from `CHANGELOG.md`.
+
+### Improved
+- **Settings API key management**: Added clickable **Get a key** links and inline **Test** buttons for TMDB, OMDb, OpenSubtitles, and Subsource directly inside Settings, and updated the Trakt apps URL and OpenSubtitles help text.
+- **Automatic OMDb API key extraction**: Pasting the full OMDb email line or URL automatically extracts and stores the bare API key in both Settings and Quick Setup.
+- **PC power menu clarity**: Renamed the hamburger menu section to **PC POWER** with **Restart PC** / **Shut down PC** labels and explicit confirmation dialogs.
+- **Player controls and UI polish**: Removed the `Hide after` timer so controls show/hide immediately on hover, returned directly to the previous page on `ESC` without leaving fullscreen, defaulted **Start videos in fullscreen** to on, refined menu hover gradients with contrast-aware text, removed search focus outline, aligned the Settings sidebar search bar and scrollbar gutter, clarified the Quick Setup footer hint, and standardized `color` spelling across the UI.
+
+### Fixed
+- **Settings hyperlink hover crash**: Fixed visual-tree traversal when hovering over `Run` elements inside clickable hyperlinks.
+- **Double-click on player controls**: Double-clicking on the control bar or open panels no longer toggles fullscreen or pause.
+- **Skipped update behavior**: Manually checking for updates and choosing **Later** now clears a previously skipped version consistently across restarts.
+
 ## [2.0.8] - 2026-12-23
 
 ### Fixed
