@@ -2440,6 +2440,8 @@ mp.register_script_message("lumina-fullscreen-state", function(v) in_fullscreen 
 mp.register_script_message("lumina-skip", function(dir) mp.commandv("seek", tostring((tonumber(dir) or 1) * opt.skip)) end)
 
 mp.add_forced_key_binding("mbtn_left_dbl", "lumina_dbl", function()
+    local x, y = mp.get_mouse_pos()
+    if x and y and hit(x, y) then return end
     if opt.dclick == "fullscreen" then mp.commandv("script-message", "lumina-fullscreen")
     elseif opt.dclick == "pause" then mp.commandv("cycle", "pause") end
 end)
