@@ -54,7 +54,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="Hint"
-                               Text="Nothing here is required. Arrows move, Enter selects, Back returns."
+                               Text="All steps are optional. You can change these anytime in Settings."
                                Style="{StaticResource Lumina.Text.Caption}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,20,0" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button x:Name="BackBtn" Content="Back" Style="{StaticResource Lumina.Btn.Secondary}" Click="OnBack"
