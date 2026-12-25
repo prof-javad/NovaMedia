@@ -548,9 +548,6 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.BorderInput}" />
                         </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
-                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -666,9 +663,11 @@
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
                     <Grid>
-                        <Border x:Name="Bg" CornerRadius="8" Background="Transparent" BorderThickness="1" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="HoverBg" CornerRadius="8" Background="{DynamicResource Lumina.Brush.PlayGradient}"
+                                Opacity="0" IsHitTestVisible="False" />
+                        <Border x:Name="Bg" CornerRadius="8" Background="Transparent" Padding="{TemplateBinding Padding}">
                             <Grid>
-                                <ContentPresenter ContentSource="Header" />
+                                <ContentPresenter x:Name="HeaderHost" ContentSource="Header" />
                                 <TextBlock x:Name="Arrow" Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Visibility="Collapsed"
                                            HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Lumina.Brush.TextMuted}" />
                             </Grid>
@@ -689,12 +688,14 @@
                             <Setter Property="Padding" Value="12,8,28,8" />
                         </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.AccentDim}" />
-                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
+                            <Setter TargetName="HoverBg" Property="Opacity" Value="1" />
+                            <Setter TargetName="HeaderHost" Property="TextElement.Foreground" Value="{DynamicResource Lumina.Brush.OnPlay}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.OnPlay}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.AccentDim}" />
-                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
+                            <Setter TargetName="HoverBg" Property="Opacity" Value="1" />
+                            <Setter TargetName="HeaderHost" Property="TextElement.Foreground" Value="{DynamicResource Lumina.Brush.OnPlay}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.OnPlay}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4" />
