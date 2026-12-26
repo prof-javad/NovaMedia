@@ -4078,6 +4078,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                         case "lumina-prev": GoNeighbour(-1, item); break;
                         case "lumina-eof": AfterEnd(item); break;
                         case "lumina-jump": JumpToTime(m); break;
+                        case "lumina-dialogue-search": _ = SearchDialogue(m); break;
                         case "lumina-info": ShowMediaInfo(m); break;
                         case "lumina-fx": if (a.Length > 1) FxCommand(a[1], a.Length > 2 ? a[2] : null); break;
                         case "lumina-audio-device": if (a.Length > 1) AppSettings.Set("audio.device", a[1]); break;
@@ -5010,6 +5011,38 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (text == null) return;
         if (Timecode.Parse(text) is not { } t || (dur > 0 && t > dur)) { m.ShowText("That time is not in this video", 2500); return; }
         try { m.Command("seek", t.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture), "absolute+exact"); }
+        catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { }
+    }
+
+    /// <summary>Ctrl+F for dialogue: search the selected external subtitle's lines and jump to the one picked.</summary>
+    async Task SearchDialogue(Mpv m)
+    {
+        string? file;
+        bool hasTrack;
+        try { file = DialogueSearch.SelectedExternalFile(m, out hasTrack); }
+        catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { return; }
+        if (file == null)
+        {
+            m.ShowText(hasTrack
+                ? "Dialogue search needs an external subtitle file; this track is embedded in the video"
+                : "No subtitle is selected, so there is no dialogue to search", 4000);
+            return;
+        }
+        List<DialogueSearch.Cue> cues;
+        try { cues = await Task.Run(() => DialogueSearch.ParseFile(file)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            if (_mpv == m) m.ShowText("That subtitle file could not be read", 3500);
+            return;
+        }
+        if (_mpv != m) return;
+        if (cues.Count == 0) { m.ShowText("No dialogue lines found in that subtitle file", 3500); return; }
+        if (DialogueSearchDialog.Show(this, cues, Path.GetFileName(file)) is not { } cue || _mpv != m) return;
+        try
+        {
+            m.Command("seek", cue.Start.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture), "absolute+exact");
+            m.ShowText(Timecode.Format(cue.Start) + "  " + cue.Text, 3000);
+        }
         catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { }
     }
 

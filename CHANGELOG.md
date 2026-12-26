@@ -4,6 +4,9 @@ All notable changes to **Nova Media** (formerly Lumina) are listed here. The for
 
 ## [Unreleased]
 
+### Added
+- **Search dialogue (Ctrl+F)**: While a video plays, search the text of the selected external subtitle (SRT, WebVTT or ASS/SSA, including legacy Windows-1256 Persian/Arabic files) and jump straight to the matching line. Matching ignores case and Persian/Arabic letter variants. The key can be rebound in Settings, Controls.
+
 ## [2.0.9] - 2026-12-26
 
 ### Added
