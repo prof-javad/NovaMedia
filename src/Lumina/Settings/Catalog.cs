@@ -396,7 +396,7 @@ public static class Catalog
             "{title} - {time}"),
 
         // ---------------- Torrents ----------------
-        Text("torrent.addonUrl", "torrents", "Addon", "Torrent addon URL", "",
+        Text("torrent.addonUrl", "torrents", "Addon", "Torrent addon URL", "https://torrentio.strem.fun/manifest.json",
             "A Stremio addon that lists torrents, for example https://torrentio.strem.fun/manifest.json. The Torrent panel on Discover details pages searches this addon. Leave empty to paste magnet links by hand.",
             "https://torrentio.strem.fun/manifest.json"),
         Text("torrent.downloadFolder", "torrents", "Downloads", "Save torrent downloads to", "",
