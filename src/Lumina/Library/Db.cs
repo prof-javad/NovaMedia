@@ -249,6 +249,25 @@ public static class Db
         CREATE INDEX snapshots_source ON snapshots(source_path);
         CREATE INDEX snapshots_created ON snapshots(created_at);
         """,
+        // v17: stream_resume, tracks watch progress for online torrent streams separately from local files.
+        """
+        CREATE TABLE stream_resume(
+          cache_key TEXT PRIMARY KEY,
+          torrent_ref TEXT NOT NULL,
+          file_index INTEGER NOT NULL,
+          title TEXT NOT NULL,
+          kind TEXT NOT NULL DEFAULT 'movie',
+          year INTEGER,
+          season INTEGER,
+          episode INTEGER,
+          release_name TEXT,
+          poster_path TEXT,
+          position_sec REAL NOT NULL DEFAULT 0,
+          duration_sec REAL NOT NULL DEFAULT 0,
+          watched INTEGER NOT NULL DEFAULT 0,
+          played_at INTEGER NOT NULL);
+        CREATE INDEX stream_resume_played ON stream_resume(played_at);
+        """,
     };
 
     public static List<SkipMark> Marks(string scope)
@@ -1347,6 +1366,103 @@ public static class Db
     {
         using var c = Open();
         Cmd(c, "DELETE FROM watch").ExecuteNonQuery();
+        Cmd(c, "DELETE FROM stream_resume").ExecuteNonQuery();
+    }
+
+    // ---------- stream_resume (schema v17) ----------
+
+    public sealed record StreamResume(
+        string CacheKey,
+        string TorrentRef,
+        int FileIndex,
+        string Title,
+        string Kind,
+        int? Year,
+        int? Season,
+        int? Episode,
+        string? ReleaseName,
+        string? PosterPath,
+        double PositionSec,
+        double DurationSec,
+        bool Watched,
+        long PlayedAt);
+
+    public static void SaveStreamResume(StreamResume row)
+    {
+        using var c = Open();
+        Cmd(c, """
+            INSERT INTO stream_resume(cache_key,torrent_ref,file_index,title,kind,year,season,episode,release_name,poster_path,position_sec,duration_sec,watched,played_at)
+            VALUES(@k,@r,@fi,@t,@ki,@y,@s,@e,@rn,@p,@pos,@dur,@w,@at)
+            ON CONFLICT(cache_key) DO UPDATE SET
+              torrent_ref=@r, file_index=@fi, title=@t, kind=@ki, year=@y, season=@s, episode=@e,
+              release_name=COALESCE(@rn, release_name),
+              poster_path=COALESCE(@p, poster_path),
+              position_sec=@pos, duration_sec=CASE WHEN @dur>0 THEN @dur ELSE duration_sec END,
+              watched=@w, played_at=@at
+            """,
+            ("@k", row.CacheKey), ("@r", row.TorrentRef), ("@fi", row.FileIndex),
+            ("@t", row.Title), ("@ki", row.Kind),
+            ("@y", (object?)row.Year ?? DBNull.Value),
+            ("@s", (object?)row.Season ?? DBNull.Value),
+            ("@e", (object?)row.Episode ?? DBNull.Value),
+            ("@rn", (object?)row.ReleaseName ?? DBNull.Value),
+            ("@p", (object?)row.PosterPath ?? DBNull.Value),
+            ("@pos", row.PositionSec), ("@dur", row.DurationSec),
+            ("@w", row.Watched ? 1 : 0), ("@at", row.PlayedAt)).ExecuteNonQuery();
+    }
+
+    public static List<StreamResume> ListStreamResumes()
+    {
+        var list = new List<StreamResume>();
+        using var c = Open();
+        using var r = Cmd(c, """
+            SELECT cache_key,torrent_ref,file_index,title,kind,year,season,episode,release_name,poster_path,position_sec,duration_sec,watched,played_at
+            FROM stream_resume
+            ORDER BY played_at DESC
+            """).ExecuteReader();
+        while (r.Read())
+        {
+            list.Add(new StreamResume(
+                r.GetString(0), r.GetString(1), r.GetInt32(2), r.GetString(3), r.GetString(4),
+                r.IsDBNull(5) ? null : r.GetInt32(5),
+                r.IsDBNull(6) ? null : r.GetInt32(6),
+                r.IsDBNull(7) ? null : r.GetInt32(7),
+                r.IsDBNull(8) ? null : r.GetString(8),
+                r.IsDBNull(9) ? null : r.GetString(9),
+                r.GetDouble(10), r.GetDouble(11), r.GetInt32(12) != 0, r.GetInt64(13)));
+        }
+        return list;
+    }
+
+    public static StreamResume? GetStreamResume(string cacheKey)
+    {
+        using var c = Open();
+        using var r = Cmd(c, """
+            SELECT cache_key,torrent_ref,file_index,title,kind,year,season,episode,release_name,poster_path,position_sec,duration_sec,watched,played_at
+            FROM stream_resume WHERE cache_key=@k
+            """, ("@k", cacheKey)).ExecuteReader();
+        if (!r.Read()) return null;
+        return new StreamResume(
+            r.GetString(0), r.GetString(1), r.GetInt32(2), r.GetString(3), r.GetString(4),
+            r.IsDBNull(5) ? null : r.GetInt32(5),
+            r.IsDBNull(6) ? null : r.GetInt32(6),
+            r.IsDBNull(7) ? null : r.GetInt32(7),
+            r.IsDBNull(8) ? null : r.GetString(8),
+            r.IsDBNull(9) ? null : r.GetString(9),
+            r.GetDouble(10), r.GetDouble(11), r.GetInt32(12) != 0, r.GetInt64(13));
+    }
+
+    public static void SetStreamResumeWatched(string cacheKey, bool watched)
+    {
+        using var c = Open();
+        Cmd(c, "UPDATE stream_resume SET watched=@w, position_sec=CASE WHEN @w=1 THEN 0 ELSE position_sec END WHERE cache_key=@k",
+            ("@w", watched ? 1 : 0), ("@k", cacheKey)).ExecuteNonQuery();
+    }
+
+    public static void DeleteStreamResume(string cacheKey)
+    {
+        using var c = Open();
+        Cmd(c, "DELETE FROM stream_resume WHERE cache_key=@k", ("@k", cacheKey)).ExecuteNonQuery();
     }
 
     // ---- playlists ----

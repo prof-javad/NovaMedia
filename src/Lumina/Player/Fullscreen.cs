@@ -126,6 +126,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     WindowStyle _style;
     ResizeMode _resize;
     Thickness _resizeBorder;
+    Thickness _glassFrame;
     double _captionHeight;
     bool _chromeSaved;
     bool _topmost;
@@ -553,6 +554,14 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
     IntPtr Hook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (!On || IsIconic(hwnd) || window.WindowState == WindowState.Minimized) return IntPtr.Zero;
+        const int WM_NCCALCSIZE = 0x0083;
+        if (msg == WM_NCCALCSIZE && wParam != IntPtr.Zero && On)
+        {
+            // Keep 100% of the fullscreen monitor rectangle as client area so WindowChrome/DWM never
+            // leaves a 1px gap down the left, right, or bottom edges showing the window underneath.
+            handled = true;
+            return IntPtr.Zero;
+        }
         if (msg == WM_GETMINMAXINFO)
         {
             var (_, _, w, h) = LeaveTaskbarEdge(TargetBounds(hwnd));
@@ -665,8 +674,10 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
         if (windowChrome != null)
         {
             _resizeBorder = windowChrome.ResizeBorderThickness;
+            _glassFrame = windowChrome.GlassFrameThickness;
             _captionHeight = windowChrome.CaptionHeight;
             windowChrome.ResizeBorderThickness = new Thickness(0);
+            windowChrome.GlassFrameThickness = new Thickness(0);
             windowChrome.CaptionHeight = 0;
         }
 
@@ -724,6 +735,7 @@ public sealed class Fullscreen(Window window, UIElement? chrome = null, bool cen
         if (_chromeSaved && WindowChrome.GetWindowChrome(window) is { } windowChrome)
         {
             windowChrome.ResizeBorderThickness = _resizeBorder;
+            windowChrome.GlassFrameThickness = _glassFrame;
             windowChrome.CaptionHeight = _captionHeight;
         }
         _chromeSaved = false;

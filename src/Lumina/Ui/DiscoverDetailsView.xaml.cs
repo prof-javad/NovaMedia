@@ -73,6 +73,7 @@ public partial class DiscoverDetailsView : UserControl
         int _progressPct;
         string? _activeId;
         bool _isPlaying;
+        string _playStatus = "Playing";
 
         public TorrentRowVm(TorrentAddonStream stream) => Stream = stream;
 
@@ -126,39 +127,57 @@ public partial class DiscoverDetailsView : UserControl
             {
                 if (_isPlaying == value) return;
                 _isPlaying = value;
+                if (!value) _playStatus = "Playing";
                 OnChanged();
+                OnChanged(nameof(StatusLabel));
+                OnChanged(nameof(StatusVisibility));
+                OnChanged(nameof(StatusBgBrush));
+                OnChanged(nameof(StatusBorderBrush));
+                OnChanged(nameof(StatusFgBrush));
+                OnChanged(nameof(StatusIcon));
                 OnChanged(nameof(PrimaryActionIcon));
                 OnChanged(nameof(PrimaryActionTip));
             }
         }
+        public string PlayStatus
+        {
+            get => _playStatus;
+            set
+            {
+                if (_playStatus == value) return;
+                _playStatus = value;
+                OnChanged();
+                if (_isPlaying) OnChanged(nameof(StatusLabel));
+            }
+        }
 
-        public string StatusLabel => _status;
-        public Visibility StatusVisibility => string.IsNullOrEmpty(_status) ? Visibility.Collapsed : Visibility.Visible;
+        public string StatusLabel => _isPlaying ? _playStatus : _status;
+        public Visibility StatusVisibility => (_isPlaying || !string.IsNullOrEmpty(_status)) ? Visibility.Visible : Visibility.Collapsed;
         public Visibility ProgressVisibility => (_status is "Downloading" or "Seeding" || (_status == "Paused" && _progressPct > 0)) ? Visibility.Visible : Visibility.Collapsed;
         public string ProgressText => $"{_progressPct}%";
 
-        public Brush StatusBgBrush => _status switch
+        public Brush StatusBgBrush => _isPlaying ? BlueBg : _status switch
         {
             "Downloading" or "Seeding" => GreenBg,
             "Completed" => PurpleBg,
             "Paused" => AmberBg,
             _ => BlueBg,
         };
-        public Brush StatusBorderBrush => _status switch
+        public Brush StatusBorderBrush => _isPlaying ? BlueBorder : _status switch
         {
             "Downloading" or "Seeding" => GreenBorder,
             "Completed" => PurpleBorder,
             "Paused" => AmberBorder,
             _ => BlueBorder,
         };
-        public Brush StatusFgBrush => _status switch
+        public Brush StatusFgBrush => _isPlaying ? BlueFg : _status switch
         {
             "Downloading" or "Seeding" => GreenFg,
             "Completed" => PurpleFg,
             "Paused" => AmberFg,
             _ => BlueFg,
         };
-        public Wpf.Ui.Controls.SymbolRegular StatusIcon => _status switch
+        public Wpf.Ui.Controls.SymbolRegular StatusIcon => _isPlaying ? Wpf.Ui.Controls.SymbolRegular.Play16 : _status switch
         {
             "Downloading" => Wpf.Ui.Controls.SymbolRegular.ArrowDownload16,
             "Seeding" => Wpf.Ui.Controls.SymbolRegular.ArrowUpload16,
@@ -1371,6 +1390,7 @@ public partial class DiscoverDetailsView : UserControl
         if (op == TorrentOp.Play || _downloadId == null)
         {
             // Still finding peers: the request stops by its token, the await resets the buttons.
+            ClearPlayingRows();
             SetTorrentStatus("Cancelling...", busy: true);
             try { _torrentOpCts?.Cancel(); } catch { }
             return;
@@ -1787,8 +1807,10 @@ public partial class DiscoverDetailsView : UserControl
             return;
         }
         if (_torrentOp != TorrentOp.None) return;
+        ClearPlayingRows();
+        row.PlayStatus = "Connecting...";
         row.IsPlaying = true;
-        _ = PlayTorrentAsync(row.Stream.Magnet, null, row.Stream.FileIndex);
+        _ = PlayTorrentAsync(row.Stream.Magnet, null, row.Stream.FileIndex, row);
     }
 
     async Task PauseRowAsync(TorrentRowVm row, string id)
@@ -1944,7 +1966,7 @@ public partial class DiscoverDetailsView : UserControl
         play.Click += (_, _) =>
         {
             if (row.IsPlaying) { CancelTorrentOperation(deleteFiles: true); row.IsPlaying = false; }
-            else if (_torrentOp == TorrentOp.None) { row.IsPlaying = true; _ = PlayTorrentAsync(row.Stream.Magnet, null, row.Stream.FileIndex); }
+            else if (_torrentOp == TorrentOp.None) { ClearPlayingRows(); row.PlayStatus = "Connecting..."; row.IsPlaying = true; _ = PlayTorrentAsync(row.Stream.Magnet, null, row.Stream.FileIndex, row); }
         };
         menu.Items.Add(play);
 
@@ -2094,8 +2116,10 @@ public partial class DiscoverDetailsView : UserControl
         if (_torrentOp == TorrentOp.None && TorrentResultsList.SelectedItem is TorrentRowVm row)
         {
             e.Handled = true;
+            ClearPlayingRows();
+            row.PlayStatus = "Connecting...";
             row.IsPlaying = true;
-            _ = PlayTorrentAsync(row.Stream.Magnet, null, row.Stream.FileIndex);
+            _ = PlayTorrentAsync(row.Stream.Magnet, null, row.Stream.FileIndex, row);
         }
     }
 
@@ -2413,8 +2437,10 @@ public partial class DiscoverDetailsView : UserControl
             if (_torrentOp == TorrentOp.None) SetTorrentStatus("Pick a torrent from the list first.", error: true);
             return;
         }
+        ClearPlayingRows();
+        row.PlayStatus = "Connecting...";
         row.IsPlaying = true;
-        await PlayTorrentAsync(row.Stream.Magnet, null, row.Stream.FileIndex);
+        await PlayTorrentAsync(row.Stream.Magnet, null, row.Stream.FileIndex, row);
     }
 
     async void OnTorrentDownloadSelectedClick(object sender, RoutedEventArgs e)
@@ -2502,7 +2528,22 @@ public partial class DiscoverDetailsView : UserControl
         return title;
     }
 
-    async Task PlayTorrentAsync(string? magnet, byte[]? torrentBytes, int? fileIndex)
+    void ClearPlayingRows()
+    {
+        foreach (var r in _torrentResults)
+            r.IsPlaying = false;
+    }
+
+    public void NotifyTorrentPlaybackStopped()
+    {
+        if (_torrentOp == TorrentOp.Play) return;
+        ClearPlayingRows();
+        if (TorrentStatusText.Text.StartsWith("Playing.", StringComparison.Ordinal))
+            SetTorrentStatus("");
+        UpdateTorrentActionButtons();
+    }
+
+    async Task PlayTorrentAsync(string? magnet, byte[]? torrentBytes, int? fileIndex, TorrentRowVm? row = null)
     {
         if (_torrentOp != TorrentOp.None) return;
         _torrentOp = TorrentOp.Play;
@@ -2521,6 +2562,7 @@ public partial class DiscoverDetailsView : UserControl
                     _torrentOp = TorrentOp.None;
                     _torrentOpCts = null;
                     try { cts.Dispose(); } catch { }
+                    ClearPlayingRows();
                     UpdateTorrentActionButtons();
                     SetTorrentStatus("Play cancelled.");
                 }
@@ -2534,6 +2576,7 @@ public partial class DiscoverDetailsView : UserControl
                     _torrentOp = TorrentOp.None;
                     _torrentOpCts = null;
                     try { cts.Dispose(); } catch { }
+                    ClearPlayingRows();
                     UpdateTorrentActionButtons();
                     SetTorrentStatus("Play cancelled.");
                 }
@@ -2544,6 +2587,7 @@ public partial class DiscoverDetailsView : UserControl
                 _torrentOp = TorrentOp.None;
                 _torrentOpCts = null;
                 try { cts.Dispose(); } catch { }
+                ClearPlayingRows();
                 UpdateTorrentActionButtons();
                 SetTorrentStatus("This torrent has no playable file.", error: true);
                 return;
@@ -2564,11 +2608,24 @@ public partial class DiscoverDetailsView : UserControl
                 item?.Title,
                 item?.Year,
                 epSeason,
-                epNumber);
+                epNumber) with
+            {
+                TorrentRef = magnet,
+                FileIndex = res.Selected.Value,
+                PosterPath =
+                    (!string.IsNullOrWhiteSpace(item?.BackdropUrl) ? DiscoverImageCache.Default.TryGetExisting(item.BackdropUrl) : null)
+                    ?? (!string.IsNullOrWhiteSpace(item?.PosterUrl) ? DiscoverImageCache.Default.TryGetExisting(item.PosterUrl) : null)
+                    ?? (!string.IsNullOrWhiteSpace(item?.LocalPosterPath) && File.Exists(item.LocalPosterPath) ? item.LocalPosterPath : null),
+            };
             // Reset first: the window calls CancelAll() before it starts playback.
             _torrentOp = TorrentOp.None;
             _torrentOpCts = null;
             try { cts.Dispose(); } catch { }
+            if (row != null)
+            {
+                row.PlayStatus = "Playing";
+                row.IsPlaying = true;
+            }
             UpdateTorrentActionButtons();
             SetTorrentStatus("Playing. The torrent keeps buffering while the player stays open.");
             PlayTorrentStreamRequested?.Invoke(req);
@@ -2581,6 +2638,7 @@ public partial class DiscoverDetailsView : UserControl
                 _torrentOpCts = null;
                 try { cts.Dispose(); } catch { }
             }
+            ClearPlayingRows();
             UpdateTorrentActionButtons();
             SetTorrentStatus("Torrent failed: " + ex.Message, error: true);
         }

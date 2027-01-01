@@ -620,6 +620,18 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         var itemTarget = ItemContainer(anchor) as IInputElement ?? (anchor == DMore ? (IInputElement)DMore : null) ?? Keyboard.FocusedElement ?? anchor as IInputElement;
         switch (item)
         {
+            case LibraryEntry streamEn when streamEn.Key.StartsWith("stream:", StringComparison.Ordinal):
+            {
+                var cacheKey = streamEn.Key["stream:".Length..];
+                if (Db.GetStreamResume(cacheKey) is { } sr)
+                {
+                    Add("Resume stream", () => _ = ResumeTorrentStreamAsync(sr));
+                    Add("Mark as watched", () => { Db.SetStreamResumeWatched(cacheKey, true); RenderLibrary(); });
+                    menu.Items.Add(new Separator());
+                    Add("Remove from Resume", () => { Db.DeleteStreamResume(cacheKey); RenderLibrary(); });
+                }
+                break;
+            }
             case LibraryEntry en:
                 Add("Watch Trailer", () => _ = WatchTrailerAsync(en, itemTarget));
                 Add(en.IsShow ? "Find subtitles for all episodes..." : "Find subtitles...", () => _ = FindSubtitlesFor(en.Items, en.Title), enabled: SubtitleSource.HasActiveKey);
@@ -1139,7 +1151,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         SnapshotsPage.Notify += text => ShowGlobalToast(text, 3500);
         SnapshotsPage.Changed += FillHomeSnapshots;   // gallery delete/favorite reaches the Home row
         SnapshotsPage.HeaderFocusRequested += () => FocusHeader();
-        Closed += (_, _) => { HideStreamSpinner(); DisposeIntro(); CancelDiscoverWarmUp(); FloatingToast.CloseCurrent(); DiscoverPage.Deactivate(); DiscoverDetailsPage.CancelAll(); Lumina.Torrent.TorrentDownloadManager.Shared.Dispose(); Lumina.Torrent.TorrentService.Shared.Dispose(); Lumina.Themes.ThemeManager.ThemeChanged -= UpdateAurora; _auroraStory?.Stop(); _micMonitor.Dispose(); _voice?.Dispose(); _trailerOverlay?.Dispose(); LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
+        Closed += (_, _) => { FlushAndStopStreamResume(_mpv); HideStreamSpinner(); DisposeIntro(); CancelDiscoverWarmUp(); FloatingToast.CloseCurrent(); DiscoverPage.Deactivate(); DiscoverDetailsPage.CancelAll(); Lumina.Torrent.TorrentDownloadManager.Shared.Dispose(); Lumina.Torrent.TorrentService.Shared.Dispose(); Lumina.Themes.ThemeManager.ThemeChanged -= UpdateAurora; _auroraStory?.Stop(); _micMonitor.Dispose(); _voice?.Dispose(); _trailerOverlay?.Dispose(); LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
         // Swallow intro-skip clicks/keys (including release & auto-repeat) before any player/browse/shelf handler sees them.
         AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnIntroPreviewMouseDown), handledEventsToo: true);
         AddHandler(PreviewMouseUpEvent, new MouseButtonEventHandler(OnIntroPreviewMouseUp), handledEventsToo: true);
@@ -2202,6 +2214,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 CloseTrailer();
                 e.Handled = true;
             }
+            return;
+        }
+        if (_resumeTorrentCts != null && e.Key is Key.Escape or Key.Back or Key.BrowserBack)
+        {
+            CancelResumeTorrent();
+            e.Handled = true;
             return;
         }
         if (_trailerLoadingActive && e.Key is Key.Escape or Key.Back or Key.BrowserBack)
@@ -3382,7 +3400,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void OpenEntry(object item)
     {
-        if (item is LibraryEntry e) ShowDetails(e.Key);
+        if (item is LibraryEntry e)
+        {
+            if (e.Key.StartsWith("stream:", StringComparison.Ordinal))
+            {
+                var cacheKey = e.Key["stream:".Length..];
+                if (Db.GetStreamResume(cacheKey) is { } sr) _ = ResumeTorrentStreamAsync(sr, e);
+                return;
+            }
+            ShowDetails(e.Key);
+        }
     }
 
     // ================= library page =================
@@ -3464,7 +3491,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         {
             "movies" => _entries.Where(x => !x.IsShow),
             "shows" => _entries.Where(x => x.IsShow),
-            "resume" => LibraryEntry.ContinueWatching(_entries, int.MaxValue),
+            "resume" => MergeResumeEntries(LibraryEntry.ContinueWatching(_entries, int.MaxValue), StreamResumeEntries()),
             "unwatched" => LibraryEntry.Unwatched(_entries),
             "favourites" => HomeShelves.Favourites(_entries, Db.Favourites()),
             "toprated" => HomeShelves.TopRated(_entries, "movie", int.MaxValue),
@@ -4495,7 +4522,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     // ================= playback =================
 
     /// <param name="with">"Play with" from the right-click menu: a player id for this one time ("lumina" for the built-in player).</param>
-    void Play(string path, MediaItem? item, bool keepQueue = false, string? with = null, string? displayTitle = null, string? subtitleName = null, Parsed? subtitleMeta = null, string? subtitleCacheKey = null)
+    void Play(string path, MediaItem? item, bool keepQueue = false, string? with = null, string? displayTitle = null, string? subtitleName = null, Parsed? subtitleMeta = null, string? subtitleCacheKey = null, double? startSeconds = null)
     {
         Mouse.OverrideCursor = null;
         if (IsLockedPath(path))
@@ -4599,9 +4626,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     }
                 });
                 m.FileLoaded += () => Dispatcher.BeginInvoke(() => { SendTitle(m, path, item, displayTitle); _ = OnFileLoaded(m, path, subtitleCacheKey); if (_mpv == m) { StartThumbnails(m, path); PushBookmarks(m, path); PushSegments(m, path, item); PushSleepState(m); StartMirror(); _recordingPath = null; PushMiniState(m); ApplySubStyle(m, path); ApplyDualSubtitles(m, path); } });
-                m.EndFile += (reason, error) => { Dispatcher.BeginInvoke(HideStreamSpinner); if (reason == 4) Dispatcher.BeginInvoke(() => PlaybackFailed(m, path, error)); };
+                m.EndFile += (reason, error) => { Dispatcher.BeginInvoke(() => { FlushAndStopStreamResume(m); HideStreamSpinner(); if (ReferenceEquals(_mpv, m) && !_startingTorrentStream) DiscoverDetailsPage.NotifyTorrentPlaybackStopped(); }); if (reason == 4) Dispatcher.BeginInvoke(() => PlaybackFailed(m, path, error)); };
                 // Resume unless it was watched through or barely started.
-                var start = opts?.StartSeconds ?? (item is { Watched: false, Position: > 5 } && AppSettings.Get("playback.resume") == "always" ? item.Position : 0);
+                var start = startSeconds ?? opts?.StartSeconds ?? (item is { Watched: false, Position: > 5 } && AppSettings.Get("playback.resume") == "always" ? item.Position : 0);
                 if (opts?.Paused == true) m.Set("pause", "yes");
                 if (opts?.SubFiles is { Count: > 0 } subs) m.FileLoaded += () => Dispatcher.BeginInvoke(() =>
                 {
@@ -4622,6 +4649,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 try { m.Set("background-color", Lumina.Themes.ThemeManager.CurrentBackgroundHex); } catch { }
                 _mpv.Load(loadUrl ?? path, start);
                 if (path.Contains("://") || loadUrl != null) ShowStreamSpinner(m);
+                if (_pendingStreamResumeReq is { } srReq)
+                {
+                    _pendingStreamResumeReq = null;
+                    StartStreamResumeTracker(m, srReq);
+                }
                 if (m.BadOptions.Count > 0) m.ShowText("Ignored bad mpv option: " + string.Join(", ", m.BadOptions), 5000);
                 if (item != null)
                 {
@@ -4640,6 +4672,48 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         };
     }
 
+    Lumina.Torrent.TorrentPlayRequest? _pendingStreamResumeReq;
+    Lumina.Torrent.TorrentPlayRequest? _activeStreamResumeReq;
+    Mpv? _activeStreamResumeMpv;
+    System.Windows.Threading.DispatcherTimer? _streamResumeTimer;
+    double _streamLastPos, _streamLastDur;
+    bool _resumingTorrent;
+    CancellationTokenSource? _resumeTorrentCts;
+    DependencyObject? _resumeLoadingCard;
+
+    void ClearResumeLoadingCard()
+    {
+        if (_resumeLoadingCard != null)
+        {
+            TrailerLoading.SetIsActive(_resumeLoadingCard, false);
+            _resumeLoadingCard = null;
+        }
+    }
+
+    void CancelResumeTorrent()
+    {
+        var cts = _resumeTorrentCts;
+        _resumeTorrentCts = null;
+        if (cts != null)
+        {
+            try { cts.Cancel(); } catch { }
+        }
+        ClearResumeLoadingCard();
+        _resumingTorrent = false;
+    }
+
+    DependencyObject? FindResumeCardContainer(object? entry)
+    {
+        if (entry == null) return null;
+        if (LibGrid.Visibility == Visibility.Visible && LibGrid.ItemContainerGenerator.ContainerFromItem(entry) is DependencyObject gc)
+            return gc;
+        if (LibList.Visibility == Visibility.Visible && LibList.ItemContainerGenerator.ContainerFromItem(entry) is DependencyObject lc)
+            return lc;
+        return null;
+    }
+
+    bool _startingTorrentStream;
+
     /// <summary>Plays a torrent stream URL from the local sidecar in the built-in player.</summary>
     void PlayTorrentStream(Lumina.Torrent.TorrentPlayRequest req)
     {
@@ -4647,7 +4721,209 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Parsed? meta = !string.IsNullOrWhiteSpace(req.Title)
             ? new Parsed(req.Kind ?? (req.Season != null ? "show" : "movie"), req.Title, req.Year, req.Season, req.Episode)
             : null;
-        Play(req.Url, null, displayTitle: req.DisplayTitle, subtitleName: req.ReleaseName, subtitleMeta: meta, subtitleCacheKey: req.CacheKey);
+        double? startAt = req.StartSeconds;
+        if (startAt == null && AppSettings.Get("playback.resume") == "always")
+        {
+            try
+            {
+                if (Db.GetStreamResume(req.CacheKey) is { Watched: false, PositionSec: > 5 } saved)
+                    startAt = saved.PositionSec;
+            }
+            catch { }
+        }
+        _pendingStreamResumeReq = !string.IsNullOrWhiteSpace(req.TorrentRef) ? req : null;
+        _startingTorrentStream = true;
+        try { Play(req.Url, null, displayTitle: req.DisplayTitle, subtitleName: req.ReleaseName, subtitleMeta: meta, subtitleCacheKey: req.CacheKey, startSeconds: startAt); }
+        finally { _startingTorrentStream = false; }
+    }
+
+    void StartStreamResumeTracker(Mpv m, Lumina.Torrent.TorrentPlayRequest req)
+    {
+        FlushAndStopStreamResume(null);
+        _activeStreamResumeMpv = m;
+        _activeStreamResumeReq = req;
+        _streamLastPos = req.StartSeconds ?? 0;
+        _streamLastDur = 0;
+
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        timer.Tick += (_, _) =>
+        {
+            if (_mpv != m || _activeStreamResumeMpv != m) { FlushAndStopStreamResume(m); return; }
+            SampleStreamProgress(m);
+            PersistStreamProgress(req);
+        };
+        _streamResumeTimer = timer;
+        timer.Start();
+    }
+
+    void SampleStreamProgress(Mpv m)
+    {
+        try
+        {
+            if (double.TryParse(m.Get("time-pos"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var p) && p > 0)
+                _streamLastPos = p;
+            if (double.TryParse(m.Get("duration"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) && d > 0)
+                _streamLastDur = d;
+        }
+        catch { }
+    }
+
+    void PersistStreamProgress(Lumina.Torrent.TorrentPlayRequest req)
+    {
+        if (!AppSettings.Bool("privacy.rememberPosition")) return;
+        if (string.IsNullOrWhiteSpace(req.TorrentRef)) return;
+        if (_streamLastPos < 5) return;
+        bool watched = _streamLastDur > 0 && _streamLastPos / _streamLastDur >= PlaybackSession.WatchedFraction;
+        try
+        {
+            Db.SaveStreamResume(new Db.StreamResume(
+                req.CacheKey,
+                req.TorrentRef!,
+                req.FileIndex,
+                req.Title ?? req.DisplayTitle,
+                req.Kind ?? (req.Season != null ? "show" : "movie"),
+                req.Year,
+                req.Season,
+                req.Episode,
+                req.ReleaseName,
+                req.PosterPath,
+                watched ? 0 : _streamLastPos,
+                _streamLastDur,
+                watched,
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException) { }
+    }
+
+    void FlushAndStopStreamResume(Mpv? expectedMpv)
+    {
+        if (expectedMpv != null && _activeStreamResumeMpv != expectedMpv) return;
+        if (_streamResumeTimer != null)
+        {
+            _streamResumeTimer.Stop();
+            _streamResumeTimer = null;
+        }
+        if (_activeStreamResumeMpv is { } m && _activeStreamResumeReq is { } req)
+        {
+            SampleStreamProgress(m);
+            PersistStreamProgress(req);
+        }
+        _activeStreamResumeMpv = null;
+        _activeStreamResumeReq = null;
+    }
+
+    List<LibraryEntry> StreamResumeEntries()
+    {
+        List<Db.StreamResume> rows;
+        try { rows = Db.ListStreamResumes(); }
+        catch (Microsoft.Data.Sqlite.SqliteException) { return new List<LibraryEntry>(); }
+
+        var list = new List<LibraryEntry>();
+        foreach (var r in rows)
+        {
+            if (r.Watched || r.PositionSec <= 5) continue;
+            // Skip if the user already has this title locally in their library.
+            var normKind = r.Kind == "show" ? "show" : "movie";
+            bool existsLocal = _entries.Any(e =>
+                e.Kind == normKind &&
+                string.Equals(e.Title, r.Title, StringComparison.OrdinalIgnoreCase) &&
+                (r.Year == null || e.Year == null || e.Year == r.Year) &&
+                e.ContinueItem != null);
+            if (existsLocal) continue;
+
+            var poster = !string.IsNullOrWhiteSpace(r.PosterPath) && File.Exists(r.PosterPath) ? r.PosterPath : null;
+            var item = new MediaItem
+            {
+                Path = "stream://" + r.CacheKey,
+                Kind = normKind,
+                Title = r.Title,
+                Year = r.Year,
+                Season = r.Season,
+                Episode = r.Episode,
+                Position = r.PositionSec,
+                Duration = r.DurationSec,
+                PlayedAt = r.PlayedAt,
+                Watched = false,
+            };
+            list.Add(new LibraryEntry
+            {
+                Key = "stream:" + r.CacheKey,
+                Kind = normKind,
+                Title = r.Title,
+                Year = r.Year,
+                Poster = poster,
+                Backdrop = poster,
+                Items = new List<MediaItem> { item },
+            });
+        }
+        return list;
+    }
+
+    static IEnumerable<LibraryEntry> MergeResumeEntries(IEnumerable<LibraryEntry> local, IEnumerable<LibraryEntry> streams) =>
+        local.Concat(streams).OrderByDescending(e => e.PlayedAt);
+
+    async Task ResumeTorrentStreamAsync(Db.StreamResume row, LibraryEntry? cardEntry = null)
+    {
+        if (_resumingTorrent) return;
+        _resumingTorrent = true;
+        var cts = new CancellationTokenSource();
+        _resumeTorrentCts = cts;
+        var card = FindResumeCardContainer(cardEntry);
+        if (card != null)
+        {
+            _resumeLoadingCard = card;
+            TrailerLoading.SetIsActive(card, true);
+        }
+        try
+        {
+            var res = await Lumina.Torrent.TorrentService.Shared.AddAsync(row.TorrentRef, null, "stream", row.FileIndex, cts.Token);
+            if (cts.IsCancellationRequested || !ReferenceEquals(_resumeTorrentCts, cts))
+            {
+                try { await Lumina.Torrent.TorrentService.Shared.RemoveAsync(res.Id, deleteFiles: true, mode: "stream"); } catch { }
+                return;
+            }
+            int fileIdx = res.Selected ?? row.FileIndex;
+            var url = Lumina.Torrent.TorrentService.Shared.StreamUrl(res.Id, fileIdx);
+            var display = row.Kind == "show" && row.Season != null && row.Episode != null
+                ? $"{row.Title}  S{row.Season:00}E{row.Episode:00}"
+                : row.Title;
+            var req = new Lumina.Torrent.TorrentPlayRequest(
+                url,
+                display,
+                row.ReleaseName ?? res.Name,
+                row.CacheKey,
+                row.Kind,
+                row.Title,
+                row.Year,
+                row.Season,
+                row.Episode,
+                row.TorrentRef,
+                fileIdx,
+                row.PosterPath,
+                row.PositionSec);
+            ClearResumeLoadingCard();
+            _resumeTorrentCts = null;
+            _resumingTorrent = false;
+            PlayTorrentStream(req);
+        }
+        catch (OperationCanceledException)
+        {
+            ShowGlobalToast("Resume cancelled", 2200);
+        }
+        catch (Exception ex)
+        {
+            ShowGlobalToast("Could not resume stream: " + ex.Message, 4500, FloatingToast.ToastKind.Error);
+        }
+        finally
+        {
+            if (ReferenceEquals(_resumeTorrentCts, cts))
+            {
+                _resumeTorrentCts = null;
+                ClearResumeLoadingCard();
+                _resumingTorrent = false;
+            }
+            try { cts.Dispose(); } catch { }
+        }
     }
 
     Window? _streamSpinnerWin;
@@ -8510,6 +8786,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         // A deferred Back teardown must never kill a player started after it was queued.
         if (expectedChild != null && !ReferenceEquals(Stage.Child, expectedChild)) return;
         if (expectedMpv != null && !ReferenceEquals(_mpv, expectedMpv)) return;
+        FlushAndStopStreamResume(expectedMpv ?? _mpv);
         if (MenuBtn.ContextMenu is { IsOpen: true } openMenu) openMenu.IsOpen = false;
         if (exitFullscreen && _fs.On && !AppSettings.Bool("interface.startFullscreen")) _fs.Exit(); // the library UI has to be reachable again
         Stage.Cursor = null;
@@ -8529,6 +8806,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         UpdateAurora();
         BarTitle.Text = "";
         UpdateTitleRow();
+        if (mpv != null && !_startingTorrentStream)
+            DiscoverDetailsPage.NotifyTorrentPlaybackStopped();
         if (mpv != null)
             _ = Task.Run(() =>
             {
@@ -8561,6 +8840,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             if (_detailsKey != null) ShowDetails(_detailsKey);
             else ShowPage(_pageBeforePlay, animate: false);
             if (_pageBeforePlay == Page.Snapshots && _detailsKey == null) SnapshotsPage.Refresh();
+            if (_pageBeforePlay == Page.Library && _libMode == "resume") RenderLibrary();
             FillHomeSnapshots();
             UpdateLayout();
         }

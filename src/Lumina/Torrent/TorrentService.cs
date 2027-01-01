@@ -217,7 +217,11 @@ public sealed record TorrentPlayRequest(
     string? Title = null,
     int? Year = null,
     int? Season = null,
-    int? Episode = null);
+    int? Episode = null,
+    string? TorrentRef = null,
+    int FileIndex = 0,
+    string? PosterPath = null,
+    double? StartSeconds = null);
 
 /// <summary>Pure helper that builds accurate subtitle hints from a torrent add result and optional Discover catalog metadata.</summary>
 public static class TorrentSubtitleHints

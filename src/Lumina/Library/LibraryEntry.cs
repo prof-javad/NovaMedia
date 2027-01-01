@@ -20,6 +20,7 @@ public class LibraryEntry
     public List<MediaItem> Items { get; init; } = new();
 
     public bool IsShow => Kind == "show";
+    public bool IsStream => Key.StartsWith("stream:", StringComparison.Ordinal);
 
     /// <summary>The user changed the title, so TMDB's logo (a picture of the old title) is not shown in its place.</summary>
     public bool TitleEdited => Items.Any(i => i.TitleEdited);

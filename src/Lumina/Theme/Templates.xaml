@@ -347,6 +347,12 @@
                             Margin="8" Width="24" Height="24" CornerRadius="12" Background="#CC000000">
                         <ui:SymbolIcon Symbol="Checkmark20" FontSize="14" Foreground="{DynamicResource Lumina.Brush.Accent}" />
                     </Border>
+                    <Border Visibility="{Binding IsStream, Converter={x:Static app:Conv.BoolToVisible}}" HorizontalAlignment="Left" VerticalAlignment="Top"
+                            Margin="9" Width="34" Height="34" CornerRadius="17" Background="#C80E1117"
+                            ToolTip="Online stream">
+                        <ui:SymbolIcon Symbol="Cloud20" Filled="True" FontSize="18" Foreground="{DynamicResource Lumina.Brush.Accent}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
                     <ProgressBar Style="{StaticResource Lumina.Progress}" Value="{Binding Percent, Mode=OneWay}" VerticalAlignment="Bottom" Margin="10,0,10,9"
                                  Visibility="{Binding Percent, Converter={x:Static app:Conv.PositiveToVisible}}" />
                     <Border x:Name="TrailerSpinWrap" Visibility="Collapsed" IsHitTestVisible="False" Background="Transparent">
@@ -549,6 +555,12 @@
                         </LinearGradientBrush>
                     </Border.Background>
                 </Border>
+                <Border Visibility="{Binding IsStream, Converter={x:Static app:Conv.BoolToVisible}}" HorizontalAlignment="Left" VerticalAlignment="Top"
+                        Margin="10" Width="36" Height="36" CornerRadius="18" Background="#C80E1117"
+                        ToolTip="Online stream">
+                    <ui:SymbolIcon Symbol="Cloud20" Filled="True" FontSize="20" Foreground="{DynamicResource Lumina.Brush.Accent}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
                 <Border x:Name="PlayGlyph" Width="52" Height="52" CornerRadius="26" Background="#8C000000" BorderThickness="1" BorderBrush="#66FFFFFF" Opacity="0">
                     <ui:SymbolIcon Symbol="Play24" Filled="True" FontSize="22" Foreground="White" Margin="3,0,0,0" />
                 </Border>
@@ -635,6 +647,7 @@
             </MultiDataTrigger>
             <DataTrigger Binding="{Binding (app:TrailerLoading.IsActive), RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                 <Setter TargetName="TrailerSpinWrap" Property="Visibility" Value="Visible" />
+                <Setter TargetName="PlayGlyph" Property="Visibility" Value="Collapsed" />
                 <DataTrigger.EnterActions>
                     <BeginStoryboard x:Name="HeroSpinStory">
                         <Storyboard RepeatBehavior="Forever">
