@@ -1138,7 +1138,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         SnapshotsPage.PlayRequested += PlayFromSnapshot;
         SnapshotsPage.Notify += text => ShowGlobalToast(text, 3500);
         SnapshotsPage.Changed += FillHomeSnapshots;   // gallery delete/favorite reaches the Home row
-        Closed += (_, _) => { DisposeIntro(); CancelDiscoverWarmUp(); FloatingToast.CloseCurrent(); DiscoverPage.Deactivate(); DiscoverDetailsPage.CancelAll(); Lumina.Torrent.TorrentDownloadManager.Shared.Dispose(); Lumina.Torrent.TorrentService.Shared.Dispose(); Lumina.Themes.ThemeManager.ThemeChanged -= UpdateAurora; _auroraStory?.Stop(); _micMonitor.Dispose(); _voice?.Dispose(); _trailerOverlay?.Dispose(); LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
+        SnapshotsPage.HeaderFocusRequested += () => FocusHeader();
+        Closed += (_, _) => { HideStreamSpinner(); DisposeIntro(); CancelDiscoverWarmUp(); FloatingToast.CloseCurrent(); DiscoverPage.Deactivate(); DiscoverDetailsPage.CancelAll(); Lumina.Torrent.TorrentDownloadManager.Shared.Dispose(); Lumina.Torrent.TorrentService.Shared.Dispose(); Lumina.Themes.ThemeManager.ThemeChanged -= UpdateAurora; _auroraStory?.Stop(); _micMonitor.Dispose(); _voice?.Dispose(); _trailerOverlay?.Dispose(); LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
         // Swallow intro-skip clicks/keys (including release & auto-repeat) before any player/browse/shelf handler sees them.
         AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnIntroPreviewMouseDown), handledEventsToo: true);
         AddHandler(PreviewMouseUpEvent, new MouseButtonEventHandler(OnIntroPreviewMouseUp), handledEventsToo: true);
@@ -2372,6 +2373,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         // Discover details page: deterministic D-Pad / arrow navigation with bottom clamping.
         if (_page == Page.DiscoverDetails && focused is UIElement discDetFocused && DiscoverDetailsPage.HandleArrowNavigation(e.Key, discDetFocused))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        // Snapshots page: deterministic D-Pad / arrow navigation across toolbar and tile grid.
+        if (_page == Page.Snapshots && focused is UIElement snapFocused && SnapshotsPage.HandleArrowNavigation(e.Key, snapFocused))
         {
             e.Handled = true;
             return;
@@ -4591,7 +4599,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     }
                 });
                 m.FileLoaded += () => Dispatcher.BeginInvoke(() => { SendTitle(m, path, item, displayTitle); _ = OnFileLoaded(m, path, subtitleCacheKey); if (_mpv == m) { StartThumbnails(m, path); PushBookmarks(m, path); PushSegments(m, path, item); PushSleepState(m); StartMirror(); _recordingPath = null; PushMiniState(m); ApplySubStyle(m, path); ApplyDualSubtitles(m, path); } });
-                m.EndFile += (reason, error) => { if (reason == 4) Dispatcher.BeginInvoke(() => PlaybackFailed(m, path, error)); };
+                m.EndFile += (reason, error) => { Dispatcher.BeginInvoke(HideStreamSpinner); if (reason == 4) Dispatcher.BeginInvoke(() => PlaybackFailed(m, path, error)); };
                 // Resume unless it was watched through or barely started.
                 var start = opts?.StartSeconds ?? (item is { Watched: false, Position: > 5 } && AppSettings.Get("playback.resume") == "always" ? item.Position : 0);
                 if (opts?.Paused == true) m.Set("pause", "yes");
@@ -4613,6 +4621,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                         AppSettings.Bool("video.fullscreenStart"), _fs.On, wasPlaying)) _fs.Enter();
                 try { m.Set("background-color", Lumina.Themes.ThemeManager.CurrentBackgroundHex); } catch { }
                 _mpv.Load(loadUrl ?? path, start);
+                if (path.Contains("://") || loadUrl != null) ShowStreamSpinner(m);
                 if (m.BadOptions.Count > 0) m.ShowText("Ignored bad mpv option: " + string.Join(", ", m.BadOptions), 5000);
                 if (item != null)
                 {
@@ -4639,6 +4648,126 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             ? new Parsed(req.Kind ?? (req.Season != null ? "show" : "movie"), req.Title, req.Year, req.Season, req.Episode)
             : null;
         Play(req.Url, null, displayTitle: req.DisplayTitle, subtitleName: req.ReleaseName, subtitleMeta: meta, subtitleCacheKey: req.CacheKey);
+    }
+
+    Window? _streamSpinnerWin;
+    System.Windows.Threading.DispatcherTimer? _streamSpinnerTimer;
+
+    /// <summary>
+    /// Shows a larger DHeroTrailerSpin-style loading ring in a transparent click-through owned Window
+    /// over the black mpv HwndHost (bypasses WPF airspace) until the stream paints its first frame.
+    /// </summary>
+    void ShowStreamSpinner(Mpv m)
+    {
+        HideStreamSpinner();
+        var rot = new System.Windows.Media.RotateTransform(0);
+        var ring = new System.Windows.Shapes.Ellipse
+        {
+            Stroke = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF)),
+            StrokeThickness = 5,
+        };
+        var arc = new System.Windows.Shapes.Path
+        {
+            Data = System.Windows.Media.Geometry.Parse("M 44,2.5 A 41.5,41.5 0 0 1 85.5,44"),
+            StrokeThickness = 5,
+            StrokeStartLineCap = System.Windows.Media.PenLineCap.Round,
+            StrokeEndLineCap = System.Windows.Media.PenLineCap.Round,
+        };
+        arc.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Lumina.Brush.Accent");
+
+        var spinGrid = new Grid
+        {
+            Width = 88,
+            Height = 88,
+            RenderTransformOrigin = new Point(0.5, 0.5),
+            RenderTransform = rot,
+            Children = { ring, arc },
+        };
+        var win = new Window
+        {
+            Width = 112,
+            Height = 112,
+            WindowStyle = WindowStyle.None,
+            AllowsTransparency = true,
+            Background = System.Windows.Media.Brushes.Transparent,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            ResizeMode = ResizeMode.NoResize,
+            IsHitTestVisible = false,
+            Owner = this,
+            Content = new Grid { IsHitTestVisible = false, Children = { spinGrid } },
+        };
+        win.Resources.MergedDictionaries.Add(Resources);
+        _streamSpinnerWin = win;
+        win.Show();
+        PositionStreamSpinner();
+        _ = Dispatcher.BeginInvoke(PositionStreamSpinner, System.Windows.Threading.DispatcherPriority.Loaded);
+        rot.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromSeconds(0.85))
+            {
+                RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
+            });
+
+        SizeChanged += OnSpinnerHostMoved;
+        LocationChanged += OnSpinnerHostMoved;
+
+        int ticks = 0;
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+        timer.Tick += (_, _) =>
+        {
+            ticks++;
+            if (_mpv != m || Stage.Visibility != Visibility.Visible || ticks > 200)
+            {
+                HideStreamSpinner();
+                return;
+            }
+            PositionStreamSpinner();
+            try
+            {
+                var tpos = m.Get("time-pos");
+                var pausedCache = m.Get("paused-for-cache");
+                if (!string.IsNullOrEmpty(tpos) && pausedCache != "yes")
+                    HideStreamSpinner();
+            }
+            catch { HideStreamSpinner(); }
+        };
+        _streamSpinnerTimer = timer;
+        timer.Start();
+    }
+
+    void OnSpinnerHostMoved(object? sender, EventArgs e) => PositionStreamSpinner();
+
+    void PositionStreamSpinner()
+    {
+        if (_streamSpinnerWin is not { } win) return;
+        try
+        {
+            var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+            Point centerScreen;
+            if (Stage.IsVisible && Stage.ActualWidth > 0 && Stage.ActualHeight > 0)
+                centerScreen = Stage.PointToScreen(new Point(Stage.ActualWidth / 2, Stage.ActualHeight / 2));
+            else
+                centerScreen = PointToScreen(new Point(ActualWidth / 2, ActualHeight / 2));
+            win.Left = centerScreen.X / dpi.DpiScaleX - win.Width / 2;
+            win.Top = centerScreen.Y / dpi.DpiScaleY - win.Height / 2;
+        }
+        catch { }
+    }
+
+    void HideStreamSpinner()
+    {
+        SizeChanged -= OnSpinnerHostMoved;
+        LocationChanged -= OnSpinnerHostMoved;
+        if (_streamSpinnerTimer != null)
+        {
+            _streamSpinnerTimer.Stop();
+            _streamSpinnerTimer = null;
+        }
+        if (_streamSpinnerWin != null)
+        {
+            try { _streamSpinnerWin.Close(); } catch { }
+            _streamSpinnerWin = null;
+        }
     }
 
     /// <summary>Title, year, season and episode to search subtitles for the playing video. A stream uses Discover metadata or its real file name.</summary>
@@ -8436,6 +8565,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             UpdateLayout();
         }
         catch { throw; }
+        HideStreamSpinner();
         Dispatcher.BeginInvoke(() =>
         {
             if (transition != _transitionSeq) return;   // a new playback already took over

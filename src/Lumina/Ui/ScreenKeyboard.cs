@@ -38,10 +38,10 @@ public sealed class ScreenKeyboard : Border
         var last = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
         var lastRow = new List<Button>
         {
-            MakeKey("Space", 440, () => Insert(" "), 24),
             MakeKey("Del", 160, Backspace, 24),                       // the ⌫ sign is missing from some UI fonts
             MakeKey("Clear", 160, ClearText, 24),
-            MakeKey("\u2715", 96, () => CloseRequested?.Invoke(), 28),   // ✕
+            MakeKey("Space", 376, () => Insert(" "), 24),
+            MakeKey("Done", 160, () => CloseRequested?.Invoke(), 24),
         };
         foreach (var key in lastRow) last.Children.Add(key);
         _rows.Add(lastRow);

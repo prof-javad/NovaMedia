@@ -291,7 +291,7 @@ public static class Catalog
         Toggle("subtitles.saveBesideVideo", "subtitles", "Loading", "Save downloaded subtitles next to the video", true,
             "Saves a copy named like the video file (such as Movie.fa.srt) in the same folder. Falls back to Nova Media's cache if the folder is read-only."),
         Text("subtitles.encoding", "subtitles", "Loading", "Text encoding", "", "Leave empty for automatic.", "utf-8", Opt("sub-codepage")),
-        Text("subtitles.font", "subtitles", "Appearance", "Font", "Segoe UI Semibold",
+        Text("subtitles.font", "subtitles", "Appearance", "Font", "IRANSansX",
             "Choose from the fonts installed on this PC, each shown with a Persian and English sample, or add a .ttf, .otf or .ttc file without installing it in Windows. Fonts that can set Persian by themselves are marked, and one filter shows only those. Applies to plain subtitles such as SRT; styled ASS subtitles keep their own look.",
             mpv: Opt("sub-font")),
         Slider("subtitles.size", "subtitles", "Appearance", "Size", 46, 20, 90, 2, mpv: Opt("sub-font-size")),

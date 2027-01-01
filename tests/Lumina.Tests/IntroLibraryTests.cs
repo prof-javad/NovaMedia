@@ -61,12 +61,18 @@ public class IntroLibraryTests : IDisposable
         Assert.NotNull(fallback);
         Assert.False(fallback!.IsCustom);
 
-        // When Wednesday.webm is present, empty/missing selection prefers it as the default built-in intro
+        // When Nova Media.mp4 is present, empty/missing selection prefers it as the default built-in intro,
+        // while an explicit existing selection (e.g. Wednesday.webm) is still preserved.
         File.WriteAllBytes(Path.Combine(_builtin, "Wednesday.webm"), new byte[4]);
+        File.WriteAllBytes(Path.Combine(_builtin, "Nova Media.mp4"), new byte[4]);
         var def = IntroLibrary.Resolve("", _builtin, _custom);
         Assert.NotNull(def);
-        Assert.Equal("builtin:Wednesday.webm", def!.Id);
-        Assert.Equal("Wednesday", def.Label);
+        Assert.Equal("builtin:Nova Media.mp4", def!.Id);
+        Assert.Equal("Nova Media", def.Label);
+
+        var kept = IntroLibrary.Resolve("builtin:Wednesday.webm", _builtin, _custom);
+        Assert.NotNull(kept);
+        Assert.Equal("builtin:Wednesday.webm", kept!.Id);
     }
 
     [Fact]

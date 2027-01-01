@@ -100,7 +100,7 @@ end
 
 local L -- list of ASS event strings for the current frame
 local draw_menu
-local dock_layout, dock_draw, dock_open_panel, activate_name, toast_layer
+local dock_layout, dock_draw, dock_open_panel, activate_name, toast_layer, is_loading, spinner_layer
 
 -- Test seam: current state is mirrored into mpv user-data so UI tests can read it over the IPC pipe.
 local function publish(name, value)
@@ -1761,13 +1761,10 @@ dock_draw = function(R, w, h)
 
     end   -- legacy bar
 
-    if mp.get_property_native("paused-for-cache") then
-        text(w / 2, (h - B.h) / 2, "Buffering", 20 * d, "F2F2F2", 0x30, 5, true)
-    end
-
     dock_draw_panel(R, w, h, c)
     draw_menu(R, w)
     publish_regions(R)
+    spinner_layer(w, h)
     toast_layer(w, h)
     ov.data = table.concat(L, "\n")
     ov:update()
@@ -1805,6 +1802,49 @@ toast_layer = function(w, h)
     st.fade = saved
 end
 
+-- Centered loading spinner matching DHeroTrailerSpin (scaled larger for full player view).
+-- Shows immediately when opening an online stream/torrent before the first frame arrives, and on buffering stalls.
+is_loading = function()
+    if mp.get_property_native("eof-reached") then return false end
+    if mp.get_property_native("paused-for-cache") then return true end
+    local p = mp.get_property("path") or ""
+    local net = mp.get_property_native("demuxer-via-network") or (p:find("://", 1, true) ~= nil)
+    if net then
+        local t = mp.get_property_native("time-pos")
+        if t == nil then return true end
+        if mp.get_property_native("core-idle") and not paused() then return true end
+    end
+    return false
+end
+
+local function ring_arc_path(cx, cy, r_out, r_in, a0, a1, steps)
+    local pts = {}
+    for i = 0, steps do
+        local a = a0 + (a1 - a0) * (i / steps)
+        local x, y = cx + math.cos(a) * r_out, cy + math.sin(a) * r_out
+        pts[#pts + 1] = (i == 0 and string.format("m %.1f %.1f", x, y) or string.format("l %.1f %.1f", x, y))
+    end
+    for i = steps, 0, -1 do
+        local a = a0 + (a1 - a0) * (i / steps)
+        pts[#pts + 1] = string.format("l %.1f %.1f", cx + math.cos(a) * r_in, cy + math.sin(a) * r_in)
+    end
+    return table.concat(pts, " ")
+end
+
+spinner_layer = function(w, h)
+    if not is_loading() then return end
+    local scale = math.max(0.75, math.min(1.6, math.min(w, h) / 720))
+    local r_out = 44 * scale
+    local r_in = 37.5 * scale
+    local cx, cy = w / 2, h / 2
+    -- Full subtle translucent track ring (#38FFFFFF)
+    shape(ring_arc_path(cx, cy, r_out, r_in, 0, math.pi * 2, 40), "FFFFFF", 0xC7)
+    -- Rotating 90-degree accent arc (0.85s per revolution, matching DHeroTrailerSpin)
+    local now = mp.get_time() or 0
+    local a0 = ((now % 0.85) / 0.85) * math.pi * 2 - math.pi / 2
+    shape(ring_arc_path(cx, cy, r_out, r_in, a0, a0 + math.pi * 0.55, 16), C.accent, 0)
+end
+
 local function draw()
     local w, h = mp.get_osd_size()
     if st.force then w, h = st.force[1], st.force[2] end      -- test seam: draw as if the window had this size
@@ -1815,6 +1855,7 @@ local function draw()
     if st.hideui then st.fade = 0; st.regions = {} end
     if st.fade <= 0.003 then
         L = {}
+        spinner_layer(w, h)
         toast_layer(w, h)
         if #L == 0 and st.blank then return end      -- nothing to show and the screen is already clear: skip the redraw (every property change used to trigger one)
         st.blank = #L == 0
@@ -2027,15 +2068,12 @@ local function draw()
         shape(string.format("m %.1f %.1f l %.1f %.1f %.1f %.1f %.1f %.1f", ox, oy, ox, oy - q[2] * 6 * s, ox - q[1] * t, oy - q[2] * 6 * s, ox - q[1] * t, oy), C.text, 0)
     end
 
-    if mp.get_property_native("paused-for-cache") then
-        text(w / 2, h / 2 - 80 * s, "Buffering", 22 * s, C.text, 0x30, 5, true)
-    end
-
     draw_queue(R, w)
     draw_gear(R, w)
     draw_menu(R, w)
     publish_regions(R)
 
+    spinner_layer(w, h)
     toast_layer(w, h)
     ov.data = table.concat(L, "\n")
     ov:update()
@@ -2068,7 +2106,7 @@ end
 
 local function tick()
     if st.dragging and drag_flush then drag_flush() end
-    if st.toast then dirty = true end
+    if st.toast or is_loading() then dirty = true end
     local want = 0
     local over_ui = pointer_over_ui()
     local keep = opt.autohide == "never" or (opt.autohide == "fullscreen" and not in_fullscreen)
@@ -2108,7 +2146,7 @@ end
 
 timer = mp.add_periodic_timer(1 / 30, tick)
 
-for _, prop in ipairs({ "pause", "eof-reached", "speed", "sid", "aid", "paused-for-cache", "osd-dimensions", "time-pos", "duration", "volume", "mute", "volume-max" }) do
+for _, prop in ipairs({ "pause", "eof-reached", "speed", "sid", "aid", "paused-for-cache", "core-idle", "demuxer-via-network", "path", "osd-dimensions", "time-pos", "duration", "volume", "mute", "volume-max" }) do
     mp.observe_property(prop, "native", function() dirty = true end)
 end
 local sub_probe, sub_samples = false, 0

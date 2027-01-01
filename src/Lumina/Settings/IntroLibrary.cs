@@ -16,7 +16,7 @@ public static class IntroLibrary
     public const string CustomPrefix = "custom:";
 
     /// <summary>Default built-in intro filename used when no explicit intro is selected or a custom selection is missing.</summary>
-    public const string DefaultBuiltinFile = "Wednesday.webm";
+    public const string DefaultBuiltinFile = "Nova Media.mp4";
 
     static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
     {

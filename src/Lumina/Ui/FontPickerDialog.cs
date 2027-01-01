@@ -19,7 +19,9 @@ public sealed class FontPickerDialog : Window
     readonly SubtitlePreview _preview = new();
     readonly TextBox _search;
     readonly ToggleButton _persianOnly;
+    static List<FontChoice>? _cachedInstalled;
     readonly ListBox _list;
+    readonly ScrollViewer _listScroll;
     readonly TextBox _custom;
     readonly Button _use;
     readonly Button _remove;
@@ -36,7 +38,7 @@ public sealed class FontPickerDialog : Window
     FontPickerDialog(string current)
     {
         _current = current.Trim();
-        _all = FontCatalog.WithCurrent(Array.Empty<FontChoice>(), _current, UserFonts.List());
+        _all = FontCatalog.WithCurrent(_cachedInstalled ?? (IEnumerable<FontChoice>)Array.Empty<FontChoice>(), _current, UserFonts.List(), UserFonts.BundledSubtitle());
 
         Title = "Subtitle font";
         WindowStyle = WindowStyle.None;
@@ -44,8 +46,8 @@ public sealed class FontPickerDialog : Window
         Background = Brushes.Transparent;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
-        Width = 680;
-        Height = 768;
+        Width = 700;
+        Height = Math.Min(880, Math.Max(640, SystemParameters.WorkArea.Height - 24));
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         FontFamily = (FontFamily)Application.Current.FindResource("Lumina.Font.Text");
 
@@ -102,10 +104,6 @@ public sealed class FontPickerDialog : Window
             Style = Res<Style>("Lumina.Row.List"),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             ItemTemplate = RowTemplate(),
-            // Hundreds of families: only the visible rows get containers.
-            ItemsPanel = (ItemsPanelTemplate)System.Windows.Markup.XamlReader.Parse(
-                "<ItemsPanelTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
-                "<VirtualizingStackPanel Orientation='Vertical' /></ItemsPanelTemplate>"),
         };
         _list.ItemContainerStyle = RowContainerStyle();
         _list.GroupStyle.Add(new GroupStyle
@@ -115,17 +113,31 @@ public sealed class FontPickerDialog : Window
                 "<TextBlock Text='{Binding Name}' Style='{StaticResource Lumina.Text.Caption}' Margin='12,12,0,4' />" +
                 "</DataTemplate>"),
         });
-        VirtualizingPanel.SetIsVirtualizing(_list, true);
-        VirtualizingPanel.SetVirtualizationMode(_list, VirtualizationMode.Recycling);
-        ScrollViewer.SetCanContentScroll(_list, true);
         System.Windows.Automation.AutomationProperties.SetName(_list, "Installed fonts");
         ScrollViewer.SetHorizontalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
-        ScrollViewer.SetVerticalScrollBarVisibility(_list, ScrollBarVisibility.Auto);
+        ScrollViewer.SetVerticalScrollBarVisibility(_list, ScrollBarVisibility.Disabled);
+        ScrollViewer.SetCanContentScroll(_list, false);
+
+        // Dedicated outer ScrollViewer: avoids WPF's GroupStyle + VirtualizingStackPanel + Style scrollbar bug,
+        // guarantees a visible scrollbar, smooth mouse-wheel scrolling, and automatic keyboard BringIntoView.
+        _listScroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Visible,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            CanContentScroll = false,
+            Focusable = false,
+            Padding = new Thickness(0, 0, 6, 0),
+            Content = _list,
+        };
+        SmoothScroll.SetOwnsWheel(_listScroll, true);
+        _listScroll.PreviewMouseWheel += OnListPreviewMouseWheel;
+
         var listCard = new Border
         {
             Style = Res<Style>("Lumina.Group"),
             Padding = new Thickness(6),
-            Child = _list,
+            MinHeight = 260,
+            Child = _listScroll,
         };
 
         var add = new Button
@@ -215,7 +227,7 @@ public sealed class FontPickerDialog : Window
         {
             CornerRadius = (CornerRadius)Application.Current.FindResource("Lumina.Radius.Surface"),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(26, 24, 26, 20),
+            Padding = new Thickness(24, 18, 24, 16),
             Child = stack,
             Effect = new System.Windows.Media.Effects.DropShadowEffect
             {
@@ -224,11 +236,11 @@ public sealed class FontPickerDialog : Window
         };
         card.SetResourceReference(Border.BackgroundProperty, "Lumina.Brush.SurfaceRaised");
         card.SetResourceReference(Border.BorderBrushProperty, "Lumina.Brush.AuroraBorder");
-        Content = new Grid { Margin = new Thickness(24), Children = { card } };
+        Content = new Grid { Margin = new Thickness(16), Children = { card } };
 
         _search.TextChanged += (_, _) => Refill(keepSelection: false);
         _persianOnly.Click += (_, _) => Refill(keepSelection: true);
-        _list.SelectionChanged += (_, _) => SyncPreview();
+        _list.SelectionChanged += (_, _) => { SyncPreview(); ScrollSelectedIntoView(); };
         _list.MouseDoubleClick += (_, _) => Choose(SelectedName());
         _use.Click += (_, _) => Choose(SelectedName());
         cancel.Click += (_, _) => DialogResult = false;
@@ -262,11 +274,13 @@ public sealed class FontPickerDialog : Window
             _search.Focus();
             if (_loaded) return;
             _loaded = true;
+            if (_cachedInstalled != null) return;
             // Reading every family's glyph coverage takes a moment; the list is usable meanwhile
             // with the saved name in place, then fills in with the installed families.
             var installed = await Task.Run(FontCatalog.Installed);
+            _cachedInstalled = installed;
             if (!IsVisible) return;
-            _all = FontCatalog.WithCurrent(installed, _current, UserFonts.List());
+            _all = FontCatalog.WithCurrent(installed, _current, UserFonts.List(), UserFonts.BundledSubtitle());
             Refill(keepSelection: true);
         };
     }
@@ -328,7 +342,7 @@ public sealed class FontPickerDialog : Window
         {
             // Rebuild around the new family and land on it, ready to use.
             _all = FontCatalog.WithCurrent(
-                _all.Where(f => !f.Uploaded && !f.Custom), _current, UserFonts.List());
+                _all.Where(f => !f.Uploaded && !f.Bundled && !f.Custom), _current, UserFonts.List(), UserFonts.BundledSubtitle());
             _search.Text = "";
             Refill(keepSelection: false);
             var rows = (_list.ItemsSource as System.Windows.Data.ListCollectionView)?.SourceCollection
@@ -364,7 +378,7 @@ public sealed class FontPickerDialog : Window
         }
         if (inUse) _current = "";   // gone: it must not reappear as a custom name on the next rebuild
         _all = FontCatalog.WithCurrent(
-            _all.Where(f => !f.Uploaded && !f.Custom), _current, UserFonts.List());
+            _all.Where(f => !f.Uploaded && !f.Bundled && !f.Custom), _current, UserFonts.List(), UserFonts.BundledSubtitle());
         Refill(keepSelection: true);
         if (inUse)
         {
@@ -422,12 +436,29 @@ public sealed class FontPickerDialog : Window
   </Setter>
 </Style>";
 
+    void OnListPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (_listScroll.ScrollableHeight <= 0) return;
+        _listScroll.ScrollToVerticalOffset(Math.Clamp(_listScroll.VerticalOffset - e.Delta * 0.85, 0, _listScroll.ScrollableHeight));
+        e.Handled = true;
+    }
+
+    void ScrollSelectedIntoView()
+    {
+        if (_list.SelectedItem == null) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_list.SelectedItem != null && _list.ItemContainerGenerator.ContainerFromItem(_list.SelectedItem) is FrameworkElement fe)
+                fe.BringIntoView();
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
     static DataTemplate RowTemplate()
     {
         // Each row set in its own font: the name, then the Persian and English samples.
         const string xaml = @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
     xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
-  <Grid Margin='10,7,10,7'>
+  <Grid Margin='10,9,10,9'>
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width='*' />
       <ColumnDefinition Width='Auto' />
@@ -435,7 +466,7 @@ public sealed class FontPickerDialog : Window
     <StackPanel>
       <TextBlock Text='{Binding Name}' FontFamily='{Binding Family}' FontSize='16' FontWeight='SemiBold'
                  Foreground='{DynamicResource Lumina.Brush.Text}' TextTrimming='CharacterEllipsis' />
-      <TextBlock FontFamily='{Binding Family}' FontSize='15' Margin='0,3,0,0'
+      <TextBlock FontFamily='{Binding Family}' FontSize='15' Margin='0,4,0,2' Padding='0,2,0,2'
                  Foreground='{DynamicResource Lumina.Brush.TextMuted}' TextTrimming='CharacterEllipsis'>
         <Run Text='بعضی راه ها را فقط یک بار میشود رفت.' /><Run Text='   The quick brown fox' />
       </TextBlock>

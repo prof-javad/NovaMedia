@@ -11,7 +11,17 @@ namespace Lumina.Ui;
 /// </summary>
 public static class AppFonts
 {
-    public static readonly string[] Files = { "Inter-Regular.ttf", "Inter-Medium.ttf", "Inter-SemiBold.ttf", "Inter-Bold.ttf", "Inter-ExtraBold.ttf" };
+    public static readonly string[] Files =
+    {
+        "Inter-Regular.ttf", "Inter-Medium.ttf", "Inter-SemiBold.ttf", "Inter-Bold.ttf", "Inter-ExtraBold.ttf",
+        "IRANSansX-Regular.ttf", "IRANSansX-Bold.ttf", "BYekanPlus-Regular.ttf", "BYekanPlus-Bold.ttf",
+    };
+
+    /// <summary>Bundled Persian subtitle fonts shown first in the subtitle font picker (cannot be removed).</summary>
+    public static readonly string[] BundledSubtitleFiles =
+    {
+        "IRANSansX-Regular.ttf", "IRANSansX-Bold.ttf", "BYekanPlus-Regular.ttf", "BYekanPlus-Bold.ttf",
+    };
 
     public static string Folder
     {

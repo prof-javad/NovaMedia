@@ -74,9 +74,34 @@ public static class UserFonts
         return rows;
     }
 
-    /// <summary>The preview family for a saved name when it is an added font, else null.</summary>
-    public static FontFamily? PreviewFamilyFor(string name) =>
-        List().FirstOrDefault(f => string.Equals(f.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))?.PreviewFamily;
+    /// <summary>Bundled Persian subtitle fonts (IRANSansX first, then B Yekan+), loaded from Nova Media's fonts folder.</summary>
+    public static List<FontChoice> BundledSubtitle()
+    {
+        var rows = new List<FontChoice>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!Directory.Exists(Folder)) Lumina.Ui.AppFonts.EnsureOnDisk();
+        foreach (var fileName in Lumina.Ui.AppFonts.BundledSubtitleFiles)
+        {
+            var path = Path.Combine(Folder, fileName);
+            if (!File.Exists(path)) continue;
+            foreach (var family in FamiliesIn(path))
+            {
+                if (PickFamilyName(family.FamilyNames) is not { } name || !seen.Add(name)) continue;
+                rows.Add(new FontChoice(
+                    name, FontCatalog.HasPersianGlyphs(family),
+                    FileName: fileName, PreviewFamily: family, Bundled: true));
+            }
+        }
+        return rows;
+    }
+
+    /// <summary>The preview family for a saved name when it is a bundled or added font, else null.</summary>
+    public static FontFamily? PreviewFamilyFor(string name)
+    {
+        var key = name.Trim();
+        return BundledSubtitle().FirstOrDefault(f => string.Equals(f.Name, key, StringComparison.OrdinalIgnoreCase))?.PreviewFamily
+            ?? List().FirstOrDefault(f => string.Equals(f.Name, key, StringComparison.OrdinalIgnoreCase))?.PreviewFamily;
+    }
 
     /// <summary>
     /// Copy a font file in and return its row. The file is read and validated first, copied to a
@@ -123,11 +148,11 @@ public static class UserFonts
         }
 
         var first = named[0];
+        var destDir = new Uri(Path.GetFullPath(Folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar);
         return new FontChoice(
             first.Name!, FontCatalog.HasPersianGlyphs(first.Family),
             Uploaded: true, FileName: destName,
-            PreviewFamily: FamiliesIn(Path.Combine(Folder, destName))
-                .FirstOrDefault(f => string.Equals(PickFamilyName(f.FamilyNames), first.Name, StringComparison.OrdinalIgnoreCase)));
+            PreviewFamily: new FontFamily(destDir, $"./#{first.Name}"));
     }
 
     /// <summary>
@@ -155,18 +180,85 @@ public static class UserFonts
         return removed;
     }
 
-    /// <summary>The families inside a font file, empty when it cannot be read as one. A .ttc can hold several.</summary>
+    /// <summary>The families inside a single font file, empty when it cannot be read as one. A .ttc can hold several.</summary>
     public static List<FontFamily> FamiliesIn(string path)
     {
         try
         {
-            return Fonts.GetFontFamilies(new Uri(Path.GetFullPath(path))).ToList();
+            var full = Path.GetFullPath(path);
+            var ext = Path.GetExtension(full);
+            var dir = Path.GetDirectoryName(full);
+            if (!string.Equals(ext, ".ttc", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(dir))
+            {
+                // Read name ID 1 (Font Family) directly from this file's SFNT header:
+                // unlike Fonts.GetFontFamilies (reads the whole folder) or GlyphTypeface (hits a WPF FontCache NRE on copies).
+                var name = ReadSfntFamilyName(full);
+                if (string.IsNullOrWhiteSpace(name)) return new List<FontFamily>();
+                return new List<FontFamily> { new(new Uri(dir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar), $"./#{name}") };
+            }
+            return Fonts.GetFontFamilies(new Uri(full)).ToList();
         }
-        catch (Exception e) when (e is InvalidOperationException or IOException or UriFormatException or NotSupportedException)
+        catch (Exception e) when (e is InvalidOperationException or IOException or FileFormatException or UriFormatException or NotSupportedException)
         {
             return new List<FontFamily>();
         }
     }
+
+    static string? ReadSfntFamilyName(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var br = new BinaryReader(fs);
+        if (fs.Length < 12) return null;
+        uint sfnt = ReadBEU32(br);
+        if (sfnt != 0x00010000 && sfnt != 0x4F54544F) return null; // TrueType or OpenType CFF
+        int numTables = ReadBEU16(br);
+        fs.Seek(6, SeekOrigin.Current); // searchRange, entrySelector, rangeShift
+        uint nameOffset = 0, nameLen = 0;
+        for (int i = 0; i < numTables; i++)
+        {
+            if (fs.Position + 16 > fs.Length) return null;
+            uint tag = ReadBEU32(br);
+            fs.Seek(4, SeekOrigin.Current); // checksum
+            uint off = ReadBEU32(br);
+            uint len = ReadBEU32(br);
+            if (tag == 0x6E616D65) { nameOffset = off; nameLen = len; break; } // 'name'
+        }
+        if (nameOffset == 0 || nameLen < 6 || nameOffset + nameLen > fs.Length) return null;
+        fs.Seek(nameOffset, SeekOrigin.Begin);
+        ReadBEU16(br); // format
+        int count = ReadBEU16(br);
+        int storageOff = ReadBEU16(br);
+        string? first = null;
+        for (int i = 0; i < count; i++)
+        {
+            if (fs.Position + 12 > nameOffset + nameLen) break;
+            int platformId = ReadBEU16(br);
+            int encodingId = ReadBEU16(br);
+            int langId = ReadBEU16(br);
+            int nameId = ReadBEU16(br);
+            int strLen = ReadBEU16(br);
+            int strOff = ReadBEU16(br);
+            if (nameId != 1 && nameId != 16) continue;
+            long pos = nameOffset + storageOff + strOff;
+            if (strLen <= 0 || pos < 0 || pos + strLen > fs.Length) continue;
+            var save = fs.Position;
+            fs.Seek(pos, SeekOrigin.Begin);
+            var bytes = br.ReadBytes(strLen);
+            fs.Seek(save, SeekOrigin.Begin);
+            string? val = (platformId == 3 && (encodingId == 1 || encodingId == 10)) || platformId == 0
+                ? System.Text.Encoding.BigEndianUnicode.GetString(bytes).Trim('\0', ' ')
+                : platformId == 1 && encodingId == 0
+                    ? System.Text.Encoding.Latin1.GetString(bytes).Trim('\0', ' ')
+                    : null;
+            if (string.IsNullOrWhiteSpace(val)) continue;
+            if (nameId == 1 && platformId == 3 && langId == 0x0409) return val; // English Windows family name
+            first ??= val;
+        }
+        return first;
+    }
+
+    static ushort ReadBEU16(BinaryReader br) => (ushort)((br.ReadByte() << 8) | br.ReadByte());
+    static uint ReadBEU32(BinaryReader br) => ((uint)ReadBEU16(br) << 16) | ReadBEU16(br);
 
     static void TryDelete(string path)
     {

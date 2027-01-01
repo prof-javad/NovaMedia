@@ -23,6 +23,7 @@ public partial class SnapshotsPage : UserControl
 {
     public event Action<Db.Snapshot>? PlayRequested;
     public event Action<string>? Notify;
+    public event Action? HeaderFocusRequested;
     /// <summary>A moment was deleted, favorited or relinked: the Home row must not go stale.</summary>
     public event Action? Changed;
 
@@ -84,14 +85,24 @@ public partial class SnapshotsPage : UserControl
     public void Open(string? titleFilter = null)
     {
         _pendingMomentId = null;
+        if (IsLightboxOpen) CloseLightbox();
+        _quietSearch = true;
         if (titleFilter != null)
         {
-            _quietSearch = true;
             SearchBox.Text = titleFilter;
-            _quietSearch = false;
             SearchHint.Visibility = Visibility.Collapsed;
         }
+        else
+        {
+            SearchBox.Text = "";
+            SearchHint.Visibility = Visibility.Visible;
+            ChipAll.IsChecked = true;
+            GroupByTitle.IsChecked = true;
+            if (SortBox.SelectedIndex != 0) SortBox.SelectedIndex = 0;
+        }
+        _quietSearch = false;
         _shownCount = BatchSize;
+        SmoothScroll.SnapTo(Scroller, 0);
         _ = ReloadAsync();
     }
 
@@ -318,16 +329,22 @@ public partial class SnapshotsPage : UserControl
         };
         artGrid.Children.Add(gradient);
 
-        var playIcon = new Wpf.Ui.Controls.SymbolIcon
+        var playIcon = new System.Windows.Shapes.Path
         {
-            Symbol = Wpf.Ui.Controls.SymbolRegular.Play24, Filled = true, FontSize = 22,
-            Foreground = Brushes.White, Margin = new Thickness(3, 0, 0, 0),
+            Data = Geometry.Parse("M 0,0 L 16,10 L 0,20 Z"),
+            Fill = Brushes.White,
+            Width = 16,
+            Height = 20,
+            Stretch = Stretch.Uniform,
+            Margin = new Thickness(3, 0, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
         };
         var play = new Button
         {
             Width = 52, Height = 52, Opacity = 0, Padding = new Thickness(0), MinHeight = 0,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Cursor = Cursors.Hand, Focusable = true, Foreground = Brushes.White,
+            Cursor = Cursors.Hand, Focusable = false, Foreground = Brushes.White,
             Style = TryStyle("Lumina.Btn.PlayGlyph"),
             Content = playIcon,
             Visibility = moment.CanReturn ? Visibility.Visible : Visibility.Collapsed,
@@ -338,20 +355,28 @@ public partial class SnapshotsPage : UserControl
         artGrid.Children.Add(play);
 
         bool favorite = moment.Favorite;
-        var starIcon = new Wpf.Ui.Controls.SymbolIcon
+        var starGold = new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3D));
+        var starGeom = Geometry.Parse("M 10,1.5 L 12.6,6.8 L 18.5,7.6 L 14.2,11.7 L 15.2,17.5 L 10,14.8 L 4.8,17.5 L 5.8,11.7 L 1.5,7.6 L 7.4,6.8 Z");
+        var starIcon = new System.Windows.Shapes.Path
         {
-            Symbol = Wpf.Ui.Controls.SymbolRegular.Star24, Filled = favorite, FontSize = 20,
-            Foreground = favorite ? new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3D)) : Brushes.White,
+            Data = starGeom,
+            Width = 18,
+            Height = 18,
+            Stretch = Stretch.Uniform,
+            Fill = favorite ? starGold : Brushes.Transparent,
+            Stroke = favorite ? starGold : Brushes.White,
+            StrokeThickness = 1.7,
+            StrokeLineJoin = PenLineJoin.Round,
             Effect = new System.Windows.Media.Effects.DropShadowEffect
             {
-                Color = Colors.Black, BlurRadius = 6, ShadowDepth = 1, Opacity = 0.65,
+                Color = Colors.Black, BlurRadius = 6, ShadowDepth = 1, Opacity = 0.75,
             },
         };
         var star = new Button
         {
             Width = 34, Height = 34, Opacity = 0, Padding = new Thickness(0), MinHeight = 0,
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(8, 8, 0, 0), Cursor = Cursors.Hand, Focusable = true,
+            Margin = new Thickness(8, 8, 0, 0), Cursor = Cursors.Hand, Focusable = false,
             Background = Brushes.Transparent, BorderThickness = new Thickness(0),
             Style = TryStyle("Lumina.Btn.StarGlyph"),
             Content = starIcon,
@@ -364,8 +389,8 @@ public partial class SnapshotsPage : UserControl
         {
             e.Handled = true;
             favorite = !favorite;
-            starIcon.Filled = favorite;
-            starIcon.Foreground = favorite ? new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3D)) : Brushes.White;
+            starIcon.Fill = favorite ? starGold : Brushes.Transparent;
+            starIcon.Stroke = favorite ? starGold : Brushes.White;
             star.ToolTip = favorite ? "Favorited" : "Add to favorites";
             System.Windows.Automation.AutomationProperties.SetName(star, favorite ? "Remove from favorites" : "Add to favorites");
             onFavorite?.Invoke();
@@ -403,7 +428,7 @@ public partial class SnapshotsPage : UserControl
         var tile = new Border
         {
             Width = cardW, Background = Brushes.Transparent,
-            Child = card, Focusable = true, Cursor = Cursors.Hand, Tag = moment,
+            Child = card, Focusable = true, FocusVisualStyle = null, Cursor = Cursors.Hand, Tag = moment,
             RenderTransformOrigin = new Point(0.5, 0.5),
             RenderTransform = new TransformGroup { Children = { cardScale, cardLift } },
             // Lumina.Card.Item's footprint: content margin 4, item margin right 6, bottom 10.
@@ -919,6 +944,98 @@ public partial class SnapshotsPage : UserControl
         return true;
     }
 
+    /// <summary>
+    /// Deterministic D-Pad / arrow navigation for SnapshotsPage:
+    /// Header <-> OpenFolderBtn / Toolbar (Search, Chips, Group, Sort) <-> Snapshot tiles grid.
+    /// </summary>
+    public bool HandleArrowNavigation(Key key, UIElement focused)
+    {
+        if (IsLightboxOpen || LbMenu.IsOpen || SortBox.IsDropDownOpen) return false;
+        if (key is not (Key.Up or Key.Down or Key.Left or Key.Right)) return false;
+
+        FrameworkElement[] toolbar = { SearchBox, ChipAll, ChipFavorites, GroupAll, GroupByTitle, SortBox };
+        int toolIdx = Array.FindIndex(toolbar, c => ReferenceEquals(c, focused) || c.IsKeyboardFocusWithin);
+
+        if (ReferenceEquals(focused, OpenFolderBtn) || OpenFolderBtn.IsKeyboardFocusWithin)
+        {
+            if (key == Key.Up) { HeaderFocusRequested?.Invoke(); return true; }
+            if (key == Key.Down) { SearchBox.Focus(); return true; }
+            return true;
+        }
+
+        if (toolIdx >= 0)
+        {
+            // Keep Left/Right caret movement inside SearchBox when it has text.
+            if (ReferenceEquals(toolbar[toolIdx], SearchBox) && key is Key.Left or Key.Right && SearchBox.Text.Length > 0)
+                return false;
+            if (key == Key.Right) { toolbar[Math.Min(toolIdx + 1, toolbar.Length - 1)].Focus(); return true; }
+            if (key == Key.Left) { toolbar[Math.Max(toolIdx - 1, 0)].Focus(); return true; }
+            if (key == Key.Up)
+            {
+                HeaderFocusRequested?.Invoke();
+                SmoothScroll.To(Scroller, 0, horizontal: false, speed: 13.0);
+                return true;
+            }
+            if (key == Key.Down)
+            {
+                if (!FocusFirstTile()) OpenFolderBtn.Focus();
+                return true;
+            }
+        }
+
+        if (focused is Border { Tag: Db.Snapshot current })
+        {
+            int i = _flat.FindIndex(m => m.Id == current.Id);
+            if (i < 0) return false;
+            if (key == Key.Left)
+            {
+                if (i > 0 && _tiles.TryGetValue(_flat[i - 1].Id, out var prev)) FocusTile(prev);
+                return true;
+            }
+            if (key == Key.Right)
+            {
+                if (i + 1 < _flat.Count && _tiles.TryGetValue(_flat[i + 1].Id, out var next)) FocusTile(next);
+                return true;
+            }
+            if (key is Key.Up or Key.Down)
+            {
+                int target = NearestInRow(i, key == Key.Down ? 1 : -1);
+                if (target >= 0 && _tiles.TryGetValue(_flat[target].Id, out var nextRow))
+                {
+                    FocusTile(nextRow);
+                    return true;
+                }
+                if (key == Key.Up)
+                {
+                    var activeChip = ChipFavorites.IsChecked == true ? ChipFavorites : ChipAll;
+                    activeChip.Focus();
+                    SmoothScroll.To(Scroller, 0, horizontal: false, speed: 13.0);
+                    return true;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void FocusTile(Border tile)
+    {
+        tile.Focus();
+        Keyboard.Focus(tile);
+        if (Scroller.ScrollableHeight <= 0) { tile.BringIntoView(); return; }
+        try
+        {
+            var pt = tile.TranslatePoint(new Point(0, 0), Scroller);
+            double top = Scroller.VerticalOffset + pt.Y - 46; // leave room for group heading above row
+            double bottom = Scroller.VerticalOffset + pt.Y + tile.ActualHeight + 28;
+            if (top < Scroller.VerticalOffset)
+                SmoothScroll.To(Scroller, Math.Max(0, top), horizontal: false, speed: 15.0);
+            else if (bottom > Scroller.VerticalOffset + Scroller.ViewportHeight)
+                SmoothScroll.To(Scroller, Math.Min(Scroller.ScrollableHeight, bottom - Scroller.ViewportHeight), horizontal: false, speed: 15.0);
+        }
+        catch (InvalidOperationException) { tile.BringIntoView(); }
+    }
+
     void OnPageKey(object sender, KeyEventArgs e)
     {
         if (LbMenu.IsOpen) return;   // keys belong to the overflow menu while it is up
@@ -953,20 +1070,13 @@ public partial class SnapshotsPage : UserControl
         }
         if (Keyboard.FocusedElement == SearchBox) return;
         if (Keyboard.FocusedElement is not Border { Tag: Db.Snapshot current }) return;
+        if (e.Key == Key.P && current.CanReturn) { PlayRequested?.Invoke(current); e.Handled = true; return; }
+        if (e.Key == Key.F) { ToggleFavorite(current); e.Handled = true; return; }
+        if (e.Key == Key.Delete) { DeleteMoment(current); e.Handled = true; return; }
         int i = _flat.FindIndex(m => m.Id == current.Id);
         if (i < 0) return;
-        int target = e.Key switch
+        if (HandleArrowNavigation(e.Key, (UIElement)Keyboard.FocusedElement))
         {
-            Key.Left => i - 1,
-            Key.Right => i + 1,
-            Key.Up => NearestInRow(i, -1),
-            Key.Down => NearestInRow(i, 1),
-            _ => -1,
-        };
-        if (target >= 0 && target < _flat.Count && _tiles.TryGetValue(_flat[target].Id, out var tile))
-        {
-            tile.Focus();
-            tile.BringIntoView();
             e.Handled = true;
         }
     }

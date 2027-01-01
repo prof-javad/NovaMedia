@@ -10,10 +10,10 @@ namespace Lumina.Subtitles;
 /// </summary>
 public sealed record FontChoice(
     string Name, bool PersianCapable, bool Custom = false,
-    bool Uploaded = false, string? FileName = null, FontFamily? PreviewFamily = null)
+    bool Uploaded = false, string? FileName = null, FontFamily? PreviewFamily = null, bool Bundled = false)
 {
     /// <summary>The picker's section heading for this row.</summary>
-    public string Section => Uploaded ? "Added fonts" : "Installed fonts";
+    public string Section => Bundled ? "Built-in fonts" : Uploaded ? "Added fonts" : "Installed fonts";
 
     /// <summary>The family to draw previews with, resolved from the name when not carried.</summary>
     public FontFamily Family => PreviewFamily ?? new FontFamily(Name);
@@ -52,10 +52,11 @@ public static class FontCatalog
     /// when it is neither, so opening the picker can never lose it.
     /// </summary>
     public static List<FontChoice> WithCurrent(
-        IEnumerable<FontChoice> installed, string current, IEnumerable<FontChoice>? uploaded = null)
+        IEnumerable<FontChoice> installed, string current, IEnumerable<FontChoice>? uploaded = null,
+        IEnumerable<FontChoice>? bundled = null)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        List<FontChoice> Clean(IEnumerable<FontChoice> source)
+        List<FontChoice> Clean(IEnumerable<FontChoice> source, bool sort = true)
         {
             var rows = new List<FontChoice>();
             foreach (var f in source)
@@ -63,19 +64,27 @@ public static class FontCatalog
                 if (string.IsNullOrWhiteSpace(f.Name) || !seen.Add(f.Name.Trim())) continue;
                 rows.Add(f with { Name = f.Name.Trim() });
             }
-            rows.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+            if (sort) rows.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
             return rows;
         }
 
-        var list = Clean(uploaded ?? Array.Empty<FontChoice>());
+        // Built-in Persian fonts stay pinned first in their explicit order (IRANSansX, then B Yekan+),
+        // followed by user-added fonts, then Windows installed families.
+        var list = Clean(bundled ?? Array.Empty<FontChoice>(), sort: false);
+        list.AddRange(Clean(uploaded ?? Array.Empty<FontChoice>()));
         list.AddRange(Clean(installed));
 
         var name = current.Trim();
         if (name.Length == 0) return list;
         var at = list.FindIndex(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase));
         // Keep the saved spelling, not the family's: mpv was given exactly this string.
+        // If not found yet, insert right after Built-in fonts so Built-in fonts never jump down.
         if (at >= 0) list[at] = list[at] with { Name = name };
-        else list.Insert(0, new FontChoice(name, PersianCapable: false, Custom: true));
+        else
+        {
+            int insertAt = list.TakeWhile(f => f.Bundled).Count();
+            list.Insert(insertAt, new FontChoice(name, PersianCapable: false, Custom: true));
+        }
         return list;
     }
 
