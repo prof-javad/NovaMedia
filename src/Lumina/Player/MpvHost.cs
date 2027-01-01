@@ -22,6 +22,9 @@ public sealed class MpvHost : HwndHost
     static int _eraseColorRef = 0x1B1513;   // #13151B shipped dark page, as COLORREF 0x00BBGGRR
     static readonly HostWndProc HostProc = (h, m, w, l) =>
     {
+        // Match the stock "static" class (without SS_NOTIFY): return HTTRANSPARENT so Windows/WPF
+        // passes all mouse input through the HwndHost to Stage / MouseForwarder (OSD clicks & hover).
+        if (m == WM_NCHITTEST) return HTTRANSPARENT;
         if (m == 0x0014)   // WM_ERASEBKGND: paint the exact theme page colour, nothing else
         {
             GetClientRect(h, out var rect);
@@ -88,11 +91,17 @@ public sealed class MpvHost : HwndHost
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc proc, IntPtr lParam);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
     [DllImport("user32.dll")] static extern IntPtr CallWindowProc(IntPtr previous, IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("gdi32.dll")] static extern IntPtr GetStockObject(int fnObject);
     const int GWLP_WNDPROC = -4;
     const uint WM_NCHITTEST = 0x0084;
+    const uint WM_ERASEBKGND = 0x0014;
+    const int BLACK_BRUSH = 4;
     static readonly IntPtr HTTRANSPARENT = new(-1);
+    static readonly IntPtr BlackBrush = GetStockObject(BLACK_BRUSH);
 
     readonly Dictionary<IntPtr, (IntPtr Previous, HitTestProc Keep)> _subclassed = new();
+    HitTestProc? _selfProc;
+    IntPtr _selfPrev;
 
     /// <summary>Call after mpv has been given this window; mpv creates its own window a moment later, so this looks for a couple of seconds.</summary>
     public void PassInputThrough()
@@ -107,7 +116,16 @@ public sealed class MpvHost : HwndHost
                 if (!_subclassed.ContainsKey(child))
                 {
                     IntPtr previous = IntPtr.Zero;
-                    HitTestProc proc = (h, msg, w, l) => msg == WM_NCHITTEST ? HTTRANSPARENT : CallWindowProc(previous, h, msg, w, l);
+                    HitTestProc proc = (h, msg, w, l) =>
+                    {
+                        if (msg == WM_NCHITTEST) return HTTRANSPARENT;
+                        if (msg == WM_ERASEBKGND)
+                        {
+                            if (GetClientRect(h, out var rc)) FillRect(w, ref rc, BlackBrush);
+                            return new IntPtr(1);
+                        }
+                        return CallWindowProc(previous, h, msg, w, l);
+                    };
                     previous = SetWindowLongPtr(child, GWLP_WNDPROC, Marshal.GetFunctionPointerForDelegate(proc));
                     _subclassed[child] = (previous, proc);
                 }
@@ -122,6 +140,17 @@ public sealed class MpvHost : HwndHost
     {
         Hwnd = CreateWindowEx(0, HostClass(Lumina.Themes.ThemeManager.CurrentBackground), "", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
             0, 0, 16, 16, parent.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+        // Paint black on WM_ERASEBKGND so Windows never flashes a white child HWND before mpv renders its first frame.
+        _selfProc = (h, msg, w, l) =>
+        {
+            if (msg == WM_ERASEBKGND)
+            {
+                if (GetClientRect(h, out var rc)) FillRect(w, ref rc, BlackBrush);
+                return new IntPtr(1);
+            }
+            return CallWindowProc(_selfPrev, h, msg, w, l);
+        };
+        _selfPrev = SetWindowLongPtr(Hwnd, GWLP_WNDPROC, Marshal.GetFunctionPointerForDelegate(_selfProc));
         return new HandleRef(this, Hwnd);
     }
 

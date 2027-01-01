@@ -599,7 +599,13 @@ public static class CatalogService
 
     public static LibraryEntry? FindLocalMatch(CatalogItem item)
     {
-        try { return Db.FindLocalEntry(item.Kind, item.TmdbId, item.ImdbId, item.Title, item.Year); }
+        try
+        {
+            var match = Db.FindLocalEntry(item.Kind, item.TmdbId, item.ImdbId, item.Title, item.Year);
+            if (match == null) return null;
+            var completeItems = match.Items.Where(i => !Lumina.Torrent.TorrentDownloadStore.IsIncompleteFile(i.Path)).ToList();
+            return completeItems.Count == 0 ? null : match;
+        }
         catch { return null; }
     }
 
@@ -619,7 +625,11 @@ public static class CatalogService
     static void MarkInLibrary(IEnumerable<CatalogItem> items)
     {
         List<LibraryEntry> library;
-        try { library = LibraryEntry.Build(Db.List()); }
+        try
+        {
+            var completed = Db.List().Where(i => !Lumina.Torrent.TorrentDownloadStore.IsIncompleteFile(i.Path));
+            library = LibraryEntry.Build(completed);
+        }
         catch { return; }
         if (library.Count == 0) return;
 

@@ -94,6 +94,17 @@ public sealed class SettingsView : UserControl
     /// <summary>Redraw every row from the stored values, for example after "Reset picture".</summary>
     public void Reload() => Rebuild();
 
+    /// <summary>Opens one category by id, for example "torrents" from the Discover Torrent panel.</summary>
+    public void OpenCategory(string id)
+    {
+        if (!Catalog.Categories.Any(c => c.Id == id)) return;
+        _category = id;
+        if (_search.Text.Length > 0) _search.Text = "";
+        foreach (var kv in _nav) kv.Value.IsChecked = kv.Key == id;
+        CategoryChanged?.Invoke(id);
+        Rebuild();
+    }
+
     // ---------- layout ----------
 
     void Rebuild()

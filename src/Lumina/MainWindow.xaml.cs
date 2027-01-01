@@ -78,7 +78,7 @@ public record FolderRow(string Path, string Info, bool Locked = false)
 
 public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 {
-    enum Page { Home, Discover, DiscoverDetails, Library, Details, Folders, Playlists, Snapshots, Settings }
+    enum Page { Home, Discover, DiscoverDetails, Library, Details, Folders, Playlists, Snapshots, Tdm, Settings }
 
     Mpv? _mpv;
     readonly Fullscreen _fs;
@@ -169,7 +169,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     // ================= top bar =================
 
     /// <summary>Every control the arrow keys walk along in the top bar, left to right.</summary>
-    FrameworkElement[] HeaderItems => new FrameworkElement[] { NavHome, NavDiscover, NavMovies, NavShows, NavResume, NavUnwatched, NavPlaylists, NavSnapshots, SearchBox, MenuBtn }
+    FrameworkElement[] HeaderItems => NavPills.Cast<FrameworkElement>().Concat(new FrameworkElement[] { SearchBox, MenuBtn })
         .Where(x => x.IsVisible && x.IsEnabled).ToArray();
 
     /// <summary>Moves the arrow keys along the top bar, one control at a time.</summary>
@@ -199,12 +199,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Dispatcher.BeginInvoke(() => _menuButtonPressClosed = false, System.Windows.Threading.DispatcherPriority.Background);
     }
 
-    /// <summary>The overflow button opens the menu of the sections that do not have a pill of their own.</summary>
-    void OnMenu(object sender, RoutedEventArgs e)
+    void PrepareMenuState()
     {
-        if (MenuBtn.ContextMenu is not { } menu) return;
-        if (_menuButtonPressClosed) { _menuButtonPressClosed = false; return; }
-        if (menu.IsOpen) { menu.IsOpen = false; _menuOpen = false; return; }
         // The menu has no tick boxes of its own, so the current section and the window state are said in words and the accent.
         var here = new[] { "folders", "settings" }.Contains(_navKey) ? _navKey : null;
         foreach (var mi in MenuItems)
@@ -220,6 +216,38 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         System.Windows.Automation.AutomationProperties.SetName(MenuFsBtn, fsLabel);
         // Subtitles need a provider key; the row says so by going quiet rather than failing after the click.
         MenuSubtitles.IsEnabled = SubtitleSource.HasActiveKey;
+    }
+
+    /// <summary>Opens the app's hamburger menu from inside the player, anchored under the OSC menu button.</summary>
+    void OpenPlayerMenu(int rightPx = 0, int bottomPx = 0)
+    {
+        if (MenuBtn.ContextMenu is not { } menu) return;
+        if (menu.IsOpen) { menu.IsOpen = false; _menuOpen = false; return; }
+        PrepareMenuState();
+        // StaysOpen=false so clicking the libmpv child HWND outside the menu closes it cleanly.
+        menu.StaysOpen = false;
+        menu.PlacementTarget = Stage;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Custom;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        double rightDip = rightPx > 0 ? rightPx / dpi.DpiScaleX : Stage.ActualWidth - 20;
+        double topDip = bottomPx > 0 ? bottomPx / dpi.DpiScaleY + 8 : 56;
+        menu.CustomPopupPlacementCallback = (popup, _, _) => new[]
+        {
+            new System.Windows.Controls.Primitives.CustomPopupPlacement(
+                new Point(Math.Max(8, rightDip - popup.Width), topDip),
+                System.Windows.Controls.Primitives.PopupPrimaryAxis.Horizontal)
+        };
+        _menuOpen = true;
+        menu.IsOpen = true;
+    }
+
+    /// <summary>The overflow button opens the menu of the sections that do not have a pill of their own.</summary>
+    void OnMenu(object sender, RoutedEventArgs e)
+    {
+        if (MenuBtn.ContextMenu is not { } menu) return;
+        if (_menuButtonPressClosed) { _menuButtonPressClosed = false; return; }
+        if (menu.IsOpen) { menu.IsOpen = false; _menuOpen = false; return; }
+        PrepareMenuState();
         // It hangs below the bar and lines up with the button's right edge, clear of the window corner.
         menu.StaysOpen = true;
         menu.PlacementTarget = MenuBtn;
@@ -325,7 +353,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     /// <summary>A menu entry behaves exactly like a pill: same page, same highlight.</summary>
     void OnMenuNav(object sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem { CommandParameter: string key }) Navigate(key);
+        if (sender is not MenuItem { CommandParameter: string key }) return;
+        if (Stage.Visibility == Visibility.Visible) StopPlayback();
+        Navigate(key);
     }
 
     // ================= window commands =================
@@ -334,6 +364,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     void OnMenuFullScreen(object sender, RoutedEventArgs e)
     {
         if (_fs.On) _fs.Exit(); else _fs.Enter();
+        if (_mpv != null) SendFullscreenState();
         UpdateTitleRow();
     }
 
@@ -366,34 +397,62 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void OnMenuClose(object sender, RoutedEventArgs e) => Close();
 
-    /// <summary>
-    /// The top bar sections in their current left-to-right order, which follows Customise Home
-    /// (see <see cref="HomeLayout.NavOrder"/>). Read from the row itself, so keyboard traversal,
-    /// the hover preview and the icon-only fit all agree with what is on screen.
-    /// </summary>
-    RadioButton[] NavPills => NavRow.Children.OfType<RadioButton>().ToArray();
+    /// <summary>The top bar sections, left to right, in the user's configured order (including hidden state).</summary>
+    RadioButton[] AllNavPills => new[] { NavHome, NavDiscover, NavMovies, NavShows, NavResume, NavUnwatched, NavPlaylists, NavSnapshots, NavTdm };
 
-    /// <summary>
-    /// Puts the header pills in the order the saved Home layout gives them, live, so moving a row in
-    /// Customise Home moves its section in the header at once. The checked pill and keyboard focus
-    /// survive the move; hiding a Home row never removes its pill.
-    /// </summary>
-    void ArrangeNav()
+    RadioButton[] NavPills
     {
-        var pills = new Dictionary<string, RadioButton>
+        get
         {
-            ["home"] = NavHome, ["discover"] = NavDiscover, ["movies"] = NavMovies, ["shows"] = NavShows,
-            ["resume"] = NavResume, ["unwatched"] = NavUnwatched, ["playlists"] = NavPlaylists, ["snapshots"] = NavSnapshots,
-        };
-        var desired = HomeLayout.NavOrder(AppSettings.Get("interface.homeRows")).Select(id => pills[id]).ToList();
-        if (NavPills.SequenceEqual(desired)) return;
+            var (order, _) = HeaderLayout.Parse(Config.Raw("interface.headerTabs"));
+            var map = NavRadioMap();
+            return order.Select(id => map.GetValueOrDefault(id)).OfType<RadioButton>().ToArray();
+        }
+    }
 
-        var focused = NavPills.FirstOrDefault(r => r.IsKeyboardFocused);
-        var checkedPill = NavPills.FirstOrDefault(r => r.IsChecked == true);
+    Dictionary<string, RadioButton> NavRadioMap() => new()
+    {
+        ["home"] = NavHome,
+        ["discover"] = NavDiscover,
+        ["movies"] = NavMovies,
+        ["shows"] = NavShows,
+        ["resume"] = NavResume,
+        ["unwatched"] = NavUnwatched,
+        ["playlists"] = NavPlaylists,
+        ["snapshots"] = NavSnapshots,
+        ["tdm"] = NavTdm,
+    };
+
+    Dictionary<string, FrameworkElement> NavWrapMap() => new()
+    {
+        ["home"] = NavHome,
+        ["discover"] = NavDiscover,
+        ["movies"] = NavMovies,
+        ["shows"] = NavShows,
+        ["resume"] = NavResume,
+        ["unwatched"] = NavUnwatched,
+        ["playlists"] = NavPlaylists,
+        ["snapshots"] = NavSnapshots,
+        ["tdm"] = NavTdmWrap,
+    };
+
+    void ArrangeNav() => ApplyHeaderLayout();
+
+    void ApplyHeaderLayout()
+    {
+        var (order, hidden) = HeaderLayout.Parse(Config.Raw("interface.headerTabs"));
+        var wraps = NavWrapMap();
+        var pills = NavRadioMap();
         NavRow.Children.Clear();
-        foreach (var pill in desired) NavRow.Children.Add(pill);
-        if (checkedPill != null) checkedPill.IsChecked = true;
-        focused?.Focus();
+        foreach (var id in order)
+        {
+            if (!wraps.TryGetValue(id, out var wrap) || !pills.TryGetValue(id, out var pill)) continue;
+            bool visible = !hidden.Contains(id);
+            wrap.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            pill.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            NavRow.Children.Add(wrap);
+        }
+        FitTopBar();
         UpdateNavPreview();
     }
 
@@ -405,20 +464,88 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     /// </summary>
     void FitTopBar()
     {
-        bool room = ActualWidth >= 1300;
+        bool room = ActualWidth >= 1340;
         Wordmark.Visibility = ActualWidth >= 1080 ? Visibility.Visible : Visibility.Collapsed;
         foreach (var pill in NavPills)
         {
             if (!_navLabels.TryGetValue(pill, out var label))
                 _navLabels[pill] = label = pill.Content as string ?? "";
             pill.Content = room ? label : "";
-            pill.ToolTip = room ? null : label;
+            if (!ReferenceEquals(pill, NavTdm))
+                pill.ToolTip = room ? null : label;
             System.Windows.Automation.AutomationProperties.SetName(pill, label);
             if (pill.Tag is Wpf.Ui.Controls.SymbolIcon icon)
                 icon.Margin = room ? new Thickness(0, 0, 8, 0) : new Thickness(0);
         }
+        UpdateTdmBadge();
         if (_searchExpanded) SearchField.Width = ExpandedSearchWidth;
         FitBillboard();
+    }
+
+    string _lastTdmBadgeKey = "";
+    static readonly System.Windows.Media.Brush TdmBadgeGreen = FreezeBrush(0xFF, 0x22, 0xC5, 0x5E);
+    static readonly System.Windows.Media.Brush TdmBadgeAmber = FreezeBrush(0xFF, 0xF5, 0x9E, 0x0B);
+    static readonly System.Windows.Media.Brush TdmBadgeRed = FreezeBrush(0xFF, 0xEF, 0x44, 0x44);
+
+    static System.Windows.Media.Brush FreezeBrush(byte a, byte r, byte g, byte b)
+    {
+        var br = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(a, r, g, b));
+        br.Freeze();
+        return br;
+    }
+
+    /// <summary>Updates the compact badge attached to the TDM header tab only when queue state or text actually changes.</summary>
+    void UpdateTdmBadge()
+    {
+        var s = Lumina.Torrent.TorrentDownloadManager.Shared.Summary;
+        string text;
+        string kind;
+        string tip;
+        if (s.HasActive)
+        {
+            text = s.ActiveCount > 99 ? "99+" : s.ActiveCount.ToString();
+            kind = "active";
+            tip = s.TotalDownloadMBps >= 0.01
+                ? $"TDM · {s.ActiveCount} downloading ({s.TotalDownloadMBps:0.0} MB/s)"
+                : $"TDM · {s.ActiveCount} downloading";
+        }
+        else if (s.HasErrors)
+        {
+            text = s.ErrorCount > 9 ? "!" : s.ErrorCount.ToString();
+            kind = "error";
+            tip = $"TDM · {s.ErrorCount} download error{(s.ErrorCount == 1 ? "" : "s")}";
+        }
+        else if (s.HasPaused)
+        {
+            text = s.PausedCount > 99 ? "99+" : s.PausedCount.ToString();
+            kind = "paused";
+            tip = $"TDM · {s.PausedCount} paused";
+        }
+        else
+        {
+            text = "";
+            kind = "none";
+            tip = "Torrent Download Manager";
+        }
+
+        var key = $"{kind}|{text}|{tip}";
+        if (key == _lastTdmBadgeKey) return;
+        _lastTdmBadgeKey = key;
+
+        NavTdm.ToolTip = tip;
+        if (kind == "none")
+        {
+            NavTdmBadge.Visibility = Visibility.Collapsed;
+            return;
+        }
+        NavTdmBadge.Background = kind switch
+        {
+            "error" => TdmBadgeRed,
+            "paused" => TdmBadgeAmber,
+            _ => TdmBadgeGreen,
+        };
+        NavTdmBadgeText.Text = text;
+        NavTdmBadge.Visibility = Visibility.Visible;
     }
 
     void FitBillboard()
@@ -887,10 +1014,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Focus();
     }
 
-    FrameworkElement[] AllPages => new FrameworkElement[] { HomePage, DiscoverPage, DiscoverDetailsPage, LibraryPage, DetailsPage, FoldersPage, PlaylistsPage, SnapshotsPage, SettingsPage };
+    FrameworkElement[] AllPages => new FrameworkElement[] { HomePage, DiscoverPage, DiscoverDetailsPage, LibraryPage, DetailsPage, FoldersPage, PlaylistsPage, SnapshotsPage, TdmPage, SettingsPage };
     readonly System.Collections.ObjectModel.ObservableCollection<PlaylistRow> _playlistRows = new();
     readonly PlaybackQueue _queue = new();
     string _playingPath = "";
+    string? _playingSubsName;       // real file/release name of a stream (torrent), so subtitle search knows what is playing
+    Parsed? _playingSubsMeta;       // exact title/year/season/episode from Discover for a torrent stream
+    string? _playingSubsCacheKey;   // stable key (e.g. torrent:<hash>:<idx>) so chosen subs reload across restarts
 
     public MainWindow()
     {
@@ -961,13 +1091,54 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         };
         DiscoverDetailsPage.TrailerRequested += (title, key) => PlayDiscoverTrailer(title, key);
         DiscoverDetailsPage.TrailerCancelRequested += CloseTrailer;
+        DiscoverDetailsPage.PlayTorrentStreamRequested += req => PlayTorrentStream(req);
+        Lumina.Torrent.TorrentDownloadManager.Shared.EnsureHydrated();
+        Lumina.Torrent.TorrentDownloadManager.Shared.SnapshotChanged += UpdateTdmBadge;
+        Lumina.Torrent.TorrentDownloadManager.Shared.StatusNotice += msg => ShowGlobalToast(msg, 5000);
+        ApplyHeaderLayout();
+        UpdateTdmBadge();
+        Lumina.Torrent.TorrentDownloadManager.Shared.DownloadCompleted += item =>
+        {
+            _ = Dispatcher.BeginInvoke(async () =>
+            {
+                if (AppSettings.Bool("torrent.notifyToast"))
+                {
+                    var label = string.IsNullOrWhiteSpace(item.Name) ? "Torrent download" : item.Name;
+                    ShowGlobalToast($"Download complete: {label}", 5000);
+                }
+                if (AppSettings.Bool("torrent.notifySound"))
+                    Lumina.Torrent.TorrentNotifySound.Play(AppSettings.Get("torrent.notifySoundPreset"));
+
+                await Task.Delay(500);
+                if (_busy) await Task.Delay(2500);
+                await Rescan(alwaysRefresh: false, quiet: true);
+                await MaybeRunAllDonePowerActionAsync();
+            });
+        };
+        DiscoverDetailsPage.OpenSettingsRequested += () =>
+        {
+            Navigate("settings");
+            _settings?.OpenCategory("torrents");
+        };
         DiscoverDetailsPage.HeaderFocusRequested += () => FocusHeader();
+        TdmPage.OpenDiscoverRequested += () => Navigate("discover");
+        TdmPage.OpenSettingsRequested += () =>
+        {
+            Navigate("settings");
+            _settings?.OpenCategory("torrents");
+        };
+        TdmPage.PlayLocalFileRequested += path =>
+        {
+            _pageBeforePlay = Page.Tdm;
+            Play(path, null, with: "lumina");
+        };
+        TdmPage.Notify += text => ShowGlobalToast(text, 3500);
         SnapshotsPage.IsHidden = m => m.SourcePath is { } sp && IsLockedPath(sp);
         SnapshotsPage.IsLockedPath = IsLockedPath;
         SnapshotsPage.PlayRequested += PlayFromSnapshot;
         SnapshotsPage.Notify += text => ShowGlobalToast(text, 3500);
         SnapshotsPage.Changed += FillHomeSnapshots;   // gallery delete/favorite reaches the Home row
-        Closed += (_, _) => { DisposeIntro(); CancelDiscoverWarmUp(); FloatingToast.CloseCurrent(); DiscoverPage.Deactivate(); DiscoverDetailsPage.CancelAll(); Lumina.Themes.ThemeManager.ThemeChanged -= UpdateAurora; _auroraStory?.Stop(); _micMonitor.Dispose(); _voice?.Dispose(); _trailerOverlay?.Dispose(); LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
+        Closed += (_, _) => { DisposeIntro(); CancelDiscoverWarmUp(); FloatingToast.CloseCurrent(); DiscoverPage.Deactivate(); DiscoverDetailsPage.CancelAll(); Lumina.Torrent.TorrentDownloadManager.Shared.Dispose(); Lumina.Torrent.TorrentService.Shared.Dispose(); Lumina.Themes.ThemeManager.ThemeChanged -= UpdateAurora; _auroraStory?.Stop(); _micMonitor.Dispose(); _voice?.Dispose(); _trailerOverlay?.Dispose(); LeaveMiniplayer(); RemoveTray(); SaveWindow(); _session?.Stop(); SaveVolume(); _mpv?.Dispose(); };
         // Swallow intro-skip clicks/keys (including release & auto-repeat) before any player/browse/shelf handler sees them.
         AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnIntroPreviewMouseDown), handledEventsToo: true);
         AddHandler(PreviewMouseUpEvent, new MouseButtonEventHandler(OnIntroPreviewMouseUp), handledEventsToo: true);
@@ -1719,6 +1890,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             Page.Folders => FoldersPage,
             Page.Playlists => PlaylistsPage,
             Page.Snapshots => SnapshotsPage,
+            Page.Tdm => TdmPage,
             _ => SettingsPage,
         };
         foreach (var el in AllPages)
@@ -1986,6 +2158,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                 return FirstFocusable(PlaylistsPage)?.Focus() == true;
             case Page.Snapshots:
                 return SnapshotsPage.FocusFirstTile() || FirstFocusable(SnapshotsPage)?.Focus() == true;
+            case Page.Tdm:
+                return TdmPage.FocusFirst() || FirstFocusable(TdmPage)?.Focus() == true;
             case Page.Settings:
                 return FirstFocusable(SettingsPage)?.Focus() == true;
         }
@@ -2098,7 +2272,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
         if (e.Key is Key.Escape or Key.BrowserBack)
         {
-            if (_page == Page.DiscoverDetails)
+            if (_page == Page.DiscoverDetails && DiscoverDetailsPage.TryCloseTorrentDialog())
+            {
+                e.Handled = true;
+            }
+            else if (_page == Page.DiscoverDetails)
             {
                 DiscoverDetailsPage.CancelAll();
                 SetNav("discover");
@@ -2690,7 +2868,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         UpdateNavPreview();
         var radio = key switch
         {
-            "home" => NavHome, "discover" => NavDiscover, "movies" => NavMovies, "shows" => NavShows, "resume" => NavResume, "unwatched" => NavUnwatched, "playlists" => NavPlaylists, "snapshots" => NavSnapshots, _ => null,
+            "home" => NavHome, "discover" => NavDiscover, "movies" => NavMovies, "shows" => NavShows, "resume" => NavResume, "unwatched" => NavUnwatched, "playlists" => NavPlaylists, "snapshots" => NavSnapshots, "tdm" => NavTdm, _ => null,
         };
         if (radio != null) radio.IsChecked = true;
         else foreach (var r in NavPills) r.IsChecked = false;
@@ -2717,6 +2895,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         if (key != "settings") _micMonitor.Stop();
         if (key != "discover") { DiscoverPage.Deactivate(); DiscoverDetailsPage.CancelAll(); }
+        if (key != "tdm") TdmPage.Deactivate();
         _detailsKey = null;
         ClearSearchQuietly();
         ClearPersonReturn();
@@ -2739,6 +2918,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             case "folders": ClearHomePosition(); RenderFolders(); ShowPage(Page.Folders); break;
             case "playlists": ClearHomePosition(); ShowPage(Page.Playlists); RenderPlaylists(); break;
             case "snapshots": ClearHomePosition(); ShowPage(Page.Snapshots); SnapshotsPage.Open(); break;
+            case "tdm": ClearHomePosition(); ShowPage(Page.Tdm); TdmPage.Open(); break;
             case "settings": ClearHomePosition(); LoadSettings(); ShowPage(Page.Settings); break;
         }
     }
@@ -4019,7 +4199,20 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             case "interface.translucency": Lumina.Themes.ThemeManager.Apply(); ApplyTranslucency(); break;
             case "interface.controls": PushControls(); break;
             case "interface.homeRows": ArrangeHome(); break;
+            case "interface.headerTabs": ApplyHeaderLayout(); break;
             case "general.tray": if (!AppSettings.Bool(key)) RemoveTray(); break;
+            case "torrent.maxDownloadKbps":
+            case "torrent.maxUploadKbps":
+            case "torrent.allowSeeding":
+            case "torrent.seedOnlyWhileDownloading":
+                _ = Lumina.Torrent.TorrentService.Shared.ApplyLimitsAsync();
+                _ = Lumina.Torrent.TorrentDownloadManager.Shared.EnforceQueueAsync();
+                break;
+            case "torrent.maxActiveDownloads":
+            case "torrent.maxActiveUploads":
+            case "torrent.maxActiveTorrents":
+                _ = Lumina.Torrent.TorrentDownloadManager.Shared.EnforceQueueAsync();
+                break;
             case "general.startWithWindows":
                 try { StartWithWindows.Set(AppSettings.Bool(key)); }
                 catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
@@ -4099,6 +4292,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             case "edit-keys": EditKeys(); break;
             case "show-about": ShowAbout(); break;
             case "check-updates": await CheckForUpdatesAsync(userAsked: true); break;
+            case "test-torrent-sound":
+                Lumina.Torrent.TorrentNotifySound.Play(AppSettings.Get("torrent.notifySoundPreset"));
+                break;
             case "show-logins": ShowLogins(); break;
             case "show-profiles": ShowProfiles(); break;
             case "set-pin": if (SetNewPin()) { _settings?.Say("PIN saved. Lock folders from the Folders page."); RenderFolders(); } break;
@@ -4291,7 +4487,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     // ================= playback =================
 
     /// <param name="with">"Play with" from the right-click menu: a player id for this one time ("lumina" for the built-in player).</param>
-    void Play(string path, MediaItem? item, bool keepQueue = false, string? with = null)
+    void Play(string path, MediaItem? item, bool keepQueue = false, string? with = null, string? displayTitle = null, string? subtitleName = null, Parsed? subtitleMeta = null, string? subtitleCacheKey = null)
     {
         Mouse.OverrideCursor = null;
         if (IsLockedPath(path))
@@ -4307,6 +4503,9 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (!keepQueue) _queue.Clear();
         _upNextCancelled = null;
         _playingPath = path;
+        _playingSubsName = subtitleName;
+        _playingSubsMeta = subtitleMeta;
+        _playingSubsCacheKey = subtitleCacheKey;
         _playingItem = item;
         RememberRecent(path);
         var opts = _launch; _launch = null;
@@ -4321,7 +4520,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         foreach (var el in AllPages) el.Visibility = Visibility.Collapsed;
         Stage.Visibility = Visibility.Visible;
         UpdateAurora();
-        BarTitle.Text = AppSettings.Bool("interface.showFileName") ? Path.GetFileName(path) : "";
+        BarTitle.Text = displayTitle ?? (AppSettings.Bool("interface.showFileName") ? Path.GetFileName(path) : "");
         // Hwnd exists only once the host is in the visual tree.
         host.Loaded += (_, _) =>
         {
@@ -4387,10 +4586,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                         case "lumina-queue-clear": _queue.Clear(); PushQueue(m); SendNeighbors(m, item); break;
                         case "lumina-queue-save": SaveQueueAsPlaylist(); break;
                         case "lumina-fullscreen": _fs.Toggle(); SendFullscreenState(); break;
+                        case "lumina-menu": OpenPlayerMenu(a.Length > 1 && int.TryParse(a[1], out var mx) ? mx : 0, a.Length > 2 && int.TryParse(a[2], out var my) ? my : 0); break;
                         case "lumina-exit-fullscreen": Stop(); break;   // Esc: return directly to the previous page without leaving fullscreen
                     }
                 });
-                m.FileLoaded += () => Dispatcher.BeginInvoke(() => { SendTitle(m, path, item); _ = OnFileLoaded(m, path); if (_mpv == m) { StartThumbnails(m, path); PushBookmarks(m, path); PushSegments(m, path, item); PushSleepState(m); StartMirror(); _recordingPath = null; PushMiniState(m); ApplySubStyle(m, path); ApplyDualSubtitles(m, path); } });
+                m.FileLoaded += () => Dispatcher.BeginInvoke(() => { SendTitle(m, path, item, displayTitle); _ = OnFileLoaded(m, path, subtitleCacheKey); if (_mpv == m) { StartThumbnails(m, path); PushBookmarks(m, path); PushSegments(m, path, item); PushSleepState(m); StartMirror(); _recordingPath = null; PushMiniState(m); ApplySubStyle(m, path); ApplyDualSubtitles(m, path); } });
                 m.EndFile += (reason, error) => { if (reason == 4) Dispatcher.BeginInvoke(() => PlaybackFailed(m, path, error)); };
                 // Resume unless it was watched through or barely started.
                 var start = opts?.StartSeconds ?? (item is { Watched: false, Position: > 5 } && AppSettings.Get("playback.resume") == "always" ? item.Position : 0);
@@ -4406,7 +4606,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     if (_mpv == m) ApplyDualSubtitles(m, path);
                 });
                 if (streamAuth != null) m.Set("http-header-fields", "Authorization: " + streamAuth);
-                SendTitle(m, path, item);   // clean title first, so the controller never has to guess from the file name
+                SendTitle(m, path, item, displayTitle);   // clean title first, so the controller never has to guess from the file name
                 // Size the window before the first frame loads, so mpv never paints windowed
                 // and then jumps fullscreen. With the setting off, nothing resizes at all.
                 if (Fullscreen.ShouldEnterForPlayback(opts?.Fullscreen == true,
@@ -4431,11 +4631,43 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         };
     }
 
-    // The on-screen controller shows a heading and a line under it; tell it what we know beyond the file name.
-    void SendTitle(Mpv m, string path, MediaItem? item)
+    /// <summary>Plays a torrent stream URL from the local sidecar in the built-in player.</summary>
+    void PlayTorrentStream(Lumina.Torrent.TorrentPlayRequest req)
     {
-        var title = item?.Title ?? Path.GetFileNameWithoutExtension(path);
-        var sub = item == null ? "" : item.Kind == "show" ? item.Sub : item.Year?.ToString() ?? "";
+        DiscoverDetailsPage.CancelAll();
+        Parsed? meta = !string.IsNullOrWhiteSpace(req.Title)
+            ? new Parsed(req.Kind ?? (req.Season != null ? "show" : "movie"), req.Title, req.Year, req.Season, req.Episode)
+            : null;
+        Play(req.Url, null, displayTitle: req.DisplayTitle, subtitleName: req.ReleaseName, subtitleMeta: meta, subtitleCacheKey: req.CacheKey);
+    }
+
+    /// <summary>Title, year, season and episode to search subtitles for the playing video. A stream uses Discover metadata or its real file name.</summary>
+    Parsed SubtitleParse(string path, MediaItem? item)
+    {
+        if (item != null) return new Parsed(item.Kind, item.Title, item.Year, item.Season, item.Episode);
+        if (_playingSubsMeta != null) return _playingSubsMeta;
+        if (!string.IsNullOrEmpty(_playingSubsName)) return NameParser.Parse(OpenSubtitles.StripVideoExtension(_playingSubsName));
+        if (path.Contains("://"))
+        {
+            var name = Uri.TryCreate(path, UriKind.Absolute, out var u) ? u.AbsolutePath : path;
+            return NameParser.Parse(OpenSubtitles.StripVideoExtension(name));
+        }
+        return NameParser.Parse(OpenSubtitles.StripVideoExtension(path));
+    }
+
+    /// <summary>Name used to pick a subtitle release that fits: the torrent file/release name for a stream, the file path for a local video.</summary>
+    string SubtitleReleaseName(string path)
+    {
+        if (!string.IsNullOrEmpty(_playingSubsName)) return _playingSubsName;
+        if (!path.Contains("://")) return path;
+        return Uri.TryCreate(path, UriKind.Absolute, out var u) ? OpenSubtitles.StripVideoExtension(u.AbsolutePath) : path;
+    }
+
+    // The on-screen controller shows a heading and a line under it; tell it what we know beyond the file name.
+    void SendTitle(Mpv m, string path, MediaItem? item, string? displayTitle = null)
+    {
+        var title = displayTitle ?? item?.Title ?? Path.GetFileNameWithoutExtension(path);
+        var sub = displayTitle != null ? "" : item == null ? "" : item.Kind == "show" ? item.Sub : item.Year?.ToString() ?? "";
         // The Windows Now playing overlay and media keys read the title from mpv.
         try { m.Set("force-media-title", sub.Length > 0 ? $"{title}  {sub}" : title); } catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { }
         try { m.Command("script-message", "lumina-title", title, sub); }
@@ -4520,12 +4752,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         if (_subsBusy) return;
         _subsBusy = true;
         var sourceName = SubtitleSource.ActiveName;
+        var cacheKey = _playingSubsCacheKey ?? path;
         try
         {
             if (!SubtitleSource.HasActiveKey) { m.ShowText(SubtitleSource.MissingKeyMessage, 4500); return; }
             m.ShowText($"Searching {sourceName}", 15000);
-            var p = item != null ? new Parsed(item.Kind, item.Title, item.Year, item.Season, item.Episode) : NameParser.Parse(Path.GetFileNameWithoutExtension(path));
-            var hits = await SubtitleSource.SearchCandidatesAsync(path, p.Title, p.Year, p.Season, p.Episode);
+            var p = SubtitleParse(path, item);
+            var rel = SubtitleReleaseName(path);
+            var hits = await SubtitleSource.SearchCandidatesAsync(cacheKey, p.Title, p.Year, p.Season, p.Episode, rel);
             if (_mpv != m) return;
             m.ShowText("", 1);
             if (hits.Count == 0) { m.ShowText($"No subtitles found on {sourceName}", 3500); return; }
@@ -4537,7 +4771,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     : "Best matches first. If one is out of sync or for another release, search again and pick a different one. Your pick is remembered for this video.",
                 labels, asSecond ? "Use as second" : "Use these");
             if (pick < 0 || _mpv != m) return;
-            var file = await SubtitleSource.ChooseCandidateAsync(path, hits[pick], p.Episode, asSecond);
+            var file = await SubtitleSource.ChooseCandidateAsync(cacheKey, hits[pick], p.Episode, asSecond);
             if (_mpv != m) return;
             if (asSecond)
             {
@@ -5165,8 +5399,147 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         BringToFront();
     }
 
+    bool _powerActionShown;
+
+    async Task MaybeRunAllDonePowerActionAsync()
+    {
+        if (_powerActionShown) return;
+        var mode = AppSettings.Get("torrent.whenAllDone").Trim().ToLowerInvariant();
+        if (mode is not ("close" or "shutdown")) return;
+        await Task.Delay(1200);
+        if (Lumina.Torrent.TorrentDownloadManager.Shared.Items.Any(i => i.IsDownloading)) return;
+
+        // Always reset to "none" immediately so the action never triggers unexpectedly next time.
+        AppSettings.Set("torrent.whenAllDone", "none");
+        _settings?.Refresh("torrent.whenAllDone");
+
+        _powerActionShown = true;
+        try
+        {
+            bool shutdown = mode == "shutdown";
+            int totalSecs = shutdown ? 60 : 10;
+            bool proceed = ShowCountdownDialog(
+                shutdown ? "All downloads finished" : "Closing Nova Media",
+                shutdown ? "All torrent downloads are complete. Your PC will shut down in {0} seconds."
+                         : "All torrent downloads are complete. Nova Media will close in {0} seconds.",
+                shutdown ? "Shut down now" : "Close now",
+                totalSecs);
+            if (!proceed) return;
+            if (shutdown)
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("shutdown", "/s /t 0")
+                {
+                    CreateNoWindow = true,
+                    UseShellExecute = false,
+                });
+            }
+            else
+            {
+                _quitting = true;
+                Close();
+            }
+        }
+        finally { _powerActionShown = false; }
+    }
+
+    bool ShowCountdownDialog(string title, string bodyFormat, string confirmText, int seconds)
+    {
+        int remaining = seconds;
+        bool accepted = false;
+        var dlg = new Window
+        {
+            Title = title,
+            Owner = this,
+            Width = 440,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
+            WindowStyle = WindowStyle.None,
+            AllowsTransparency = true,
+            Background = System.Windows.Media.Brushes.Transparent,
+        };
+        var card = new Border
+        {
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(26, 22, 26, 20),
+            Background = (System.Windows.Media.Brush)FindResource("Lumina.Brush.SurfaceRaised"),
+            BorderBrush = (System.Windows.Media.Brush)FindResource("Lumina.Brush.Border"),
+            BorderThickness = new Thickness(1),
+        };
+        var stack = new StackPanel();
+        card.Child = stack;
+        dlg.Content = card;
+
+        stack.Children.Add(new TextBlock
+        {
+            Text = title,
+            FontSize = 18,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = (System.Windows.Media.Brush)FindResource("Lumina.Brush.Text"),
+        });
+        var body = new TextBlock
+        {
+            Text = string.Format(bodyFormat, remaining),
+            FontSize = 13,
+            Margin = new Thickness(0, 10, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = (System.Windows.Media.Brush)FindResource("Lumina.Brush.TextMuted"),
+        };
+        stack.Children.Add(body);
+
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 22, 0, 0) };
+        var cancelBtn = new Button { Height = 38, Padding = new Thickness(18, 0, 18, 0), Style = (Style)FindResource("Lumina.Btn.Primary"), Content = "Cancel", IsCancel = true, IsDefault = true };
+        var okBtn = new Button { Height = 38, Padding = new Thickness(18, 0, 18, 0), Margin = new Thickness(10, 0, 0, 0), Style = (Style)FindResource("Lumina.Btn.Secondary"), Content = confirmText };
+        cancelBtn.Click += (_, _) => { accepted = false; dlg.Close(); };
+        okBtn.Click += (_, _) => { accepted = true; dlg.Close(); };
+        row.Children.Add(cancelBtn);
+        row.Children.Add(okBtn);
+        stack.Children.Add(row);
+
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) =>
+        {
+            remaining--;
+            if (remaining <= 0)
+            {
+                timer.Stop();
+                accepted = true;
+                dlg.Close();
+            }
+            else
+            {
+                body.Text = string.Format(bodyFormat, remaining);
+            }
+        };
+        dlg.Closed += (_, _) => timer.Stop();
+        dlg.Loaded += (_, _) => { cancelBtn.Focus(); timer.Start(); };
+        dlg.ShowDialog();
+        return accepted;
+    }
+
     void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (!_quitting && !AppSettings.Bool("general.tray"))
+        {
+            var activeCount = Lumina.Torrent.TorrentDownloadManager.Shared.CountActiveDownloads();
+            if (activeCount > 0)
+            {
+                var label = activeCount == 1 ? "1 file" : $"{activeCount} files";
+                var stopAndExit = ConfirmDialog.ConfirmNo(
+                    this,
+                    activeCount == 1 ? "Download in progress" : "Downloads in progress",
+                    $"You are currently downloading {label}. Exiting Nova Media will stop the download until you open it again.",
+                    "Stop & exit",
+                    "Continue downloading");
+                if (!stopAndExit)
+                {
+                    e.Cancel = true;
+                    return;
+                }
+                Lumina.Torrent.TorrentDownloadManager.Shared.MarkActivePaused();
+            }
+        }
         if (_quitting || !AppSettings.Bool("general.tray")) { RemoveTray(); return; }
         // close button with the tray option on: tuck the window away and keep the app (and its tray icon) running
         e.Cancel = true;
@@ -5455,15 +5828,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _seekPreview.ShowAt(picture, MediaItem.Clock(t), origin.X + x, origin.Y + y - 10, origin.X + 8, origin.X + width - 8);
     }
 
-    async Task OnFileLoaded(Mpv m, string path)
+    async Task OnFileLoaded(Mpv m, string path, string? cacheKey = null)
     {
         try
         {
             ApplySubBidiAsync(m);
-            if (path.Contains("://")) return; // no file to hash for a stream
-            var hash = SubtitleSource.IsSubsource ? null : await Task.Run(() => OpenSubtitles.Hash(path));
+            var isStream = path.Contains("://");
+            if (isStream && string.IsNullOrEmpty(cacheKey)) return; // no file to hash and no stable cache key for an arbitrary stream
+            var hash = isStream || SubtitleSource.IsSubsource ? null : await Task.Run(() => OpenSubtitles.Hash(path));
             if (_mpv != m) return;
-            if (SubtitleSource.Cached(path, hash) is { } cached)
+            if (SubtitleSource.Cached(cacheKey ?? path, hash) is { } cached)
             {
                 if (IsRememberedSecondaryFile(path, cached)) m.SubAddAuto(cached);
                 else m.SubAdd(cached);
@@ -5481,13 +5855,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     {
         if (_subsBusy) return;
         _subsBusy = true;
+        var cacheKey = _playingSubsCacheKey ?? path;
         try
         {
             m.ShowText($"Searching {SubtitleSource.ActiveName}", 15000);
-            var p = item != null
-                ? new Parsed(item.Kind, item.Title, item.Year, item.Season, item.Episode)
-                : NameParser.Parse(Path.GetFileNameWithoutExtension(path));
-            var r = await SubtitleSource.FetchAsync(path, p.Title, p.Year, p.Season, p.Episode);
+            var p = SubtitleParse(path, item);
+            var r = await SubtitleSource.FetchAsync(cacheKey, p.Title, p.Year, p.Season, p.Episode, SubtitleReleaseName(path));
             if (_mpv != m) return;
             if (r.Path != null) m.SubAdd(r.Path);
             m.ShowText(r.Message, 4000);
@@ -6114,19 +6487,55 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 
     void OnCustomiseHome(object sender, RoutedEventArgs e) => EditHome();
 
-    /// <summary>Customise Home (issue #15): which rows it shows, top to bottom.</summary>
+    /// <summary>Customise Home (issue #15): switch between Home rows (top to bottom) and Header tabs (left to right).</summary>
     void EditHome()
     {
-        EditLayout("Customise Home", HomeLayout.Known, ("Up", "up", "Down", "down"), fixedId: null,
-            load: () => { var (order, hidden) = HomeLayout.Parse(Config.Raw("interface.homeRows")); return (order, order.Where(id => !hidden.Contains(id)).ToHashSet()); },
-            save: (order, on) =>
+        var root = new StackPanel();
+        var tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
+        var homeTab = new RadioButton { Content = "Home rows", GroupName = "customiseHomeTab", IsChecked = true, Style = (Style)FindResource("Lumina.Seg.Item"), Margin = new Thickness(0, 0, 8, 0) };
+        var headerTab = new RadioButton { Content = "Header tabs", GroupName = "customiseHomeTab", Style = (Style)FindResource("Lumina.Seg.Item") };
+        tabs.Children.Add(homeTab);
+        tabs.Children.Add(headerTab);
+        root.Children.Add(tabs);
+
+        var body = new StackPanel();
+        root.Children.Add(body);
+
+        void RenderTab(bool isHeader)
+        {
+            body.Children.Clear();
+            if (!isHeader)
             {
-                var text = order == null ? "" : HomeLayout.Format(order, order.Where(id => !on!.Contains(id)).ToHashSet());
-                AppSettings.Set("interface.homeRows", HomeLayout.IsDefault(text) ? "" : text);
-                _settings?.Refresh("interface.homeRows");
-                RefreshHome();
-            },
-            note: "Rows with nothing in them stay out of the way on their own, for example Favourites before you star a title. Movies, TV shows, Snapshots and Unwatched also follow this order in the top bar; hiding a row here does not hide its section there.");
+                BuildLayoutEditor(body, HomeLayout.Known, ("Up", "up", "Down", "down"), fixedId: null, minVisible: 0,
+                    load: () => { var (order, hidden) = HomeLayout.Parse(Config.Raw("interface.homeRows")); return (order, order.Where(id => !hidden.Contains(id)).ToHashSet()); },
+                    save: (order, on) =>
+                    {
+                        var text = order == null ? "" : HomeLayout.Format(order, order.Where(id => !on!.Contains(id)).ToHashSet());
+                        AppSettings.Set("interface.homeRows", HomeLayout.IsDefault(text) ? "" : text);
+                        _settings?.Refresh("interface.homeRows");
+                        RefreshHome();
+                    },
+                    note: "Rows with nothing in them stay out of the way on their own, for example Favourites before you star a title.");
+            }
+            else
+            {
+                BuildLayoutEditor(body, HeaderLayout.Known, ("Left", "left", "Right", "right"), fixedId: null, minVisible: 1,
+                    load: () => { var (order, hidden) = HeaderLayout.Parse(Config.Raw("interface.headerTabs")); return (order, order.Where(id => !hidden.Contains(id)).ToHashSet()); },
+                    save: (order, on) =>
+                    {
+                        var text = order == null ? "" : HeaderLayout.Format(order, order.Where(id => !on!.Contains(id)).ToHashSet());
+                        AppSettings.Set("interface.headerTabs", HeaderLayout.IsDefault(text) ? "" : text);
+                        _settings?.Refresh("interface.headerTabs");
+                        ApplyHeaderLayout();
+                    },
+                    note: "Order is left to right in the top bar. At least one tab stays visible so navigation is always available.");
+            }
+        }
+
+        homeTab.Click += (_, _) => RenderTab(false);
+        headerTab.Click += (_, _) => RenderTab(true);
+        RenderTab(false);
+        ConfirmDialog.ShowContent(this, "Customise Home", root, 560);
     }
 
     /// <summary>
@@ -6137,6 +6546,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         Func<(List<string> Order, HashSet<string> On)> load, Action<List<string>?, HashSet<string>?> save, string note)
     {
         var panel = new StackPanel();
+        BuildLayoutEditor(panel, known, words, fixedId, minVisible: 0, load, save, note);
+        ConfirmDialog.ShowContent(this, title, panel, 560);
+    }
+
+    void BuildLayoutEditor(StackPanel panel, IReadOnlyList<(string Id, string Label)> known, (string Back, string back, string Forward, string forward) words, string? fixedId, int minVisible,
+        Func<(List<string> Order, HashSet<string> On)> load, Action<List<string>?, HashSet<string>?> save, string note)
+    {
         string? dragId = null;
         Point dragStart = default;
         static bool IsInside<T>(DependencyObject? d) where T : DependencyObject
@@ -6168,7 +6584,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     Cursor = Cursors.SizeAll,
                     ToolTip = "Drag to reorder",
                 };
-                var show = new CheckBox { Content = label, IsChecked = on.Contains(id), IsEnabled = id != fixedId, HorizontalAlignment = HorizontalAlignment.Left };
+                bool isLastVisible = minVisible > 0 && on.Contains(id) && on.Count <= minVisible;
+                var show = new CheckBox { Content = label, IsChecked = on.Contains(id), IsEnabled = id != fixedId && !isLastVisible, HorizontalAlignment = HorizontalAlignment.Left };
                 System.Windows.Automation.AutomationProperties.SetName(show, "Show " + label);
                 var up = new Button { Content = words.Back, Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 30, Margin = new Thickness(6, 0, 0, 0), IsEnabled = i > 0 };
                 var down = new Button { Content = words.Forward, Style = (Style)FindResource("Lumina.Btn.Secondary"), MinHeight = 30, Margin = new Thickness(6, 0, 0, 0), IsEnabled = i < order.Count - 1 };
@@ -6231,7 +6648,13 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
                     e.Handled = true;
                 };
 
-                show.Click += (_, _) => { if (show.IsChecked == true) on.Add(id); else on.Remove(id); save(order, on); Build(); };
+                show.Click += (_, _) =>
+                {
+                    if (show.IsChecked == true) on.Add(id);
+                    else if (on.Count > minVisible) on.Remove(id);
+                    save(order, on);
+                    Build();
+                };
                 up.Click += (_, _) => { (order[at - 1], order[at]) = (order[at], order[at - 1]); save(order, on); Build(); };
                 down.Click += (_, _) => { (order[at + 1], order[at]) = (order[at], order[at + 1]); save(order, on); Build(); };
                 panel.Children.Add(row);
@@ -6239,7 +6662,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
             panel.Children.Add(new TextBlock { Text = note, Style = (Style)FindResource("Lumina.Text.Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
         }
         Build();
-        ConfirmDialog.ShowContent(this, title, panel, 560);
     }
 
     void ShowProfiles()
@@ -7959,6 +8381,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         // A deferred Back teardown must never kill a player started after it was queued.
         if (expectedChild != null && !ReferenceEquals(Stage.Child, expectedChild)) return;
         if (expectedMpv != null && !ReferenceEquals(_mpv, expectedMpv)) return;
+        if (MenuBtn.ContextMenu is { IsOpen: true } openMenu) openMenu.IsOpen = false;
         if (exitFullscreen && _fs.On && !AppSettings.Bool("interface.startFullscreen")) _fs.Exit(); // the library UI has to be reachable again
         Stage.Cursor = null;
         var mpv = _mpv;

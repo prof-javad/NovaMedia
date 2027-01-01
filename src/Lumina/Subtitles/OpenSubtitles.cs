@@ -48,6 +48,31 @@ public static class OpenSubtitles
         return sum.ToString("x16");
     }
 
+    static readonly string[] VideoExtensions =
+    {
+        ".mkv", ".mp4", ".avi", ".mov", ".webm", ".m4v", ".ts", ".m2ts", ".wmv", ".flv", ".mpg", ".mpeg", ".ogv", ".iso",
+    };
+
+    /// <summary>True for network streams and synthetic cache keys (e.g. "torrent:&lt;hash&gt;:&lt;idx&gt;") that have no local file.</summary>
+    public static bool IsVirtualPath(string path) =>
+        path.Contains("://") || path.StartsWith("torrent:", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Strips only known video extensions so dot-separated torrent/release names like "Show.S01E01.1080p.WEB-DL.H264-FLUX" stay intact.</summary>
+    public static string StripVideoExtension(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "";
+        var baseName = name.IndexOfAny(new[] { '/', '\\' }) >= 0 ? Path.GetFileName(name) : name;
+        if (string.IsNullOrEmpty(baseName)) baseName = name;
+        var ext = Path.GetExtension(baseName);
+        return VideoExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase)
+            ? baseName[..^ext.Length]
+            : baseName;
+    }
+
+    /// <summary>Hash for a local file; a stream (http://, https://) has no file to hash. Null if missing or a stream.</summary>
+    public static string? HashIfFile(string videoPath) =>
+        IsVirtualPath(videoPath) || !File.Exists(videoPath) ? null : Hash(videoPath);
+
     /// <summary>The API 301-redirects any query that is not sorted by key, lowercase, with + for spaces.</summary>
     public static string CanonicalQuery(IEnumerable<KeyValuePair<string, string>> p) =>
         string.Join("&", p.Where(kv => kv.Value.Length > 0).OrderBy(kv => kv.Key, StringComparer.Ordinal)
@@ -73,21 +98,98 @@ public static class OpenSubtitles
     static string? Str(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
     static bool Bool(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.True;
 
-    /// <summary>First preferred language that has any hit; within it, hash match beats everything, then human over machine, trusted, not hearing-impaired, downloads.</summary>
-    public static SubHit? Pick(IReadOnlyList<SubHit> hits, IReadOnlyList<string> langs)
+    static readonly string[] ReleaseTags =
+    {
+        "2160p", "1080p", "720p", "480p", "bluray", "webdl", "webrip", "hdtv", "dvdrip",
+        "remux", "x264", "x265", "hevc", "h264", "10bit", "hdr", "extended", "unrated", "proper", "repack",
+    };
+
+    static readonly string[] KeyTags = { "2160p", "1080p", "720p", "bluray", "webdl", "webrip", "hdtv" };
+
+    static readonly HashSet<string> HyphenatedTags = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "web-dl", "web-rip", "blu-ray", "bd-rip", "br-rip", "dvd-rip", "hd-tv", "hd-cam", "hd-rip",
+        "dual-audio", "multi-audio", "true-hd", "dts-hd", "dts-x", "h-264", "h-265", "x-264", "x-265",
+    };
+
+    static string Squash(string? s) =>
+        string.IsNullOrEmpty(s) ? "" : new string(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+
+    static string GroupName(string name)
+    {
+        var clean = StripVideoExtension(name).Trim();
+        clean = System.Text.RegularExpressions.Regex.Replace(clean, @"\s*\[[^\]]*\]\s*$", "").Trim();
+        var i = clean.LastIndexOf('-');
+        if (i <= 0 || i == clean.Length - 1) return "";
+        var tail = clean[(i + 1)..];
+        if (tail.Length == 0 || char.IsWhiteSpace(tail[0]) || tail.Any(char.IsWhiteSpace)) return "";
+        var dot = tail.IndexOf('.');
+        if (dot > 0) tail = tail[..dot];
+        if (tail.Length == 0) return "";
+        // Ignore hyphenated technical tags like "WEB-DL" or "Blu-Ray" so they never masquerade as release groups.
+        var prevStart = i - 1;
+        while (prevStart > 0 && char.IsLetterOrDigit(clean[prevStart - 1])) prevStart--;
+        var prev = clean[prevStart..i];
+        if (HyphenatedTags.Contains($"{prev}-{tail}")) return "";
+        return Squash(tail);
+    }
+
+    /// <summary>How well a subtitle release fits the video file name, so a stream (no hash) gets the right release: same release group and same tags score higher, a different resolution or source scores lower.</summary>
+    public static int ReleaseFit(string? release, string? videoName)
+    {
+        if (string.IsNullOrWhiteSpace(release) || string.IsNullOrWhiteSpace(videoName)) return 0;
+        var cleanRel = StripVideoExtension(release);
+        var cleanVid = StripVideoExtension(videoName);
+        var rel = Squash(cleanRel);
+        var vid = Squash(cleanVid);
+        var points = 0;
+        foreach (var tag in ReleaseTags)
+        {
+            var inRel = rel.Contains(tag);
+            var inVid = vid.Contains(tag);
+            if (inRel && inVid) points += 4_000;
+            else if (inRel != inVid && KeyTags.Contains(tag)) points -= 3_000;
+        }
+        var rg = GroupName(cleanRel);
+        var vg = GroupName(cleanVid);
+        if (rg.Length > 0 && rg == vg) points += 12_000;
+        return points;
+    }
+
+    /// <summary>Best ReleaseFit score across a subtitle's individual release names (e.g. Subsource releaseInfo array).</summary>
+    public static int BestReleaseFit(IEnumerable<string> releases, string? videoName)
+    {
+        if (string.IsNullOrWhiteSpace(videoName)) return 0;
+        var hasAny = false;
+        var best = int.MinValue;
+        foreach (var r in releases)
+        {
+            if (string.IsNullOrWhiteSpace(r)) continue;
+            var fit = ReleaseFit(r, videoName);
+            if (!hasAny || fit > best) { best = fit; hasAny = true; }
+        }
+        return hasAny ? best : 0;
+    }
+
+    /// <summary>First preferred language that has any hit; within it, hash match beats everything, then human over machine, release fit, trusted, not hearing-impaired, downloads.</summary>
+    public static SubHit? Pick(IReadOnlyList<SubHit> hits, IReadOnlyList<string> langs, string? videoName = null)
     {
         foreach (var lang in langs)
         {
             var best = hits.Where(h => h.Language.Equals(lang, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(Score).FirstOrDefault();
+                .OrderByDescending(h => Score(h, videoName)).FirstOrDefault();
             if (best != null) return best;
         }
         return null;
     }
 
-    static long Score(SubHit h) =>
-        (h.HashMatch ? 1_000_000 : 0) + (h.Machine ? 0 : 100_000) + (h.Trusted ? 50_000 : 0)
-        + (h.HearingImpaired ? 0 : 10_000) + Math.Min(h.Downloads, 9_999);
+    static long Score(SubHit h, string? videoName = null) =>
+        (h.HashMatch ? 1_000_000 : 0) + (h.Machine ? 0 : 100_000) + ReleaseFit(h.Release, videoName)
+        + (h.Trusted ? 15_000 : 0) + (h.HearingImpaired ? 0 : 10_000) + Math.Min(h.Downloads, 9_999);
+
+    /// <summary>The name used to pick a matching release: the torrent file name for a stream, the file path for a local video.</summary>
+    static string? SourceName(string videoPath, string? releaseName) =>
+        releaseName ?? (IsVirtualPath(videoPath) ? null : videoPath);
 
     // ---- network ----
 
@@ -193,24 +295,27 @@ public static class OpenSubtitles
     }
 
     /// <summary>Every candidate for a file, best first: exact hash matches, then title matches, in the user's languages.</summary>
-    public static async Task<List<SubHit>> SearchAsync(string videoPath, string title, int? year, int? season, int? episode)
+    public static async Task<List<SubHit>> SearchAsync(string videoPath, string title, int? year, int? season, int? episode, string? releaseName = null)
     {
         if (string.IsNullOrEmpty(Config.OpenSubtitlesKey)) throw new SubsException("Add an OpenSubtitles key in Settings to search for subtitles");
         var langs = Config.SubtitleLanguages.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var langParam = string.Join(",", langs.Order(StringComparer.Ordinal));
-        var hash = await Task.Run(() => Hash(videoPath));
+        var hash = await Task.Run(() => HashIfFile(videoPath));
+        var source = SourceName(videoPath, releaseName);
         var all = new List<SubHit>();
         if (hash != null) all.AddRange((await Search(langParam, hash, null, null, null, null)).Where(h => h.HashMatch));
         all.AddRange((await Search(langParam, null, title, year, season, episode)).Where(h => all.All(a => a.FileId != h.FileId)));
+        if (all.Count == 0 && year != null)
+            all.AddRange((await Search(langParam, null, title, null, season, episode)).Where(h => all.All(a => a.FileId != h.FileId)));
         var rank = langs.Select((l, i) => (l, i)).ToDictionary(x => x.l, x => x.i, StringComparer.OrdinalIgnoreCase);
-        return all.OrderBy(h => rank.TryGetValue(h.Language, out var i) ? i : 99).ThenByDescending(Score).ToList();
+        return all.OrderBy(h => rank.TryGetValue(h.Language, out var i) ? i : 99).ThenByDescending(h => Score(h, source)).ToList();
     }
 
     /// <summary>Downloads a chosen candidate and remembers it as this file's subtitle, so it loads by itself next time.</summary>
     public static async Task<string> ChooseAsync(string videoPath, SubHit hit, bool remember = true)
     {
         var path = await Download(hit);
-        if (remember) Db.KvSet(CacheKey(videoPath, await Task.Run(() => Hash(videoPath))), path);
+        if (remember) Db.KvSet(CacheKey(videoPath, await Task.Run(() => HashIfFile(videoPath))), path);
         return path;
     }
 
@@ -227,7 +332,7 @@ public static class OpenSubtitles
     /// Find and download the best subtitle for a file. Hash match first; title, year, season and episode as the fallback.
     /// ponytail: query fallback guesses from the title, so it can pick a wrong release; the on-screen text names what was chosen.
     /// </summary>
-    public static async Task<SubResult> FetchAsync(string videoPath, string title, int? year, int? season, int? episode)
+    public static async Task<SubResult> FetchAsync(string videoPath, string title, int? year, int? season, int? episode, string? releaseName = null)
     {
         if (string.IsNullOrEmpty(Config.OpenSubtitlesKey))
             return new SubResult(null, "Add an OpenSubtitles key in Settings to search for subtitles");
@@ -235,15 +340,21 @@ public static class OpenSubtitles
         {
             var langs = Config.SubtitleLanguages.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var langParam = string.Join(",", langs.Order(StringComparer.Ordinal));
-            var hash = await Task.Run(() => Hash(videoPath));
+            var hash = await Task.Run(() => HashIfFile(videoPath));
+            var source = SourceName(videoPath, releaseName);
 
             SubHit? pick = null;
             if (hash != null)
             {
                 var byHash = (await Search(langParam, hash, null, null, null, null)).Where(h => h.HashMatch).ToList();
-                pick = Pick(byHash, langs);
+                pick = Pick(byHash, langs, source);
             }
-            pick ??= Pick(await Search(langParam, null, title, year, season, episode), langs);
+            if (pick == null)
+            {
+                var hits = await Search(langParam, null, title, year, season, episode);
+                if (hits.Count == 0 && year != null) hits = await Search(langParam, null, title, null, season, episode);
+                pick = Pick(hits, langs, source);
+            }
             if (pick == null) return new SubResult(null, "No subtitles found on OpenSubtitles");
 
             var path = await Download(pick);

@@ -11,7 +11,7 @@ namespace Lumina.Subtitles;
 
 public record SubsourceMovie(int MovieId, string Title, string? AlternateTitle, string? Type, int? Season);
 
-public record SubsourceHit(int SubtitleId, string Language, string Release, string Commentary, int Good, int Total, int Downloads);
+public record SubsourceHit(int SubtitleId, string Language, string Release, string Commentary, int Good, int Total, int Downloads, IReadOnlyList<string>? ReleaseList = null);
 
 /// <summary>Subsource.net REST API v1: title search, movie/season matching, ZIP download &amp; extraction to local cache.</summary>
 public static partial class Subsource
@@ -97,9 +97,12 @@ public static partial class Subsource
         foreach (var item in arr.EnumerateArray())
         {
             if (Int(item, "subtitleId") is not int id) continue;
-            var release = "";
+            var releaseList = new List<string>();
             if (item.TryGetProperty("releaseInfo", out var rel) && rel.ValueKind == JsonValueKind.Array)
-                release = string.Join(" ", rel.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()));
+                foreach (var x in rel.EnumerateArray())
+                    if (x.ValueKind == JsonValueKind.String && x.GetString() is { Length: > 0 } rs)
+                        releaseList.Add(rs);
+            var release = string.Join(" ", releaseList);
             int good = 0, total = 0;
             if (item.TryGetProperty("rating", out var r) && r.ValueKind == JsonValueKind.Object)
             {
@@ -113,7 +116,8 @@ public static partial class Subsource
                 Str(item, "commentary") ?? "",
                 good,
                 total,
-                Int(item, "downloads") ?? 0));
+                Int(item, "downloads") ?? 0,
+                releaseList.Count > 0 ? releaseList : null));
         }
         return list;
     }
@@ -288,13 +292,15 @@ public static partial class Subsource
         if (year != null) q += "&year=" + year.Value;
         using var doc = await CallJson(HttpMethod.Get, q);
         var movies = ParseMovies(doc.RootElement);
-        if (movies.Count == 0 && year != null)
+        var best = PickBestMovie(movies, title, season);
+        if (best == null && year != null)
         {
-            // Retry without year if year-filtered search returned nothing
+            // Retry without year when year-filtered search returned nothing or no matching title/season.
             using var docNoYear = await CallJson(HttpMethod.Get, "movies/search?searchType=text&q=" + Uri.EscapeDataString(title) + "&type=all");
             movies = ParseMovies(docNoYear.RootElement);
+            best = PickBestMovie(movies, title, season);
         }
-        return PickBestMovie(movies, title, season);
+        return best;
     }
 
     static async Task<List<SubsourceHit>> GetSubtitlesForLang(int movieId, string userLang)
@@ -309,7 +315,20 @@ public static partial class Subsource
         return new List<SubsourceHit>();
     }
 
-    public static async Task<List<SubsourceHit>> SearchAsync(string title, int? year, int? season, int? episode)
+    /// <summary>Orders hits so the release that fits the video file name comes first (same group, resolution, source), then rating and downloads.</summary>
+    public static List<SubsourceHit> Rank(IEnumerable<SubsourceHit> hits, string? releaseName)
+    {
+        if (string.IsNullOrWhiteSpace(releaseName)) return hits.ToList();
+        var name = OpenSubtitles.StripVideoExtension(releaseName);
+        return hits.OrderByDescending(h => h.ReleaseList is { Count: > 0 }
+                ? OpenSubtitles.BestReleaseFit(h.ReleaseList, name)
+                : OpenSubtitles.ReleaseFit(h.Release, name))
+            .ThenByDescending(h => Score(h).Ratio)
+            .ThenByDescending(h => Score(h).Downloads)
+            .ToList();
+    }
+
+    public static async Task<List<SubsourceHit>> SearchAsync(string title, int? year, int? season, int? episode, string? releaseName = null)
     {
         if (string.IsNullOrEmpty(Config.SubsourceKey))
             throw new OpenSubtitles.SubsException("Add a Subsource key in Settings to search for subtitles");
@@ -323,9 +342,7 @@ public static partial class Subsource
         foreach (var lang in langs)
         {
             var raw = await GetSubtitlesForLang(movie.MovieId, lang);
-            var filtered = FilterSubtitles(raw, season, episode)
-                .OrderByDescending(h => Score(h).Ratio)
-                .ThenByDescending(h => Score(h).Downloads);
+            var filtered = Rank(FilterSubtitles(raw, season, episode), releaseName);
             foreach (var h in filtered)
                 if (all.All(x => x.SubtitleId != h.SubtitleId)) all.Add(h);
         }
@@ -405,13 +422,14 @@ public static partial class Subsource
 
     static string CacheKey(string videoPath) => "sub:subsource:" + videoPath + ":" + Config.SubtitleLanguages;
 
-    public static async Task<SubResult> FetchAsync(string videoPath, string title, int? year, int? season, int? episode)
+    public static async Task<SubResult> FetchAsync(string videoPath, string title, int? year, int? season, int? episode, string? releaseName = null)
     {
         if (string.IsNullOrEmpty(Config.SubsourceKey))
             return new SubResult(null, "Add a Subsource key in Settings to search for subtitles");
         try
         {
-            var hits = await SearchAsync(title, year, season, episode);
+            var source = releaseName ?? (OpenSubtitles.IsVirtualPath(videoPath) ? null : OpenSubtitles.StripVideoExtension(videoPath));
+            var hits = await SearchAsync(title, year, season, episode, source);
             var pick = hits.FirstOrDefault();
             if (pick == null) return new SubResult(null, "No subtitles found on Subsource");
 

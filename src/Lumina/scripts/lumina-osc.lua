@@ -109,7 +109,7 @@ end
 
 -- Clickable regions in window pixels, for tests that click controls by name. Only rewritten when they change.
 local last_regions = ""
-local REGION_NAMES = { "chap", "play", "back", "fwd", "prev", "next", "mute", "vol", "cc", "audio", "speed", "gear", "queue", "snap", "fs", "seek", "close", "pill", "bar" }
+local REGION_NAMES = { "chap", "play", "back", "fwd", "prev", "next", "mute", "vol", "cc", "audio", "speed", "gear", "queue", "snap", "fs", "seek", "close", "appmenu", "pill", "bar" }
 local function publish_regions(R)
     local t = {}
     for _, n in ipairs(REGION_NAMES) do
@@ -283,6 +283,9 @@ local function layout(w, h)
         R.pill = { x = (w - pw) / 2, y = h - 150 * s, w = pw, h = 126 * s }
         L0, R0 = R.pill.x + 24 * s, R.pill.x + pw - 24 * s
         R.close = { x = M, y = 22 * s, w = 96 * s, h = 36 * s }
+    end
+    if not compact then
+        R.appmenu = { x = w - M - 40 * s, y = 22 * s, w = 40 * s, h = 36 * s }
     end
     R.tl, R.tr = L0, R0     -- where the elapsed and remaining times are written
 
@@ -954,6 +957,7 @@ local function dock_layout_modern(w, h)
     local bx, by = (w - bw) / 2, h - bh - 22 * d
     R.bar = { x = bx, y = by, w = bw, h = bh }
     R.close = { x = 20 * d, y = 14 * d, w = 76 * d, h = 34 * d }          -- Back, top left
+    if not st.mini then R.appmenu = { x = w - 20 * d - 38 * d, y = 14 * d, w = 38 * d, h = 34 * d } end -- App menu, top right
     local pad = 18 * d
     local ix, ex = bx + pad, bx + bw - pad
     local cy = by + bh / 2
@@ -1027,6 +1031,7 @@ dock_layout = function(w, h)
     local bar_h = dock_bar_h(h)
     R.bar = { x = 0, y = h - bar_h, w = w, h = bar_h }
     R.close = { x = 20 * d, y = 14 * d, w = (compact and 38 or 76) * d, h = 34 * d }     -- Back: leave the video, return to the show or movie page
+    if not st.mini then R.appmenu = { x = w - 20 * d - 38 * d, y = 14 * d, w = 38 * d, h = 34 * d } end
     local cy = h - bar_h / 2
     local x = 20 * d
 
@@ -1609,11 +1614,12 @@ dock_draw = function(R, w, h)
 
     L = {}
     local playing_title = st.title or ""   -- never the raw file name: the host sends the clean title
-    local recent = (st.mx and st.my and in_rect(R.close, st.mx, st.my)) or paused() or eof()
+    local recent = (st.mx and st.my and (in_rect(R.close, st.mx, st.my) or (R.appmenu and in_rect(R.appmenu, st.mx, st.my)))) or paused() or eof()
     if not docked then
         scrim_top(w, 130 * d, 0.5)
         text(R.close.x + R.close.w + 16 * d, 18 * d, clip_text_basic(playing_title, R.compact and 34 or 120), (R.compact and 17 or 20) * d, "F2F2F2", 0, 7, true, FONT_BOLD)
     end
+    local show_appmenu = (not docked or recent) and R.appmenu and not (st.panel or st.gopen or st.qopen)
     if not docked or recent then
         local r, hot = R.close, st.hover == "close"
         shape(rrect(r.x, r.y, r.w, r.h, 10 * d), hot and c.hover or c.box, hot and 0x20 or 0x40)
@@ -1622,9 +1628,19 @@ dock_draw = function(R, w, h)
             a + 8 * d, my + 5.5 * d, a + 4 * d, my, a + 8 * d, my - 5.5 * d), "F2F2F2", 0)
         if not R.compact then text(a + 18 * d, my, "Back", 15 * d, "F2F2F2", 0, 4, true, FONT_BOLD) end
     end
+    if show_appmenu then
+        local r, hot = R.appmenu, st.hover == "appmenu"
+        shape(rrect(r.x, r.y, r.w, r.h, 10 * d), hot and c.hover or c.box, hot and 0x20 or 0x40)
+        local cx, cy2 = r.x + r.w / 2, r.y + r.h / 2
+        local bw, bh, gap = 18 * d, 2.2 * d, 5.5 * d
+        for _, dy in ipairs({ -gap, 0, gap }) do
+            shape(rrect(cx - bw / 2, cy2 + dy - bh / 2, bw, bh, bh / 2), "F2F2F2", 0)
+        end
+    end
     if st.recording then
-        shape(rrect(w - R.M - 70 * d, 24 * d, 12 * d, 12 * d, 6 * d), "3A3AE8", 0)
-        text(w - R.M, 18 * d, "REC", 18 * d, "F2F2F2", 0, 9, true, FONT_BOLD)
+        local rec_x = show_appmenu and (R.appmenu.x - 12 * d) or (w - R.M)
+        shape(rrect(rec_x - 70 * d, 24 * d, 12 * d, 12 * d, 6 * d), "3A3AE8", 0)
+        text(rec_x, 18 * d, "REC", 18 * d, "F2F2F2", 0, 9, true, FONT_BOLD)
     end
 
     local B = R.bar
@@ -1833,9 +1849,20 @@ local function draw()
     end
     if st.subtitle and st.subtitle ~= "" and not R.compact then text(tx, 60 * s, st.subtitle, 18 * s, C.muted, 0, 7, false) end
 
+    local show_appmenu = R.appmenu and not (st.gopen or st.qopen)
+    if show_appmenu then
+        local r, hot = R.appmenu, st.hover == "appmenu"
+        pill_bg(r, hot)
+        local cx, cy2 = r.x + r.w / 2, r.y + r.h / 2
+        local bw, bh, gap = 18 * s, 2.2 * s, 5.5 * s
+        for _, dy in ipairs({ -gap, 0, gap }) do
+            shape(rrect(cx - bw / 2, cy2 + dy - bh / 2, bw, bh, bh / 2), C.text, 0)
+        end
+    end
     if st.recording then
-        shape(rrect(w - M - 86 * s, 30 * s, 14 * s, 14 * s, 7 * s), "3A3AE8", 0)
-        text(w - M, 22 * s, "REC", 22 * s, C.text, 0, 9, true, FONT_BOLD)
+        local rec_x = show_appmenu and (R.appmenu.x - 14 * s) or (w - M)
+        shape(rrect(rec_x - 86 * s, 30 * s, 14 * s, 14 * s, 7 * s), "3A3AE8", 0)
+        text(rec_x, 22 * s, "REC", 22 * s, C.text, 0, 9, true, FONT_BOLD)
     end
 
     -- time + seek bar
@@ -2027,6 +2054,7 @@ local function pointer_over_ui()
     local bottom_top = (bar and bar.y - 16) or (st.regions.seek and st.regions.seek.y - 24) or (h - math.max(96, math.min(140, h * 0.16)))
     if st.my >= bottom_top then return true end
     if st.regions.close and in_rect(st.regions.close, st.mx, st.my) then return true end
+    if st.regions.appmenu and in_rect(st.regions.appmenu, st.mx, st.my) then return true end
     if st.mx <= 120 and st.my <= 64 then return true end
     if st.regions.qpanel and (st.panel or st.gopen or st.qopen) and in_rect(st.regions.qpanel, st.mx, st.my) then return true end
     if st.skip_rect and in_rect(st.skip_rect, st.mx, st.my) then return true end
@@ -2171,7 +2199,7 @@ local function hit(x, y)
             if in_rect(r, x, y) then return "menu:" .. i end
         end
     end
-    for _, name in ipairs({ "chap", "play", "back", "fwd", "prev", "next", "mute", "vol", "cc", "audio", "speed", "gear", "queue", "snap", "fs", "close", "seek", "pill", "bar" }) do
+    for _, name in ipairs({ "chap", "play", "back", "fwd", "prev", "next", "mute", "vol", "cc", "audio", "speed", "gear", "queue", "snap", "fs", "close", "appmenu", "seek", "pill", "bar" }) do
         if in_rect(st.regions[name], x, y) then return name end
     end
     return nil
@@ -2278,6 +2306,10 @@ local function dock_activate(name)
         return toggle((t == "playback" or t == "video") and t or "playback")
     elseif name:sub(1, 5) == "ptab:" then
         st.panel = { tab = name:sub(6), scroll = 0 }; publish("panel", st.panel.tab); dirty = true; return true
+    elseif name == "appmenu" then
+        local r = st.regions.appmenu
+        mp.commandv("script-message", "lumina-menu", tostring(r and math.floor(r.x + r.w) or 0), tostring(r and math.floor(r.y + r.h) or 0))
+        return true
     elseif name == "pr:add" then mp.commandv("script-message", "lumina-subs"); return true
     elseif name == "q_clear" then st.panel = nil; publish("panel", ""); mp.commandv("script-message", "lumina-queue-clear"); return true
     elseif name:sub(1, 3) == "pr:" then
@@ -2307,6 +2339,9 @@ local function activate(name)
     elseif name == "fwd" then mp.commandv("seek", tostring(opt.skip))
     elseif name == "cc" or name == "audio" or name == "speed" or name == "chap" then open_menu(name == "chap" and "chapters" or name)
     elseif name == "close" then mp.commandv("quit")
+    elseif name == "appmenu" then
+        local r = st.regions.appmenu
+        mp.commandv("script-message", "lumina-menu", tostring(r and math.floor(r.x + r.w) or 0), tostring(r and math.floor(r.y + r.h) or 0))
     elseif name == "pill" then dirty = true     -- the floating bar's own background: clicking it must not pause the video
     elseif name == "gear" then st.gopen = not st.gopen; st.qopen = false; st.menu = nil; dirty = true; publish("gear", st.gopen and "open" or "")
     elseif name == "g_reset" then do_action("reset-all")

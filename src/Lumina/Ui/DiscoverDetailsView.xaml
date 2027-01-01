@@ -4,6 +4,125 @@
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:app="clr-namespace:Lumina"
              Focusable="False">
+    <UserControl.Resources>
+        <!-- Filled circular icon button used for Play and Download in each torrent row -->
+        <Style x:Key="Torrent.RowCircleBtn" TargetType="Button">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="3,0" />
+            <Setter Property="Background" Value="#20FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="#14FFFFFF" />
+            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" CornerRadius="16" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#34FFFFFF" />
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="#28FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.72" />
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsKeyboardFocused" Value="True" />
+                                    <Condition Property="app:FocusMode.Keyboard" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Border}" />
+                                <Setter TargetName="Bg" Property="Background" Value="#30FFFFFF" />
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Compact borderless icon button used for the 3-dot menu in each torrent row -->
+        <Style x:Key="Torrent.RowActionBtn" TargetType="Button">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.TextMuted}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" CornerRadius="15" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceHover}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Opacity" Value="0.75" />
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsKeyboardFocused" Value="True" />
+                                    <Condition Property="app:FocusMode.Keyboard" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
+                                <Setter TargetName="Bg" Property="BorderThickness" Value="1.5" />
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Filter pill: a toggle chip used by the torrent sort, quality and Hide dead filters. -->
+        <Style x:Key="Torrent.Chip" TargetType="ToggleButton">
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.TextMuted}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Grid>
+                            <Border x:Name="Ring" CornerRadius="{StaticResource Lumina.Radius.Pill}" Margin="-2" BorderThickness="2" BorderBrush="Transparent" />
+                            <Border x:Name="Bg" CornerRadius="{StaticResource Lumina.Radius.Pill}" Background="{DynamicResource Lumina.Brush.SurfaceRaised}"
+                                    BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}" Padding="12,6">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceHover}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.AccentDim}" />
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsKeyboardFocused" Value="True" />
+                                    <Condition Property="app:FocusMode.Keyboard" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.AccentGradient}" />
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <Grid>
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
         <Grid>
             <!-- Hero backdrop (full natural height of the banner image, no vertical crop, theme-aware fade) -->
@@ -125,30 +244,20 @@
                                         <TextBlock x:Name="TrailerBtnText" Text="Watch Trailer" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
-                                <Button x:Name="EpisodesToggleBtn" Visibility="Collapsed" Padding="16,11" Margin="0,0,10,0"
-                                        Style="{StaticResource Lumina.Btn.Secondary}" Click="OnToggleEpisodes"
-                                        AutomationProperties.Name="Toggle episodes">
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock x:Name="EpisodesToggleLabel" Text="Episodes" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                        <ui:SymbolIcon Symbol="ChevronDown20" FontSize="16" Margin="7,0,0,0" VerticalAlignment="Center"
-                                                       RenderTransformOrigin="0.5,0.5">
-                                            <ui:SymbolIcon.RenderTransform>
-                                                <RotateTransform x:Name="EpisodesChevronRot" Angle="-90" />
-                                            </ui:SymbolIcon.RenderTransform>
-                                        </ui:SymbolIcon>
+                                <Button x:Name="TorrentBtn" Visibility="Collapsed" Padding="16,11" Margin="0,0,10,0"
+                                        Style="{StaticResource Lumina.Btn.Secondary}" Click="OnTorrentClick"
+                                        AutomationProperties.Name="Watch online or download">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon Symbol="ArrowDownload24" FontSize="18" Margin="0,0,8,0" />
+                                        <TextBlock Text="Watch &amp; Download" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
-                                <Button x:Name="CastToggleBtn" Visibility="Collapsed" Padding="16,11"
-                                        Style="{StaticResource Lumina.Btn.Secondary}" Click="OnToggleCast"
-                                        AutomationProperties.Name="Toggle cast and crew">
+                                <Button x:Name="DetailsToggleBtn" Visibility="Collapsed" Padding="16,11"
+                                        Style="{StaticResource Lumina.Btn.Secondary}" Click="OnToggleDetails"
+                                        AutomationProperties.Name="Watch online or download episodes">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock x:Name="CastToggleLabel" Text="Cast and crew" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                        <ui:SymbolIcon x:Name="CastToggleChevron" Symbol="ChevronDown20" FontSize="16" Margin="7,0,0,0" VerticalAlignment="Center"
-                                                       RenderTransformOrigin="0.5,0.5">
-                                            <ui:SymbolIcon.RenderTransform>
-                                                <RotateTransform x:Name="CastChevronRot" Angle="-90" />
-                                            </ui:SymbolIcon.RenderTransform>
-                                        </ui:SymbolIcon>
+                                        <ui:SymbolIcon x:Name="DetailsToggleIcon" Symbol="ArrowDownload20" FontSize="16" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="DetailsToggleLabel" Text="Watch &amp; Download" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
                                 <TextBlock x:Name="NotInLibraryNotice" Visibility="Collapsed" />
@@ -165,17 +274,29 @@
                                 <TranslateTransform x:Name="EpisodesDrawerShift" Y="-10" />
                             </Border.RenderTransform>
                             <StackPanel>
-                                <WrapPanel x:Name="SeasonTabs" MinHeight="40" Margin="0,4,0,14" />
+                                <Grid Margin="0,4,0,14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <WrapPanel x:Name="SeasonTabs" Grid.Column="0" MinHeight="40" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="Click an episode to watch or download"
+                                               FontSize="12.5" VerticalAlignment="Center" Margin="16,0,4,0"
+                                               Style="{StaticResource Lumina.Text.Muted}" Opacity="0.78" />
+                                </Grid>
                                 <Grid MinHeight="170">
                                     <ui:ProgressRing x:Name="SeasonLoading" IsIndeterminate="True" Width="28" Height="28"
                                                      HorizontalAlignment="Left" VerticalAlignment="Center" Margin="24,0,0,0" Visibility="Collapsed" />
                                     <ListBox x:Name="EpisodesList" ItemContainerStyle="{StaticResource Lumina.Card.Episode}"
                                              Background="Transparent" BorderThickness="0" Padding="0" Margin="-10,-12,-10,-6"
                                              SelectionMode="Single" AutomationProperties.Name="Episodes"
+                                             Cursor="Hand"
                                              ScrollViewer.HorizontalScrollBarVisibility="Hidden"
                                              ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                              ScrollViewer.CanContentScroll="False"
                                              PreviewMouseWheel="OnCastWheel"
+                                             MouseLeftButtonUp="OnEpisodeCardClick"
+                                             PreviewKeyDown="OnEpisodeListKeyDown"
                                              app:SmoothScroll.OwnsWheel="True">
                                         <ListBox.ItemsPanel>
                                             <ItemsPanelTemplate>
@@ -184,7 +305,7 @@
                                         </ListBox.ItemsPanel>
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
-                                                <StackPanel Width="218" Background="Transparent">
+                                                <StackPanel Width="218" Background="Transparent" ToolTip="Click to watch online or download">
                                                     <Grid Width="218" Height="123">
                                                         <Grid.Clip><RectangleGeometry Rect="0,0,218,123" RadiusX="14" RadiusY="14" /></Grid.Clip>
                                                         <Border Background="{DynamicResource Lumina.Brush.SurfaceRaised}" />
@@ -196,6 +317,80 @@
                                                                             Stretch="UniformToFill" />
                                                             </Border.Background>
                                                         </Border>
+                                                        <!-- Hover & keyboard-focus overlay: clean resting thumbnails, smooth Play affordance when active -->
+                                                        <Grid IsHitTestVisible="False">
+                                                            <Grid.Style>
+                                                                <Style TargetType="Grid">
+                                                                    <Setter Property="Opacity" Value="0" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                                            <DataTrigger.EnterActions>
+                                                                                <BeginStoryboard>
+                                                                                    <Storyboard>
+                                                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.16" />
+                                                                                    </Storyboard>
+                                                                                </BeginStoryboard>
+                                                                            </DataTrigger.EnterActions>
+                                                                            <DataTrigger.ExitActions>
+                                                                                <BeginStoryboard>
+                                                                                    <Storyboard>
+                                                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" />
+                                                                                    </Storyboard>
+                                                                                </BeginStoryboard>
+                                                                            </DataTrigger.ExitActions>
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                                            <DataTrigger.EnterActions>
+                                                                                <BeginStoryboard>
+                                                                                    <Storyboard>
+                                                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.16" />
+                                                                                    </Storyboard>
+                                                                                </BeginStoryboard>
+                                                                            </DataTrigger.EnterActions>
+                                                                            <DataTrigger.ExitActions>
+                                                                                <BeginStoryboard>
+                                                                                    <Storyboard>
+                                                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12" />
+                                                                                    </Storyboard>
+                                                                                </BeginStoryboard>
+                                                                            </DataTrigger.ExitActions>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Grid.Style>
+                                                            <Border Background="#36000000" />
+                                                            <Border Width="46" Height="46" CornerRadius="23"
+                                                                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                    Background="{DynamicResource Lumina.Brush.AccentFill}">
+                                                                <Border.Effect>
+                                                                    <DropShadowEffect BlurRadius="12" ShadowDepth="0" Opacity="0.28" Color="#000000" />
+                                                                </Border.Effect>
+                                                                <ui:SymbolIcon Symbol="Play20" Filled="True" FontSize="18" Margin="2,0,0,0"
+                                                                               Foreground="{DynamicResource Lumina.Brush.OnAccent}"
+                                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            </Border>
+                                                        </Grid>
+                                                        <!-- Live download / downloaded status badge (top-right) -->
+                                                        <Border Visibility="{Binding HasDownloadBadge}"
+                                                                HorizontalAlignment="Right" VerticalAlignment="Top"
+                                                                Margin="0,8,8,0" Padding="7,3,8,3" CornerRadius="10"
+                                                                BorderThickness="1" IsHitTestVisible="False"
+                                                                Background="{Binding DownloadBadgeBg}"
+                                                                BorderBrush="{Binding DownloadBadgeBorder}">
+                                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                <ui:SymbolIcon Symbol="{Binding DownloadBadgeIcon}" FontSize="11"
+                                                                               Foreground="{Binding DownloadBadgeFg}"
+                                                                               Margin="0,0,4,0" VerticalAlignment="Center" />
+                                                                <TextBlock Text="{Binding DownloadBadgeText}" FontSize="10.5" FontWeight="SemiBold"
+                                                                           Foreground="{Binding DownloadBadgeFg}" VerticalAlignment="Center" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                        <!-- Slim bottom progress bar for downloading / paused episodes -->
+                                                        <ProgressBar Visibility="{Binding ShowDownloadProgress}"
+                                                                     Minimum="0" Maximum="100" Value="{Binding DownloadProgress, Mode=OneWay}"
+                                                                     Height="3" VerticalAlignment="Bottom" BorderThickness="0"
+                                                                     Background="#77000000" Foreground="{Binding DownloadBadgeFg}"
+                                                                     IsHitTestVisible="False" />
                                                     </Grid>
                                                     <TextBlock Text="{Binding RowTitle}" Style="{StaticResource Lumina.Text.Label}" FontSize="13"
                                                                TextTrimming="CharacterEllipsis" Margin="2,9,2,0" />
@@ -256,4 +451,483 @@
             </StackPanel>
         </Grid>
     </ScrollViewer>
+
+        <!-- Modal Torrent dialog overlay (opened by clicking an Episode card on shows, or Torrent button on movies) -->
+        <Grid x:Name="TorrentModalOverlay" Visibility="Collapsed" Panel.ZIndex="40" Background="#B8050711" MouseLeftButtonDown="OnTorrentBackdropClick" SizeChanged="OnTorrentModalSizeChanged">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="18">
+                <Border x:Name="TorrentPanel" Visibility="Visible" MaxWidth="1360" Height="740" HorizontalAlignment="Stretch" VerticalAlignment="Center" Padding="24,20" Style="{StaticResource Lumina.Group}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <!-- Header -->
+                            <Grid Grid.Row="0" Margin="0,0,0,16">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Width="42" Height="42" CornerRadius="21" Margin="0,0,14,0"
+                                            Background="{DynamicResource Lumina.Brush.PlayGradient}">
+                                        <Border.Effect>
+                                            <DropShadowEffect BlurRadius="14" ShadowDepth="0" Opacity="0.32" Color="#A855F7" />
+                                        </Border.Effect>
+                                        <ui:SymbolIcon Symbol="ArrowDownload24" FontSize="19" Foreground="#FFFFFF"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="TorrentModalTitle" Text="Torrent" FontSize="20" FontWeight="SemiBold" Style="{StaticResource Lumina.Text}" />
+                                        <TextBlock Text="Stream online or download for offline watching." FontSize="12.5" Margin="0,2,0,0" Style="{StaticResource Lumina.Text.Muted}" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                    <Button x:Name="TorrentMagnetDialogBtn" Height="34" Margin="0,0,8,0" VerticalAlignment="Center"
+                                            Padding="12,0" Style="{StaticResource Lumina.Btn.Secondary}"
+                                            Click="OnTorrentMagnetDialogClick"
+                                            ToolTip="Open magnet link or .torrent file"
+                                            AutomationProperties.Name="Open magnet link or torrent file">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <ui:SymbolIcon Symbol="DocumentAdd20" FontSize="15" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                            <TextBlock Text="Magnet / File" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="TorrentAddonSettingsBtn" Margin="0,0,6,0"
+                                            Style="{StaticResource Lumina.Btn.Icon}" Click="OnTorrentOpenSettingsClick"
+                                            ToolTip="Torrent settings" AutomationProperties.Name="Torrent settings">
+                                        <ui:SymbolIcon Symbol="Settings20" FontSize="17" />
+                                    </Button>
+                                    <Button x:Name="TorrentCloseBtn"
+                                            Style="{StaticResource Lumina.Btn.Icon}" Click="OnTorrentCloseClick"
+                                            ToolTip="Close" AutomationProperties.Name="Close torrent panel">
+                                        <ui:SymbolIcon Symbol="Dismiss20" FontSize="16" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Search pane -->
+                            <Grid x:Name="TorrentAddonPane" Grid.Row="1">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <!-- Controls toolbar: S/E picker (no "Episode:" label), Search, Magnet icon, Quality dropdown, Results count -->
+                                <Grid Grid.Row="0" Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <!-- Clean pill group for Season / Episode (shows only) -->
+                                        <Border x:Name="TorrentEpisodeRow" Visibility="Collapsed" Height="40" Margin="0,0,10,0"
+                                                CornerRadius="10" VerticalAlignment="Center"
+                                                PreviewMouseLeftButtonDown="OnTorrentEpisodeFieldMouseDown">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceRaised}" />
+                                                    <Setter Property="BorderThickness" Value="1" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Border}" />
+                                                    <Style.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceHover}" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                                            <Setter Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceHover}" />
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0">
+                                                <Border CornerRadius="6" Padding="8,4" VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="Transparent" />
+                                                            <Setter Property="BorderThickness" Value="0,0,0,2" />
+                                                            <Setter Property="BorderBrush" Value="Transparent" />
+                                                            <Style.Triggers>
+                                                                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                                                    <Setter Property="Background" Value="#1EFFFFFF" />
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
+                                                                </Trigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="S" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource Lumina.Brush.TextMuted}" />
+                                                        <TextBox x:Name="TorrentSeasonBox" Style="{x:Null}" Width="24" MaxLength="2" Text="01" TextAlignment="Center"
+                                                                 FontSize="14" FontWeight="SemiBold" BorderThickness="0" Background="Transparent" Padding="0" Margin="3,0,0,0"
+                                                                 VerticalAlignment="Center" VerticalContentAlignment="Center" FocusVisualStyle="{x:Null}"
+                                                                 Foreground="{DynamicResource Lumina.Brush.Text}"
+                                                                 CaretBrush="{DynamicResource Lumina.Brush.Text}"
+                                                                 SelectionBrush="{DynamicResource Lumina.Brush.SurfaceHover}"
+                                                                 AutomationProperties.Name="Season, two digits, Up and Down adjust"
+                                                                 GotKeyboardFocus="OnTorrentEpisodeBoxGotFocus"
+                                                                 PreviewMouseLeftButtonDown="OnTorrentEpisodeBoxPreviewMouseDown"
+                                                                 PreviewTextInput="OnTorrentEpisodePreviewTextInput"
+                                                                 TextChanged="OnTorrentEpisodeTextChanged"
+                                                                 LostFocus="OnTorrentEpisodeBoxLostFocus"
+                                                                 PreviewKeyDown="OnTorrentEpisodePreviewKeyDown" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Width="1" Height="16" Margin="4,0" VerticalAlignment="Center"
+                                                        Background="{DynamicResource Lumina.Brush.Border}" />
+                                                <Border CornerRadius="6" Padding="8,4" VerticalAlignment="Center">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="Transparent" />
+                                                            <Setter Property="BorderThickness" Value="0,0,0,2" />
+                                                            <Setter Property="BorderBrush" Value="Transparent" />
+                                                            <Style.Triggers>
+                                                                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                                                    <Setter Property="Background" Value="#1EFFFFFF" />
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Accent}" />
+                                                                </Trigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="E" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource Lumina.Brush.TextMuted}" />
+                                                        <TextBox x:Name="TorrentEpisodeBox" Style="{x:Null}" Width="24" MaxLength="2" Text="01" TextAlignment="Center"
+                                                                 FontSize="14" FontWeight="SemiBold" BorderThickness="0" Background="Transparent" Padding="0" Margin="3,0,0,0"
+                                                                 VerticalAlignment="Center" VerticalContentAlignment="Center" FocusVisualStyle="{x:Null}"
+                                                                 Foreground="{DynamicResource Lumina.Brush.Text}"
+                                                                 CaretBrush="{DynamicResource Lumina.Brush.Text}"
+                                                                 SelectionBrush="{DynamicResource Lumina.Brush.SurfaceHover}"
+                                                                 AutomationProperties.Name="Episode, two digits, Up and Down adjust"
+                                                                 GotKeyboardFocus="OnTorrentEpisodeBoxGotFocus"
+                                                                 PreviewMouseLeftButtonDown="OnTorrentEpisodeBoxPreviewMouseDown"
+                                                                 PreviewTextInput="OnTorrentEpisodePreviewTextInput"
+                                                                 TextChanged="OnTorrentEpisodeTextChanged"
+                                                                 LostFocus="OnTorrentEpisodeBoxLostFocus"
+                                                                 PreviewKeyDown="OnTorrentEpisodePreviewKeyDown" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Button x:Name="TorrentSearchBtn" Height="40" Padding="20,0" VerticalAlignment="Center"
+                                                Style="{StaticResource Lumina.Btn.Primary}" Click="OnTorrentSearchAddonClick" AutomationProperties.Name="Search torrents">
+                                            <StackPanel Orientation="Horizontal">
+                                                <ui:SymbolIcon x:Name="TorrentSearchIcon" Symbol="Search24" FontSize="15" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                                <ui:ProgressRing x:Name="TorrentSearchRing" IsIndeterminate="True" Width="15" Height="15" Margin="0,0,8,0" Visibility="Collapsed" />
+                                                <TextBlock x:Name="TorrentSearchLabel" Text="Search torrents" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <!-- Custom query box: type e.g. S02E05, 1x12, 1050, or keywords and press Enter -->
+                                        <Border Height="40" Width="190" Margin="10,0,0,0" CornerRadius="10" VerticalAlignment="Center"
+                                                Background="{DynamicResource Lumina.Brush.SurfaceRaised}"
+                                                BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <ui:SymbolIcon Grid.Column="0" Symbol="Search16" FontSize="14" Margin="10,0,6,0"
+                                                               Foreground="{DynamicResource Lumina.Brush.TextMuted}" VerticalAlignment="Center" />
+                                                <TextBox x:Name="TorrentFilterBox" Grid.Column="1" Style="{x:Null}" BorderThickness="0" Background="Transparent"
+                                                         VerticalAlignment="Center" VerticalContentAlignment="Center" FontSize="13" Padding="0,0,10,0"
+                                                         Foreground="{DynamicResource Lumina.Brush.Text}"
+                                                         CaretBrush="{DynamicResource Lumina.Brush.Text}"
+                                                         FocusVisualStyle="{x:Null}"
+                                                         TextChanged="OnTorrentFilterTextChanged"
+                                                         PreviewKeyDown="OnTorrentFilterBoxKeyDown"
+                                                         ToolTip="Type an episode (e.g. S02E05, 2x05, 1050) or keywords and press Enter"
+                                                         AutomationProperties.Name="Custom search query" />
+                                                <TextBlock Grid.Column="1" Text="Custom search..." FontSize="12.5"
+                                                           VerticalAlignment="Center" IsHitTestVisible="False">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Lumina.Text.Muted}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Text.Length, ElementName=TorrentFilterBox}" Value="0">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Grid>
+                                        </Border>
+
+                                        <Button x:Name="TorrentSortMenuBtn" Height="40" Padding="15,0" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                Style="{StaticResource Lumina.Btn.Secondary}" IsEnabled="False"
+                                                Click="OnTorrentSortMenuClick" AutomationProperties.Name="Filter torrents by quality">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <ui:SymbolIcon Symbol="Filter16" FontSize="14" Margin="0,0,7,0" Foreground="{DynamicResource Lumina.Brush.TextMuted}" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="TorrentQualityBtnLabel" Text="Quality" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <ui:SymbolIcon Symbol="ChevronDown16" FontSize="12" Margin="6,1,0,0" Foreground="{DynamicResource Lumina.Brush.TextMuted}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <Button.ContextMenu>
+                                                <ContextMenu x:Name="TorrentSortMenu" MinWidth="180" />
+                                            </Button.ContextMenu>
+                                        </Button>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock x:Name="TorrentResultsHeader" Text="Results: 0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Lumina.Brush.TextMuted}" Visibility="Collapsed" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Table results host (fills remaining height cleanly with zero clipping and zero CLS) -->
+                                <Grid x:Name="TorrentResultsHost" Grid.Row="1" Visibility="Collapsed">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock x:Name="TorrentFilterNote" Grid.Row="0" Visibility="Collapsed" Margin="2,0,0,8" TextWrapping="Wrap"
+                                               Style="{StaticResource Lumina.Text.Caption}" Foreground="{DynamicResource Lumina.Brush.Danger}" />
+
+                                    <!-- Table header: exact same padding/column definitions as row Grid (outer border 1 + pad 4 + item border 1 + grid margin 6 = 12) -->
+                                    <Grid Grid.Row="1" Margin="12,2,12,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="48" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="96" />
+                                            <ColumnDefinition Width="78" />
+                                            <ColumnDefinition Width="136" />
+                                            <ColumnDefinition Width="106" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Grid.ColumnSpan="2" Text="Name" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,12,0"
+                                                   Foreground="{DynamicResource Lumina.Brush.TextMuted}" />
+                                        <Button x:Name="TorrentColSizeBtn" Grid.Column="2" HorizontalAlignment="Center" Padding="6,2"
+                                                Background="Transparent" BorderThickness="0" Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                                Click="OnTorrentColSizeClick" AutomationProperties.Name="Sort by size">
+                                            <TextBlock x:Name="TorrentColSizeLabel" Text="Size" FontSize="12.5" FontWeight="SemiBold" TextAlignment="Center"
+                                                       Foreground="{DynamicResource Lumina.Brush.TextMuted}" />
+                                        </Button>
+                                        <Button x:Name="TorrentColSeedsBtn" Grid.Column="3" HorizontalAlignment="Center" Padding="6,2"
+                                                Background="Transparent" BorderThickness="0" Cursor="Hand" FocusVisualStyle="{x:Null}"
+                                                Click="OnTorrentColSeedsClick" AutomationProperties.Name="Sort by seeders">
+                                            <TextBlock x:Name="TorrentColSeedsLabel" Text="Seeds ↑" FontSize="12.5" FontWeight="SemiBold" TextAlignment="Center"
+                                                       Foreground="{DynamicResource Lumina.Brush.Text}" />
+                                        </Button>
+                                        <TextBlock Grid.Column="4" Text="Status" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                   TextAlignment="Center" Foreground="{DynamicResource Lumina.Brush.TextMuted}" />
+                                        <TextBlock Grid.Column="5" Text="Actions" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                                   TextAlignment="Center" Foreground="{DynamicResource Lumina.Brush.TextMuted}" />
+                                    </Grid>
+
+                                    <Border Grid.Row="2" CornerRadius="12" Background="{DynamicResource Lumina.Brush.Bg}" BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}" Padding="4">
+                                        <ListBox x:Name="TorrentResultsList" Background="Transparent" BorderThickness="0" Padding="0"
+                                                 SelectionMode="Single" AutomationProperties.Name="Torrent results"
+                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                 ScrollViewer.CanContentScroll="False"
+                                                 app:SmoothScroll.OwnsWheel="True"
+                                                 SelectionChanged="OnTorrentResultsSelectionChanged"
+                                                 PreviewKeyDown="OnTorrentResultsKeyDown">
+                                            <ListBox.ItemContainerStyle>
+                                                <Style TargetType="ListBoxItem" BasedOn="{StaticResource Lumina.Row.Item}">
+                                                    <Setter Property="AutomationProperties.Name" Value="{Binding Release}" />
+                                                    <Setter Property="Padding" Value="0" />
+                                                    <Setter Property="Margin" Value="0,1" />
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="ListBoxItem">
+                                                                <Border x:Name="Bg" CornerRadius="10" Background="Transparent"
+                                                                        BorderThickness="1" BorderBrush="Transparent">
+                                                                    <Grid>
+                                                                        <Border x:Name="SelBar" Width="3" Margin="0,8,0,8" CornerRadius="1.5"
+                                                                                HorizontalAlignment="Left" Visibility="Collapsed"
+                                                                                Background="{DynamicResource Lumina.Brush.Accent}" />
+                                                                        <Border BorderThickness="0,0,0,1" BorderBrush="#12FFFFFF">
+                                                                            <ContentPresenter />
+                                                                        </Border>
+                                                                    </Grid>
+                                                                </Border>
+                                                                <ControlTemplate.Triggers>
+                                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                                        <Setter TargetName="Bg" Property="Background" Value="#14FFFFFF" />
+                                                                    </Trigger>
+                                                                    <Trigger Property="IsSelected" Value="True">
+                                                                        <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Lumina.Brush.SurfaceRaised}" />
+                                                                        <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Border}" />
+                                                                        <Setter TargetName="SelBar" Property="Visibility" Value="Visible" />
+                                                                    </Trigger>
+                                                                    <MultiTrigger>
+                                                                        <MultiTrigger.Conditions>
+                                                                            <Condition Property="IsKeyboardFocusWithin" Value="True" />
+                                                                            <Condition Property="app:FocusMode.Keyboard" Value="True" />
+                                                                        </MultiTrigger.Conditions>
+                                                                        <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource Lumina.Brush.Border}" />
+                                                                        <Setter TargetName="SelBar" Property="Visibility" Value="Visible" />
+                                                                    </MultiTrigger>
+                                                                </ControlTemplate.Triggers>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsDead}" Value="True">
+                                                            <Setter Property="Opacity" Value="0.62" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ListBox.ItemContainerStyle>
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="6,9,6,9" MinHeight="42">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="48" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="96" />
+                                                            <ColumnDefinition Width="78" />
+                                                            <ColumnDefinition Width="136" />
+                                                            <ColumnDefinition Width="106" />
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <!-- Video tile badge -->
+                                                        <Border Grid.Column="0" Width="32" Height="32" CornerRadius="8" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="6,0,0,0"
+                                                                Background="{DynamicResource Lumina.Brush.PlayGradient}">
+                                                            <ui:SymbolIcon Symbol="Play16" FontSize="14" Foreground="#FFFFFF"
+                                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+
+                                                        <!-- Name + meta -->
+                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="2,0,12,0">
+                                                            <TextBlock Text="{Binding Release}" FontSize="13.5" FontWeight="SemiBold"
+                                                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Release}"
+                                                                       Foreground="{DynamicResource Lumina.Brush.Text}" />
+                                                            <TextBlock Text="{Binding DetailLine}" Style="{StaticResource Lumina.Text.Caption}"
+                                                                       TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                                        </StackPanel>
+
+                                                        <!-- Size -->
+                                                        <TextBlock Grid.Column="2" Text="{Binding SizeDisplay}" FontSize="12.5" FontWeight="SemiBold"
+                                                                   VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center"
+                                                                   Foreground="{DynamicResource Lumina.Brush.Text}" />
+
+                                                        <!-- Seeds -->
+                                                        <TextBlock Grid.Column="3" Text="{Binding SeedsDisplay}" FontSize="12.5" FontWeight="SemiBold"
+                                                                   VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Text}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsDead}" Value="True">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource Lumina.Brush.Danger}" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+
+                                                        <!-- Status badge (outlined dot pill) + slim progress bar -->
+                                                        <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="6,0">
+                                                            <Border CornerRadius="12" Padding="10,3" HorizontalAlignment="Center"
+                                                                    Background="{Binding StatusBgBrush}"
+                                                                    BorderBrush="{Binding StatusBorderBrush}" BorderThickness="1"
+                                                                    Visibility="{Binding StatusVisibility}">
+                                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <Ellipse Width="6" Height="6" Margin="0,0,6,0"
+                                                                             Fill="{Binding StatusFgBrush}" VerticalAlignment="Center" />
+                                                                    <TextBlock Text="{Binding StatusLabel}" FontSize="11.5" FontWeight="SemiBold"
+                                                                               Foreground="{Binding StatusFgBrush}" VerticalAlignment="Center" />
+                                                                </StackPanel>
+                                                            </Border>
+                                                            <Grid Margin="0,5,0,0" Width="116" Visibility="{Binding ProgressVisibility}">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <ProgressBar Grid.Column="0" Value="{Binding ProgressPct}" Maximum="100" Height="4"
+                                                                             Foreground="{Binding StatusFgBrush}"
+                                                                             Style="{StaticResource Lumina.Progress}" VerticalAlignment="Center" />
+                                                                <TextBlock Grid.Column="1" Text="{Binding ProgressText}" FontSize="10.5" FontWeight="SemiBold" Margin="6,0,0,0"
+                                                                           Foreground="{DynamicResource Lumina.Brush.TextMuted}" VerticalAlignment="Center" />
+                                                            </Grid>
+                                                        </StackPanel>
+
+                                                        <!-- Row actions: Download toggles Start / Pause / Resume; Play online is in the footer and the More menu -->
+                                                        <StackPanel Grid.Column="5" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                            <Button Style="{StaticResource Torrent.RowCircleBtn}" ToolTip="{Binding DownloadActionTip}"
+                                                                    Click="OnTorrentRowDownloadClick" AutomationProperties.Name="Download, pause, or resume torrent">
+                                                                <ui:SymbolIcon Symbol="{Binding DownloadActionIcon}" FontSize="15" Margin="0,0,0,1"
+                                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                            </Button>
+                                                            <Button Style="{StaticResource Torrent.RowActionBtn}" ToolTip="More actions"
+                                                                    Click="OnTorrentRowMoreClick" AutomationProperties.Name="More actions">
+                                                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                                    <Ellipse Width="3.5" Height="3.5" Fill="{DynamicResource Lumina.Brush.Text}" />
+                                                                    <Ellipse Width="3.5" Height="3.5" Margin="0,3,0,3" Fill="{DynamicResource Lumina.Brush.Text}" />
+                                                                    <Ellipse Width="3.5" Height="3.5" Fill="{DynamicResource Lumina.Brush.Text}" />
+                                                                </StackPanel>
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </Border>
+                                    <TextBlock x:Name="TorrentNoMatch" Grid.Row="2" Visibility="Collapsed" Margin="0,14,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                               Style="{StaticResource Lumina.Text.Muted}" Text="No torrents match the filters. Change a filter or search again." />
+
+                                    <!-- Footer bar: showing count on left, ONLY Play and Download on right (Remove lives in the 3-dot menu) -->
+                                    <Grid Grid.Row="3" Margin="2,12,2,0">
+                                        <TextBlock x:Name="TorrentFilterSummary" FontSize="12.5" VerticalAlignment="Center"
+                                                   Style="{StaticResource Lumina.Text.Muted}" />
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button x:Name="TorrentPlaySelectedBtn" Height="40" Padding="20,0" Style="{StaticResource Lumina.Btn.Secondary}" Click="OnTorrentPlaySelectedClick">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <ui:SymbolIcon x:Name="TorrentPlaySelectedIcon" Symbol="Play24" FontSize="15" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                                    <TextBlock x:Name="TorrentPlaySelectedLabel" Text="Play Stream" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button x:Name="TorrentDownloadSelectedBtn" Height="40" Margin="10,0,0,0" Padding="22,0"
+                                                    Style="{StaticResource Lumina.Btn.Primary}" Click="OnTorrentDownloadSelectedClick">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <ui:SymbolIcon x:Name="TorrentDownloadSelectedIcon" Symbol="ArrowDownload24" FontSize="15" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                                    <TextBlock x:Name="TorrentDownloadSelectedLabel" Text="Download" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </Grid>
+                            </Grid>
+
+                            <!-- Inline magnet pane kept collapsed; magnet/file now opens in a modal dialog from the link icon button -->
+                            <StackPanel x:Name="TorrentMagnetPane" Grid.Row="2" Visibility="Collapsed">
+                                <TextBox x:Name="TorrentMagnetBox" Visibility="Collapsed" />
+                                <Button x:Name="TorrentPlayMagnetBtn" Visibility="Collapsed" Click="OnTorrentPlayMagnetClick">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon x:Name="TorrentPlayMagnetIcon" Symbol="Play24" />
+                                        <TextBlock x:Name="TorrentPlayMagnetLabel" Text="Play" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="TorrentDownloadMagnetBtn" Visibility="Collapsed" Click="OnTorrentDownloadMagnetClick">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:SymbolIcon x:Name="TorrentDownloadMagnetIcon" Symbol="ArrowDownload24" />
+                                        <TextBlock x:Name="TorrentDownloadMagnetLabel" Text="Download" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="TorrentChooseFileBtn" Visibility="Collapsed" Click="OnTorrentPickFileClick" />
+                            </StackPanel>
+
+                            <!-- Status bar (pinned inside Grid Row 2 so it never clips outside the dialog) -->
+                            <Border x:Name="TorrentStatusBar" Grid.Row="2" Visibility="Collapsed" Margin="0,12,0,0" Padding="14,10" CornerRadius="10"
+                                    Background="{DynamicResource Lumina.Brush.Bg}" BorderThickness="1" BorderBrush="{DynamicResource Lumina.Brush.Border}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ui:ProgressRing x:Name="TorrentBusyRing" Grid.Column="0" IsIndeterminate="True" Width="15" Height="15" Margin="0,0,10,0"
+                                                         VerticalAlignment="Center" Visibility="Collapsed" />
+                                        <ui:SymbolIcon x:Name="TorrentStatusIcon" Grid.Column="0" Symbol="Info20" FontSize="15" Margin="0,0,10,0"
+                                                       Foreground="{DynamicResource Lumina.Brush.TextMuted}" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="TorrentStatusText" Grid.Column="1" TextTrimming="CharacterEllipsis" FontSize="12.5"
+                                                   VerticalAlignment="Center" Style="{StaticResource Lumina.Text.Muted}" AutomationProperties.LiveSetting="Polite" />
+                                    </Grid>
+                                    <ProgressBar x:Name="TorrentProgress" Height="4" Style="{StaticResource Lumina.Progress}" Margin="0,8,0,0" Visibility="Collapsed" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+            </ScrollViewer>
+        </Grid>
+    </Grid>
 </UserControl>

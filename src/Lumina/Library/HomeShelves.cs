@@ -83,6 +83,51 @@ public static class HomeLayout
     }
 }
 
+/// <summary>
+/// Which top-bar header tabs are shown and in what left-to-right order. Saved in the same format as <see cref="HomeLayout"/>:
+/// tab ids joined with +, a hidden one prefixed with a minus ("home+discover+-snapshots").
+/// Tabs added in future versions appear shown at the end.
+/// </summary>
+public static class HeaderLayout
+{
+    public static readonly IReadOnlyList<(string Id, string Label)> Known = new[]
+    {
+        ("home", "Library"),
+        ("discover", "Discover"),
+        ("movies", "Movies"),
+        ("shows", "TV shows"),
+        ("resume", "Resume"),
+        ("unwatched", "Unwatched"),
+        ("playlists", "Playlists"),
+        ("snapshots", "Snapshots"),
+        ("tdm", "TDM"),
+    };
+
+    public static (List<string> Order, HashSet<string> Hidden) Parse(string? text)
+    {
+        var ids = Known.Select(k => k.Id).ToHashSet();
+        var order = new List<string>();
+        var hidden = new HashSet<string>();
+        foreach (var raw in (text ?? "").Split(new[] { '+', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var id = raw.TrimStart('-');
+            if (!ids.Contains(id) || order.Contains(id)) continue;
+            order.Add(id);
+            if (raw.StartsWith('-')) hidden.Add(id);
+        }
+        order.AddRange(Known.Select(k => k.Id).Where(id => !order.Contains(id)));
+        // Never allow every single tab to be hidden.
+        if (hidden.Count >= order.Count && order.Count > 0)
+            hidden.Remove(order[0]);
+        return (order, hidden);
+    }
+
+    public static string Format(IEnumerable<string> order, IReadOnlySet<string> hidden) =>
+        string.Join("+", order.Select(id => hidden.Contains(id) ? "-" + id : id));
+
+    public static bool IsDefault(string? text) => Parse(text) is var (o, h) && h.Count == 0 && o.SequenceEqual(Known.Select(k => k.Id));
+}
+
 /// <summary>The rows Home adds on top of the basic shelves: genres, top rated, favourites. Pure, so ordering and grouping are unit tested.</summary>
 public static class HomeShelves
 {

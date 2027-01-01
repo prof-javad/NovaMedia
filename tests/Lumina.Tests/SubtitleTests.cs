@@ -99,6 +99,46 @@ public class SubtitleHelperTests
         Assert.Equal(2, OpenSubtitles.Pick(hits.Take(2).ToList(), new[] { "en" })!.FileId); // human trusted beats popular machine
         Assert.Null(OpenSubtitles.Pick(hits, new[] { "fr" }));
     }
+
+    [Fact]
+    public void StripVideoExtensionPreservesTorrentReleaseNames()
+    {
+        Assert.Equal("Show.S01E01.1080p.WEB-DL.DDP5.1.H264-FLUX", OpenSubtitles.StripVideoExtension("Show.S01E01.1080p.WEB-DL.DDP5.1.H264-FLUX"));
+        Assert.Equal("Show.S01E01", OpenSubtitles.StripVideoExtension("Show.S01E01"));
+        Assert.Equal("Movie.2024", OpenSubtitles.StripVideoExtension("Movie.2024"));
+        Assert.Equal("Show.S01E02.1080p.WEB-DL-NTb", OpenSubtitles.StripVideoExtension("Season 1/Show.S01E02.1080p.WEB-DL-NTb.mkv"));
+        Assert.True(OpenSubtitles.IsVirtualPath("http://127.0.0.1:1234/v1/stream/abc/0?t=tok"));
+        Assert.True(OpenSubtitles.IsVirtualPath("torrent:abc:0"));
+        Assert.False(OpenSubtitles.IsVirtualPath(@"C:\Videos\Movie.mkv"));
+    }
+
+    [Fact]
+    public void ReleaseFitIgnoresHyphenatedTagsAndMatchesExactGroupWithoutHash()
+    {
+        var video = "Show.S01E01.1080p.WEB-DL.DDP5.1.H264-FLUX";
+        var exact = OpenSubtitles.ReleaseFit("Show.S01E01.1080p.WEB-DL.H264-FLUX", video);
+        var noGroupWebDl = OpenSubtitles.ReleaseFit("Show.S01E01.1080p.WEB-DL", video);
+        var webDlOnlyMismatch = OpenSubtitles.ReleaseFit("Show.S01E01.720p.WEB-DL", "Show.S01E01.1080p.WEB-DL");
+        var webDlBothNoGroup = OpenSubtitles.ReleaseFit("Show.S01E01.1080p.WEB-DL", "Show.S01E01.1080p.WEB-DL");
+
+        Assert.True(exact > noGroupWebDl);
+        Assert.Equal(4_000 + 4_000, webDlBothNoGroup); // NO bogus +12,000 "dl" group match
+        Assert.True(webDlBothNoGroup > webDlOnlyMismatch);
+
+        // Without hash (stream), exact group+resolution+source beats unrelated trusted release.
+        var hits = new List<SubHit>
+        {
+            new(1, "en", "Show.S01E01.720p.BluRay.x264-OTHER", 500, false, true, false, false),
+            new(2, "en", "Show.S01E01.1080p.WEB-DL.H264-FLUX", 20, false, false, false, false),
+        };
+        Assert.Equal(2, OpenSubtitles.Pick(hits, new[] { "en" }, video)!.FileId);
+
+        // BestReleaseFit scores each Subsource releaseInfo entry separately.
+        var multiScore = OpenSubtitles.BestReleaseFit(
+            new[] { "Show.S01E01.720p.BluRay-OTHER", "Show.S01E01.1080p.WEB-DL.H264-FLUX" },
+            video);
+        Assert.Equal(exact, multiScore);
+    }
 }
 
 /// <summary>Real libmpv, no window and no sound: checks the event parsing and subtitle calls the app depends on.</summary>

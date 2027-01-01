@@ -44,6 +44,7 @@
     <Content Include="scripts\lumina-osc.lua" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\assets\brand\splash\intros\*.*" Link="Assets\Brand\Intros\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\third_party\libmpv\libmpv-2.dll" Link="libmpv-2.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\third_party\libmpv\libmpv-2.dll')" />
+    <Content Include="..\..\nova-torrent\target\release\nova-torrent.exe" Link="nova-torrent.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\nova-torrent\target\release\nova-torrent.exe')" />
     <Content Include="..\..\third_party\vosk-model\**\*.*" Link="voice-model\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\third_party\vosk-model\conf\mfcc.conf')" />
   </ItemGroup>
 

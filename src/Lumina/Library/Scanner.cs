@@ -49,6 +49,7 @@ public static partial class Scanner
         foreach (var f in Directory.EnumerateFiles(root, "*", Opts))
         {
             if (!Ext.Contains(Path.GetExtension(f))) continue;
+            if (Lumina.Torrent.TorrentDownloadStore.IsIncompleteFile(f)) continue;   // skip partial torrent downloads until complete
             if (Forced(overrides, f) == null && Extras.Skip(f, root)) continue;   // trailers and samples belong to a title (unless the user filed one)
             var fi = new FileInfo(f);
             var name = Path.GetFileNameWithoutExtension(f);

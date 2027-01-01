@@ -295,6 +295,19 @@
                     <RadioButton x:Name="NavSnapshots" Content="Snapshots" GroupName="nav" Style="{StaticResource Lumina.Nav.Pill}" Click="OnNav" CommandParameter="snapshots" ToolTip="Snapshots">
                         <RadioButton.Tag><ui:SymbolIcon x:Name="NavSnapshotsIcon" Symbol="Camera24" FontSize="17" Margin="0,0,8,0" /></RadioButton.Tag>
                     </RadioButton>
+                    <Grid x:Name="NavTdmWrap" VerticalAlignment="Center">
+                        <RadioButton x:Name="NavTdm" Content="TDM" GroupName="nav" Style="{StaticResource Lumina.Nav.Pill}" Click="OnNav" CommandParameter="tdm" ToolTip="Torrent Download Manager">
+                            <RadioButton.Tag><ui:SymbolIcon x:Name="NavTdmIcon" Symbol="ArrowDownload24" FontSize="17" Margin="0,0,8,0" /></RadioButton.Tag>
+                        </RadioButton>
+                        <Border x:Name="NavTdmBadge" Visibility="Collapsed" IsHitTestVisible="False"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,2,0"
+                                MinWidth="17" Height="17" CornerRadius="8.5" Padding="4,0"
+                                Background="#FF22C55E" BorderThickness="1.5" BorderBrush="{DynamicResource Lumina.Brush.Bg}">
+                            <TextBlock x:Name="NavTdmBadgeText" FontSize="9.5" FontWeight="Bold"
+                                       Foreground="#FF0A0F0C" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       LineStackingStrategy="BlockLineHeight" LineHeight="11" />
+                        </Border>
+                    </Grid>
                     </StackPanel>
                 </StackPanel>
 
@@ -426,6 +439,14 @@
                                         <StackPanel Orientation="Horizontal">
                                             <ui:SymbolIcon Symbol="FolderOpen24" Style="{StaticResource MenuGlyph}" />
                                             <TextBlock Text="Folders" Style="{StaticResource MenuLabel}" />
+                                        </StackPanel>
+                                    </MenuItem.Header>
+                                </MenuItem>
+                                <MenuItem Click="OnMenuNav" CommandParameter="tdm" AutomationProperties.Name="TDM">
+                                    <MenuItem.Header>
+                                        <StackPanel Orientation="Horizontal">
+                                            <ui:SymbolIcon Symbol="ArrowDownload24" Style="{StaticResource MenuGlyph}" />
+                                            <TextBlock Text="TDM (Downloads)" Style="{StaticResource MenuLabel}" />
                                         </StackPanel>
                                     </MenuItem.Header>
                                 </MenuItem>
@@ -959,6 +980,9 @@
 
             <!-- Snapshots: saved moments, each one a way back to its scene -->
             <app:SnapshotsPage x:Name="SnapshotsPage" Margin="0,64,0,0" Visibility="Collapsed" />
+
+            <!-- TDM: Torrent Download Manager -->
+            <app:TdmPage x:Name="TdmPage" Margin="0,64,0,0" Visibility="Collapsed" />
 
             <!-- Discover (online catalog: TMDB primary with automatic Cinemeta fallback) -->
             <app:DiscoverPage x:Name="DiscoverPage" Margin="0,64,0,0" Visibility="Collapsed" />
