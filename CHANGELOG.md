@@ -2,6 +2,11 @@
 
 All notable changes to **Nova Media** (formerly Lumina) are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## [3.0.1] - 2027-01-01
+
+### Fixed
+- **Torrent engine included**: Fixed a missing `nova-torrent.exe` file that caused torrent streaming and downloads to fail in `v3.0.0`.
+
 ## [3.0.0] - 2027-01-01
 
 ### Added
