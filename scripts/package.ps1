@@ -20,7 +20,7 @@ if (-not $SkipPublish) {
     dotnet publish src\Lumina -c Release -r win-x64 --self-contained true -o $pub -p:DebugType=none -p:DebugSymbols=false -p:Version=$Version -p:AssemblyVersion="$Version.0" -p:FileVersion="$Version.0" -p:NoBakedKeys=$(if ($NoKeys) { "true" } else { "false" }) -p:NoFonts=$(if ($NoFonts) { "true" } else { "false" }) --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "publish failed" }
 }
-foreach ($must in "NovaMedia.exe", "libmpv-2.dll", "mpv.conf", "input.conf", "scripts\lumina-osc.lua") {
+foreach ($must in "NovaMedia.exe", "libmpv-2.dll", "nova-torrent.exe", "mpv.conf", "input.conf", "scripts\lumina-osc.lua") {
     if (-not (Test-Path (Join-Path $pub $must))) { throw "the published folder is missing $must" }
 }
 if ($RequireVoiceModel -and -not (Test-Path (Join-Path $pub "voice-model\conf\mfcc.conf"))) {
